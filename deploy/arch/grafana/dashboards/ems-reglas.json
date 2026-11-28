@@ -326,7 +326,7 @@
         "spec": {
           "id": 4,
           "title": "Consumo",
-          "description": "Potencia del edificio frente al límite de 170 kW.",
+          "description": "Consumo pagado del edificio (carga menos paneles solares) frente al límite de 170 kW.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -343,7 +343,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\"))\n  |> last()\n  |> map(fn: (r) => ({r with _field: if r._field == \"p_total_kw\" then \"Consumo\" else r._field}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"Consumo\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])"
                       }
                     },
                     "refId": "A",
@@ -1506,7 +1506,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _field: if r._field == \"p_total_kw\" then \"Consumo del edificio\" else r._field}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"Consumo del edificio\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])"
                       }
                     },
                     "refId": "A",
@@ -2288,7 +2288,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"demanda_15min_kw\" or r._field == \"p_total_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _field: if r._field == \"demanda_15min_kw\" then \"Demanda de 15 min\" else if r._field == \"p_total_kw\" then \"Consumo\" else r._field}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "neto = from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"Consumo\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])\notros = from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"demanda_15min_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _field: if r._field == \"demanda_15min_kw\" then \"Demanda de 15 min\" else r._field}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])\nunion(tables: [neto, otros])"
                       }
                     },
                     "refId": "A",

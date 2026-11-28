@@ -1100,8 +1100,8 @@
         "kind": "Panel",
         "spec": {
           "id": 2,
-          "title": "Potencia",
-          "description": "Potencia que usa el edificio en este momento (última muestra de 5 min). La aguja llega al rojo al acercarse al límite contratado de 170 kW.",
+          "title": "Consumo",
+          "description": "Lo que el edificio toma de la red en este momento: la carga de los equipos menos lo que dan los paneles solares (última muestra de 5 min). La aguja llega al rojo al acercarse al límite contratado de 170 kW.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1118,7 +1118,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and r._field == \"p_total_kw\")\n  // Última muestra: el valor cambia en cuanto el gemelo aplica un evento\n  |> last()\n  |> keep(columns: [\"_value\"])"
+                        "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group()\n  |> sort(columns: [\"_time\"])\n  // Última muestra: el valor cambia en cuanto el gemelo aplica un evento\n  |> last()\n  |> keep(columns: [\"_value\"])"
                       }
                     },
                     "refId": "A",
@@ -1501,7 +1501,7 @@
         "spec": {
           "id": 22,
           "title": "Demanda 15 min frente al límite del EMS",
-          "description": "Demanda (mediana de 15 min, sin picos de reinicio) frente al límite dinámico del EMS (baja con la respuesta a la demanda) y al de 170 kW.",
+          "description": "Demanda (mediana de 15 min del consumo pagado: carga menos paneles, sin picos de reinicio) frente al límite dinámico del EMS (baja con la respuesta a la demanda) y al de 170 kW.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1518,7 +1518,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\")\n  |> filter(fn: (r) => r._field == \"p_total_kw\")\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> set(key: \"_field\", value: \"demanda_15min_kw\")\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"demanda_15min_kw\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])"
                       }
                     },
                     "refId": "A",
@@ -1695,7 +1695,7 @@
         "spec": {
           "id": 23,
           "title": "Balance energético de hoy",
-          "description": "Energía integrada desde las 00:00 (hora de Panamá): consumo del edificio, generación FV y energía neta importada de la red.",
+          "description": "Energía desde las 00:00 (hora de Panamá): carga de los equipos, menos la generación de los paneles, igual al consumo pagado a la red.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1819,7 +1819,7 @@
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Consumo"
+                        "value": "Carga de los equipos"
                       },
                       {
                         "id": "color",
@@ -1838,7 +1838,7 @@
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Generación FV"
+                        "value": "− Generación FV"
                       },
                       {
                         "id": "color",
@@ -1857,7 +1857,7 @@
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Importación de red"
+                        "value": "= Red (negativo: se inyecta)"
                       },
                       {
                         "id": "color",
@@ -3998,7 +3998,7 @@
         "spec": {
           "id": 4,
           "title": "Energía hoy",
-          "description": "Energía que ha consumido el edificio desde la medianoche.",
+          "description": "Energía que el edificio ha tomado de la red desde la medianoche: consumo de los equipos menos la generación de los paneles.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -4015,7 +4015,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nfrom(bucket: \"ems\")\n  |> range(start: date.truncate(t: now(), unit: 1d))\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and r._field == \"p_total_kw\")\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: 15m, fn: median, createEmpty: false)\n  |> integral(unit: 1h)\n  |> keep(columns: [\"_value\"])"
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nfrom(bucket: \"ems\")\n  |> range(start: date.truncate(t: now(), unit: 1d))\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({r with _field: \"p_neto_kw\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_start\", \"_stop\"])\n  |> integral(unit: 1h)\n  |> keep(columns: [\"_value\"])"
                       }
                     },
                     "refId": "A",
@@ -5274,7 +5274,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#F2495C",
+                          "fixedColor": "#3987e5",
                           "mode": "fixed"
                         }
                       }
@@ -5293,7 +5293,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#FADE2A",
+                          "fixedColor": "#d95926",
                           "mode": "fixed"
                         }
                       }
@@ -5312,7 +5312,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#5794F2",
+                          "fixedColor": "#199e70",
                           "mode": "fixed"
                         }
                       }
@@ -5444,7 +5444,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#F2495C",
+                          "fixedColor": "#3987e5",
                           "mode": "fixed"
                         }
                       }
@@ -5463,7 +5463,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#FADE2A",
+                          "fixedColor": "#d95926",
                           "mode": "fixed"
                         }
                       }
@@ -5482,7 +5482,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#5794F2",
+                          "fixedColor": "#199e70",
                           "mode": "fixed"
                         }
                       }
@@ -5615,7 +5615,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#F2495C",
+                          "fixedColor": "#3987e5",
                           "mode": "fixed"
                         }
                       }
@@ -5634,7 +5634,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#FADE2A",
+                          "fixedColor": "#d95926",
                           "mode": "fixed"
                         }
                       }
@@ -5653,7 +5653,7 @@
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#5794F2",
+                          "fixedColor": "#199e70",
                           "mode": "fixed"
                         }
                       }
@@ -5885,8 +5885,8 @@
         "kind": "Panel",
         "spec": {
           "id": 9,
-          "title": "Consumo del edificio frente al límite de 170 kW",
-          "description": "Azul: potencia que usa el edificio, en escalones de 5 minutos (cada escalón es un equipo que entra o sale). Naranja: pico instantáneo al arrancar los compresores (unos segundos). Roja discontinua: límite de 170 kW.",
+          "title": "Consumo pagado frente al límite de 170 kW",
+          "description": "Azul: consumo pagado del edificio (carga de los equipos menos los paneles solares), en escalones de 5 minutos (cada escalón es un equipo que entra o sale). Naranja: pico instantáneo al arrancar los compresores (unos segundos). Roja discontinua: límite de 170 kW.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -5903,7 +5903,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\")\n  |> filter(fn: (r) => r._field == \"p_total_kw\" or r._field == \"p_pico_kw\")\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: max, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "neto = from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: max, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"p_neto_kw\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])\npico = from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_pico_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: max, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"p_pico_neto_kw\", _value: if exists r.p_fv_kw then (if r.p_pico_kw - r.p_fv_kw > 0.0 then r.p_pico_kw - r.p_fv_kw else 0.0) else r.p_pico_kw}))\n  |> group(columns: [\"_field\"])\nunion(tables: [neto, pico])"
                       }
                     },
                     "refId": "A",
@@ -5995,12 +5995,12 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "p_total_kw"
+                      "options": "p_neto_kw"
                     },
                     "properties": [
                       {
                         "id": "displayName",
-                        "value": "Consumo del edificio"
+                        "value": "Consumo pagado (carga − FV)"
                       },
                       {
                         "id": "color",
@@ -6014,7 +6014,7 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "p_pico_kw"
+                      "options": "p_pico_neto_kw"
                     },
                     "properties": [
                       {
@@ -6721,76 +6721,76 @@
     },
     "links": [
       {
-        "type": "link",
         "title": "Edificio 3D",
+        "type": "link",
+        "icon": "dashboard",
+        "tooltip": "EMS · Edificio 3D",
         "url": "/d/ems-edificio-3d-vivo",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
         "tags": [],
-        "tooltip": "EMS · Edificio 3D"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       },
       {
-        "type": "link",
         "title": "Tiempo real",
+        "type": "link",
+        "icon": "dashboard",
+        "tooltip": "EMS · Tiempo real",
         "url": "/d/ems-tiempo-real",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
         "tags": [],
-        "tooltip": "EMS · Tiempo real"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       },
       {
-        "type": "link",
         "title": "Zonas",
+        "type": "link",
+        "icon": "dashboard",
+        "tooltip": "EMS · Zonas",
         "url": "/d/ems-zonas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
         "tags": [],
-        "tooltip": "EMS · Zonas"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       },
       {
-        "type": "link",
         "title": "Alarmas",
+        "type": "link",
+        "icon": "dashboard",
+        "tooltip": "EMS · Alarmas",
         "url": "/d/ems-alarmas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
         "tags": [],
-        "tooltip": "EMS · Alarmas"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       },
       {
-        "type": "link",
         "title": "Reglas",
-        "url": "/d/ems-reglas",
+        "type": "link",
         "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
+        "tooltip": "EMS · Reglas del EMS",
+        "url": "/d/ems-reglas",
         "tags": [],
-        "tooltip": "EMS · Reglas del EMS"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       },
       {
-        "type": "link",
         "title": "Resultados",
-        "url": "/d/ems-resultados",
+        "type": "link",
         "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
+        "tooltip": "EMS · Resultados",
+        "url": "/d/ems-resultados",
         "tags": [],
-        "tooltip": "EMS · Resultados"
+        "asDropdown": false,
+        "targetBlank": false,
+        "includeVars": false,
+        "keepTime": false
       }
     ],
     "liveNow": false,

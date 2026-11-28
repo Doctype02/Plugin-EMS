@@ -158,12 +158,40 @@ export const BackupPlant: React.FC<Props> = ({ iso, meter, M, dark, ink, ink2, s
       {running && (
         <g>
           {[0, 1, 2].map((i) => (
-            <circle key={i} cx={smokeAt.x} cy={smokeAt.y} r={2.2 * u} fill={dark ? '#aeb4bc' : '#8b929b'} opacity={0.45}>
+            <circle
+              key={i}
+              cx={smokeAt.x}
+              cy={smokeAt.y}
+              r={2.2 * u}
+              fill={dark ? '#aeb4bc' : '#8b929b'}
+              opacity={0.45}
+            >
               {animate && (
                 <>
-                  <animate attributeName="cy" from={smokeAt.y} to={smokeAt.y - 26 * u} dur="2.4s" begin={`${i * 0.8}s`} repeatCount="indefinite" />
-                  <animate attributeName="r" from={2 * u} to={7 * u} dur="2.4s" begin={`${i * 0.8}s`} repeatCount="indefinite" />
-                  <animate attributeName="opacity" from={0.5} to={0} dur="2.4s" begin={`${i * 0.8}s`} repeatCount="indefinite" />
+                  <animate
+                    attributeName="cy"
+                    from={smokeAt.y}
+                    to={smokeAt.y - 26 * u}
+                    dur="2.4s"
+                    begin={`${i * 0.8}s`}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="r"
+                    from={2 * u}
+                    to={7 * u}
+                    dur="2.4s"
+                    begin={`${i * 0.8}s`}
+                    repeatCount="indefinite"
+                  />
+                  <animate
+                    attributeName="opacity"
+                    from={0.5}
+                    to={0}
+                    dur="2.4s"
+                    begin={`${i * 0.8}s`}
+                    repeatCount="indefinite"
+                  />
                 </>
               )}
             </circle>
