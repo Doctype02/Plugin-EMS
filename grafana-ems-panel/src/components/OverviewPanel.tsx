@@ -19,6 +19,8 @@ interface Props {
   dayCurve: Array<[number, number]>;
   /** Generación FV del día (t, kW), sólo en la variante con fotovoltaica. */
   pvCurve?: Array<[number, number]>;
+  /** Consumo pagado del día (consumo − paneles, t, kW), con FV. */
+  paidCurve?: Array<[number, number]>;
   /** Corriente de cada línea (L1, L2, L3) a lo largo del día (t, A). */
   lineCurves?: LineCurves;
   now: number;
@@ -45,6 +47,7 @@ export const OverviewPanel: React.FC<Props> = ({
   limitKw,
   dayCurve,
   pvCurve,
+  paidCurve,
   lineCurves,
   now,
   onSelectZone,
@@ -122,7 +125,7 @@ export const OverviewPanel: React.FC<Props> = ({
 
       <section className={styles.card}>
         <div className={styles.cardHead}>
-          <span>Consumo pagado del día</span>
+          <span>Consumo del día</span>
           <span className={styles.muted}>
             pico {peak.toFixed(1)} kW · límite {limitKw} kW
           </span>
@@ -132,13 +135,18 @@ export const OverviewPanel: React.FC<Props> = ({
           area
           step
           series={[
-            {
-              name: hasPv ? 'Consumo (red − FV)' : 'Consumo',
-              color: theme.visualization.getColorByName('blue'),
-              points: past,
-            },
+            { name: 'Consumo', color: theme.visualization.getColorByName('blue'), points: past },
             { name: 'Previsto', color: theme.colors.text.secondary, points: future, dashed: true },
             ...pvSeries,
+            ...(paidCurve?.length
+              ? [
+                  {
+                    name: 'Pagado (consumo − FV)',
+                    color: theme.visualization.getColorByName('purple'),
+                    points: paidCurve.filter(([t]) => t <= now),
+                  },
+                ]
+              : []),
           ]}
           rules={[{ y: limitKw, label: `${limitKw} kW`, color: theme.colors.warning.text }]}
           marker={{ x: now, label: 'ahora' }}
@@ -160,10 +168,8 @@ export const OverviewPanel: React.FC<Props> = ({
       )}
 
       <div className={styles.stats}>
-        <Stat
-          label={hasPv ? 'Energía pagada hoy' : 'Energía hoy'}
-          value={m ? `${Math.max(eNet, 0).toFixed(0)} kWh` : '—'}
-        />
+        <Stat label="Consumo hoy" value={m ? `${m.eKwh.toFixed(0)} kWh` : '—'} />
+        {hasPv && <Stat label="Pagado hoy (− FV)" value={m ? `${Math.max(eNet, 0).toFixed(0)} kWh` : '—'} />}
         <Stat label="Costo hoy" value={m ? `${(Math.max(eNet, 0) * m.price).toFixed(0)} USD` : '—'} />
         <Stat label="CO₂ hoy" value={m ? `${((Math.max(eNet, 0) * CO2_KG_KWH) / 1000).toFixed(2)} t` : '—'} />
         <Stat

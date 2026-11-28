@@ -18,7 +18,6 @@ import {
   Status,
   snapshotFromFrames,
   zoneStatuses,
-  netKw,
   withDayEnergy,
 } from 'building/telemetry';
 import {
@@ -627,26 +626,35 @@ export const EmsPanel: React.FC<Props> = (props) => {
   // en vivo la curva sale de la tendencia; en demostración sólo depende del día y de las opciones (antes se
   // recalculaba con cada tendencia, ~100 llamadas al modelo cada 200 s simulados)
   const liveHistory = options.demoMode ? undefined : history;
-  const { dayCurve, pvCurve, lineCurves } = useMemo(() => {
+  const { dayCurve, paidCurve, pvCurve, lineCurves } = useMemo(() => {
     if (!options.demoMode) {
       const e = liveHistory?.EDIF;
       return {
         // consumo pagado: lo que entra por la red (con FV, importación neta; sin FV, la carga)
-        dayCurve: netCurve(e?.pTotal ?? [], e?.pPv),
+        // consumo total del edificio y, aparte, lo que se paga (consumo − paneles)
+        dayCurve: (e?.pTotal ?? []) as Array<[number, number]>,
+        paidCurve: e?.pPv ? netCurve(e?.pTotal ?? [], e.pPv) : undefined,
         pvCurve: e?.pPv as Array<[number, number]> | undefined,
         lineCurves: e?.iL1 ? ([e.iL1, e.iL2 ?? [], e.iL3 ?? []] as LineCurves) : undefined,
       };
     }
     const out: Array<[number, number]> = [];
+    const paidOut: Array<[number, number]> = [];
     const pvOut: Array<[number, number]> = [];
     const lines: LineCurves = [[], [], []];
     for (let t = dayStart; t <= dayStart + 86_400_000; t += 900_000) {
       const k = instant(t, sim);
-      out.push([t, Math.max(0, k.pTotal - k.pPv)]);
+      out.push([t, k.pTotal]);
+      paidOut.push([t, Math.max(0, k.pTotal - k.pPv)]);
       pvOut.push([t, k.pPv]);
       k.iLines.forEach((a, n) => lines[n].push([t, a]));
     }
-    return { dayCurve: out, pvCurve: sim.pv ? pvOut : undefined, lineCurves: lines };
+    return {
+      dayCurve: out,
+      paidCurve: sim.pv ? paidOut : undefined,
+      pvCurve: sim.pv ? pvOut : undefined,
+      lineCurves: lines,
+    };
   }, [options.demoMode, dayStart, sim, liveHistory]);
   const activeEventCount = events.filter((e) => e.start <= now && e.end > now).length;
   const selected = selectedId ? ZONE_BY_ID[selectedId] : undefined;
@@ -726,6 +734,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           statusColors={statusColors}
           limitKw={params.limitKw}
           dayCurve={dayCurve}
+          paidCurve={pvVisible ? paidCurve : undefined}
           pvCurve={pvVisible ? pvCurve : undefined}
           lineCurves={lineCurves}
           now={now}
@@ -939,7 +948,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
                         <span className={styles.titleMain}>Edificio</span>
                         {!tinyScene && (
                           <span className={styles.titleSub}>
-                            {FLOORS.length} plantas + azotea · consumo {fmt(netKw(snapshot.meter), 1, 'kW')}
+                            {FLOORS.length} plantas + azotea · consumo {fmt(snapshot.meter?.pTotal, 1, 'kW')}
                           </span>
                         )}
                       </>

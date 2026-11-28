@@ -128,10 +128,16 @@ export const DemandGauge: React.FC<Props> = ({ meter, ems, limit, pv }) => {
             FV <b>{meter.pPv.toFixed(1)} kW</b>
           </span>
         )}
+        {meter.pPv !== undefined && (
+          <span className={styles.chip}>
+            <Icon name="building" size="sm" />
+            Consumo <b>{meter.pTotal.toFixed(1)} kW</b>
+          </span>
+        )}
         {pv && meter.pPv !== undefined && (
           <span className={styles.chip}>
             <Icon name="plug" size="sm" />
-            {grid < 0 ? 'Exporta' : 'Consumo pagado'} <b>{Math.abs(grid).toFixed(1)} kW</b>
+            {grid < 0 ? 'Exporta' : 'Red'} <b>{Math.abs(grid).toFixed(1)} kW</b>
           </span>
         )}
       </div>

@@ -48,8 +48,9 @@ una prueba compara los parámetros térmicos del panel con los de `ems/config.py
 | ----------------------------------------------------------------------------- |
 | ![En vivo](docs/vista_en_vivo.png)                                            |
 
-En el dashboard «Edificio 3D (en vivo)» el panel lee InfluxDB (modo demostración desactivado). El consumo que
-muestran el edificio, el título y la curva del día es el **consumo pagado**: carga menos paneles solares.
+En el dashboard «Edificio 3D (en vivo)» el panel lee InfluxDB (modo demostración desactivado). El edificio, el
+título y la curva del día muestran el **consumo total**; los paneles se restan sólo para lo que se paga («Pagado
+hoy», costo y la línea «Pagado» de la curva). El medidor general mide la importación de la red.
 
 La tarjeta «Las 3 líneas» de la pestaña Resumen muestra la corriente, la tensión línea-neutro y la potencia de
 L1, L2 y L3, el desbalance y la corriente por línea a lo largo del día (en escalones; al pasar el cursor se lee

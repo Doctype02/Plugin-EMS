@@ -2,6 +2,8 @@
 
 ## 1.7.6
 
+- El **modelo 3D muestra el consumo total del edificio** (edificio, título, curva del día, «Consumo hoy»); los
+  paneles se restan sólo para lo que se paga: «Pagado hoy (− FV)», costo, CO₂ y la línea «Pagado» de la curva.
 - **El medidor general mide la importación de la red** (acometida): potencia activa, reactiva, aparente, factor de
   potencia, corriente y las tres líneas son de lo que entra de la red (carga − paneles). Sin red (corte) marca 0
   aunque la planta alimente el edificio. La carga de los equipos y la FV aparecen debajo como balance
