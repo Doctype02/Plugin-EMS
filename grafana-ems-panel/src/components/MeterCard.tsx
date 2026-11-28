@@ -34,7 +34,7 @@ export const MeterCard: React.FC<Props> = ({ meter, ems, limitKw, history }) => 
   const trend = (history.EDIF?.pGrid ?? history.EDIF?.pTotal ?? []).map(([, v]) => Math.max(v, 0));
   // el medidor general está en la acometida: P, Q, S, FP, V, I y las tres líneas son de la importación de red
   const pRed = meter.pGrid ?? (meter.pPv !== undefined ? meter.pTotal - meter.pPv : meter.pTotal);
-  const ePagada = Math.max(0, meter.eKwh - (meter.ePv ?? 0));
+  const ePagada = meter.eGrid ?? Math.max(0, meter.eKwh - (meter.ePv ?? 0));
   const rows: Array<[string, string]> = [
     [
       pRed < 0 ? 'Potencia activa (exporta a la red)' : 'Potencia activa (importa de la red)',

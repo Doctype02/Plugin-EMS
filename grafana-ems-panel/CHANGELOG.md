@@ -6,6 +6,8 @@
   potencia, corriente y las tres líneas son de lo que entra de la red (carga − paneles). Sin red (corte) marca 0
   aunque la planta alimente el edificio. La carga de los equipos y la FV aparecen debajo como balance
   (carga − FV = red).
+- **Energía pagada del día** suma sólo lo importado en cada instante (lo exportado al mediodía no la descuenta);
+  en vivo la energía del día sale de la tendencia de 24 h, porque los acumulados del gemelo cuentan desde su arranque.
 
 ## 1.7.5
 

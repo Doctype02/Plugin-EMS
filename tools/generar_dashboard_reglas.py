@@ -484,7 +484,7 @@ def dashboard(cfg: dict) -> dict:
             {"kind": "TabsLayoutTab", "spec": {"title": t, "layout": lay}} for t, lay in tabs]}},
         "links": enlaces(), "liveNow": False, "preload": False, "tags": ["ems"],
         "timeSettings": {"timezone": "America/Panama", "from": "now-24h", "to": "now", "autoRefresh": "1m",
-                         "autoRefreshIntervals": ["30s", "1m", "5m", "15m"], "hideTimepicker": False,
+                         "autoRefreshIntervals": ["30s", "1m", "5m", "15m"], "hideTimepicker": True,
                          "weekStart": "monday", "fiscalYearStartMonth": 0},
         "title": "EMS · Reglas del EMS", "variables": [],
     }

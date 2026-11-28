@@ -193,6 +193,8 @@ export interface MeterState {
   pPv?: number;
   pGrid?: number;
   ePv?: number;
+  /** Energía pagada del día (kWh): lo importado de la red, sumando sólo los instantes con importación. */
+  eGrid?: number;
 }
 
 /**
@@ -204,6 +206,43 @@ export function netKw(m?: Pick<MeterState, 'pTotal' | 'pPv'>): number {
     return 0;
   }
   return Math.max(0, m.pTotal - (m.pPv ?? 0));
+}
+
+/**
+ * Energía del día (kWh) de una serie de potencia (t, kW) desde `dayStart`, en escalones (cada lectura vale hasta la
+ * siguiente). `positive` suma sólo la parte positiva (importación de red, no lo exportado).
+ */
+export function dayEnergy(series: Array<[number, number]> | undefined, dayStart: number, positive = false): number {
+  if (!series?.length) {
+    return 0;
+  }
+  let e = 0;
+  for (let i = 0; i < series.length - 1; i++) {
+    const [t0, v] = series[i];
+    const t1 = series[i + 1][0];
+    if (t1 <= dayStart) {
+      continue;
+    }
+    const dt = (t1 - Math.max(t0, dayStart)) / 3_600_000;
+    e += (positive ? Math.max(v, 0) : v) * dt;
+  }
+  return e;
+}
+
+/**
+ * En vivo los acumulados del medidor cuentan desde que arrancó el gemelo, no desde la medianoche: la energía del
+ * día (carga, paneles y pagada) se calcula con la tendencia de las últimas 24 h.
+ */
+export function withDayEnergy(snapshot: Snapshot, history: History, dayStart: number): Snapshot {
+  const m = snapshot.meter;
+  const e = history.EDIF;
+  if (!m || !e?.pTotal?.length) {
+    return snapshot;
+  }
+  const load = dayEnergy(e.pTotal, dayStart);
+  const pv = e.pPv ? dayEnergy(e.pPv, dayStart) : undefined;
+  const grid = e.pGrid ? dayEnergy(e.pGrid, dayStart, true) : load;
+  return { ...snapshot, meter: { ...m, eKwh: load, ...(pv !== undefined ? { ePv: pv } : {}), eGrid: grid } };
 }
 
 export interface EmsState {

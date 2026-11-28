@@ -6953,7 +6953,7 @@
         "5m",
         "15m"
       ],
-      "hideTimepicker": false,
+      "hideTimepicker": true,
       "weekStart": "monday",
       "fiscalYearStartMonth": 0
     },

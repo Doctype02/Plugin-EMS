@@ -77,7 +77,8 @@ export const OverviewPanel: React.FC<Props> = ({
   const dayTicks = [0, 6, 12, 18, 24].map((h) => p.dayStart + h * 3_600_000);
   const hasPv = m?.pPv !== undefined;
   // energía comprada a la red: consumo menos lo generado (la FV inyectada se paga a precio de excedente)
-  const eNet = m ? m.eKwh - (m.ePv ?? 0) : 0;
+  // energía pagada del día: sólo lo importado de la red en cada instante (lo exportado no la descuenta)
+  const eNet = m ? (m.eGrid ?? m.eKwh - (m.ePv ?? 0)) : 0;
   const pvShare = m && hasPv && m.pTotal > 0 ? Math.min(1, (m.pPv ?? 0) / m.pTotal) : 0;
   const pvSeries = pvCurve?.length
     ? [

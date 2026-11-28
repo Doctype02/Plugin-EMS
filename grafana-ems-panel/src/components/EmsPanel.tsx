@@ -19,6 +19,7 @@ import {
   snapshotFromFrames,
   zoneStatuses,
   netKw,
+  withDayEnergy,
 } from 'building/telemetry';
 import {
   Command,
@@ -165,7 +166,12 @@ function useSnapshot(
   if (options.demoMode) {
     return { snapshot: snapshot!, history: history!, now: simT };
   }
-  return { ...fromData!, now: fromData!.snapshot.time || realNow };
+  const liveNow = fromData!.snapshot.time || realNow;
+  return {
+    snapshot: withDayEnergy(fromData!.snapshot, fromData!.history, localParts(liveNow).dayStart),
+    history: fromData!.history,
+    now: liveNow,
+  };
 }
 
 /** Sólo Editor/Admin de la organización (o administrador de Grafana) pueden enviar comandos. */
@@ -283,7 +289,12 @@ export function buildKpis(
           status: !m ? 'offline' : m.pf < 0.9 ? 'warning' : 'ok',
         },
         { label: 'Corriente 480 V', icon: 'plug', value: fmt(m?.i, 0, 'A'), status: m ? 'ok' : 'offline' },
-        { label: 'Energía hoy', icon: 'chart-line', value: fmt(m?.eKwh, 0, 'kWh'), status: m ? 'ok' : 'offline' },
+        {
+          label: 'Energía pagada hoy',
+          icon: 'chart-line',
+          value: fmt(m?.eGrid ?? m?.eKwh, 0, 'kWh'),
+          status: m ? 'ok' : 'offline',
+        },
       ];
     case 'lighting':
       return [
