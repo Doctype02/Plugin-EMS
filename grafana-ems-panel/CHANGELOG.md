@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0
+
+- **La demostración es la fuente de los datos en vivo.** El panel calcula la demostración en el navegador
+  (respuesta inmediata, como siempre) y guarda su estado —reloj, velocidad, día, eventos, controles manuales,
+  personas, ajustes de unidades y sensores— en el servicio `ems-demo` del servidor, que corre el mismo simulador
+  y escribe los mismos datos en InfluxDB. «Tiempo real» y los demás dashboards muestran exactamente lo que se ve en
+  el 3D, y lo elegido sigue al recargar, desde otro navegador o tras reiniciar el servidor.
+- Insignia «Simulación guardada» (o «Simulado · sin guardar» si el servidor no responde). Opción
+  «Guardar la demostración en el servidor».
+
 ## 1.8.0
 
 - **La barra de la demostración es la estándar también en vivo**: reproducir/pausar, velocidad (Real, 1 min/s,

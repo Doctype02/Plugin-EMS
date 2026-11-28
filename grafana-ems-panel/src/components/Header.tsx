@@ -24,6 +24,8 @@ interface Props {
   title: string;
   subtitle: string;
   demoMode: boolean;
+  /** Estado del guardado de la demostración en el servidor. */
+  syncState?: 'cargando' | 'ok' | 'error' | 'off';
   kpis: Kpi[];
   showKpis: boolean;
   /** Pone los indicadores en su propia fila (paneles angostos). */
@@ -42,6 +44,7 @@ export const Header: React.FC<Props> = ({
   title,
   subtitle,
   demoMode,
+  syncState = 'off',
   kpis,
   showKpis,
   compact,
@@ -65,7 +68,25 @@ export const Header: React.FC<Props> = ({
         {!dense && (
           <div className={styles.subtitle}>
             {subtitle}
-            {demoMode && <span className={styles.demo}>Simulado</span>}
+            {demoMode && (
+              <span
+                className={cx(styles.demo, syncState === 'ok' && styles.demoSaved)}
+                title={
+                  syncState === 'ok'
+                    ? 'Simulación guardada en el servidor: «Tiempo real» y los demás dashboards muestran estos mismos datos'
+                    : syncState === 'error'
+                      ? 'No se pudo guardar en el servidor: los cambios sólo se ven en este navegador'
+                      : 'Simulación del navegador'
+                }
+                data-testid="ems-sync-badge"
+              >
+                {syncState === 'ok'
+                  ? 'Simulación guardada'
+                  : syncState === 'error'
+                    ? 'Simulado · sin guardar'
+                    : 'Simulado'}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -184,6 +205,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
     border: 1px solid ${theme.colors.warning.border};
     color: ${theme.colors.warning.text};
     font-size: ${theme.typography.bodySmall.fontSize};
+  `,
+  demoSaved: css`
+    border-color: ${theme.colors.success.border};
+    color: ${theme.colors.success.text};
   `,
   kpis: css`
     display: grid;

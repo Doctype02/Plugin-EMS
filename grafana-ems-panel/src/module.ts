@@ -79,6 +79,14 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsPanel).setPanelOptions((bui
         'Simula el edificio en el navegador. Apagado, usa las consultas del panel (InfluxDB, docs/CONTRATO.md)',
       defaultValue: true,
     })
+    .addBooleanSwitch({
+      path: 'syncDemo',
+      name: 'Guardar la demostración en el servidor',
+      description:
+        'Lo que se elige en el panel (hora, día, velocidad, eventos, controles) se guarda en el servicio ems-demo, que escribe los mismos datos en InfluxDB para «Tiempo real» y los demás dashboards',
+      defaultValue: true,
+      showIf: (c) => c.demoMode,
+    })
     .addRadio({
       path: 'demoSpeed',
       name: 'Velocidad inicial de la simulación',

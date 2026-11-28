@@ -3,6 +3,8 @@ import { ViewMode } from 'building/views';
 
 export interface EmsOptions {
   demoMode: boolean;
+  /** Guarda la demostración en el servidor (servicio ems-demo) para que la vean «Tiempo real» y los demás. */
+  syncDemo?: boolean;
   /** Obsoleto: el refresco lo decide la velocidad elegida en la barra de tiempo. */
   refreshSeconds?: number;
   /** Velocidad inicial de la simulación (veces el reloj real; 1 = hora real). */

@@ -167,15 +167,16 @@
                 "defaultFloor": "auto",
                 "defaultView": "status",
                 "demoController": "reglas_dr",
-                "demoMode": false,
-                "demoSpeed": 60,
+                "demoMode": true,
+                "demoSpeed": 1,
                 "exploded": true,
                 "limitKw": 170,
                 "pvMode": "auto",
                 "refreshSeconds": 2,
                 "showSidebar": true,
                 "showSummary": true,
-                "showTimeBar": true
+                "showTimeBar": true,
+                "syncDemo": true
               },
               "fieldConfig": {
                 "defaults": {},

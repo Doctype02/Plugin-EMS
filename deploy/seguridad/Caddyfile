@@ -20,6 +20,15 @@
 		reverse_proxy 127.0.0.1:1880
 	}
 
+	# simulación de demostración guardada (servicio ems-demo): leer y guardar sólo con sesión de Grafana
+	@demo path /ems/demo
+	handle @demo {
+		forward_auth 127.0.0.1:3000 {
+			uri /api/user
+		}
+		reverse_proxy 127.0.0.1:1881
+	}
+
 	handle {
 		reverse_proxy 127.0.0.1:3000
 	}

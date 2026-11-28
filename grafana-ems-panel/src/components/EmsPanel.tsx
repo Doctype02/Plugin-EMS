@@ -73,6 +73,7 @@ import {
   togglePlay,
 } from 'building/clock';
 import { SimEvent } from 'building/events';
+import { DemoState, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
 import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
 import { useStatusColors } from './useStatusColors';
 import { useElementSize } from './useElementSize';
@@ -132,6 +133,7 @@ function useSimClock(demo: boolean, initialSpeed: number) {
     setSpeed: (v: number) => setClock((c) => setSpeed(c, v, Date.now())),
     togglePlay: () => setClock((c) => togglePlay(c, Date.now())),
     goLive: () => setClock(goLive(Date.now())),
+    replace: (c: ClockState) => setClock(c),
   };
 }
 
@@ -446,6 +448,78 @@ export const EmsPanel: React.FC<Props> = (props) => {
     [params, overrides, events, demoIncidents, occupancy, pvMode, controller, units, sensors]
   );
   const { snapshot, history, now } = useSnapshot(props, sim, simClock.now, simClock.real);
+  // la demostración se guarda en el servidor (ems-demo), que escribe los mismos datos en InfluxDB
+  const syncUrl = options.demoMode && options.syncDemo !== false ? demoUrl(options.controlUrl) : undefined;
+  const [syncState, setSyncState] = useState<'cargando' | 'ok' | 'error' | 'off'>(syncUrl ? 'cargando' : 'off');
+  const syncLoaded = useRef(false);
+  const syncSkip = useRef(false);
+  const syncLast = useRef(0);
+  const applyRemote = useRef<(s: DemoState) => void>(() => undefined);
+  const applyRemoteNow = (s: DemoState) => {
+    syncSkip.current = true;
+    syncLast.current = s.updatedAt;
+    simClock.replace(s.clock);
+    setParams((p) => ({ ...p, limitKw: s.opts.limitKw ?? p.limitKw, spOccupied: s.opts.spOccupied ?? p.spOccupied }));
+    setOverrides(s.opts.overrides ?? {});
+    setEvents(s.opts.events ?? []);
+    setOccupancy(s.opts.occupancy ?? {});
+    setUnits(s.opts.units ?? {});
+    setSensors(s.opts.sensors ?? {});
+    setDemoIncidents(s.opts.demoIncidents ?? false);
+  };
+  useEffect(() => {
+    applyRemote.current = applyRemoteNow;
+  });
+  useEffect(() => {
+    if (!syncUrl) {
+      return;
+    }
+    let alive = true;
+    const pull = (first: boolean) =>
+      fetchDemo(syncUrl)
+        .then((s) => {
+          if (!alive) {
+            return;
+          }
+          if (s && s.updatedAt > syncLast.current) {
+            applyRemote.current(s);
+          }
+          syncLoaded.current = true;
+          setSyncState('ok');
+        })
+        .catch(() => {
+          if (alive) {
+            syncLoaded.current = syncLoaded.current || !first;
+            setSyncState('error');
+          }
+        });
+    void pull(true);
+    // otros navegadores pueden cambiar la simulación: se recoge cada 15 s
+    const timer = setInterval(() => void pull(false), 15_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [syncUrl]);
+  const clockState = simClock.clock;
+  useEffect(() => {
+    if (!syncUrl || !syncLoaded.current) {
+      return;
+    }
+    if (syncSkip.current) {
+      syncSkip.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      pushDemo(syncUrl, { clock: clockState, opts: sim, user: config?.bootData?.user?.login })
+        .then((at) => {
+          syncLast.current = at;
+          setSyncState('ok');
+        })
+        .catch(() => setSyncState('error'));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [syncUrl, clockState, sim]);
   // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro
   // navegador) y conserva lo recién enviado hasta que el gemelo lo confirme en su siguiente paso
   const twinAt = options.demoMode ? undefined : snapshot.simulationAt;
@@ -928,6 +1002,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           title={BUILDING.name}
           subtitle={`${ZONES.length} zonas · ${FLOORS.length} plantas${pvVisible ? ' · FV' : ''}${options.demoMode && controller === 'baseline' ? ' · línea base E+' : ''}${options.showTimeBar === false ? ` · ${timeLabel}` : ''}${dr ? ' · DR activo' : ''}${manual.size ? ` · ${manual.size} en manual` : ''}`}
           demoMode={options.demoMode}
+          syncState={syncState}
           kpis={kpis}
           showKpis={panelWidth >= 480 && panelHeight >= 340}
           compact={panelWidth < 1200}

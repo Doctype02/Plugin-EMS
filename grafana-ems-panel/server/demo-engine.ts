@@ -1,0 +1,427 @@
+/**
+ * Motor de la simulación de demostración en el servidor (servicio `ems-demo`).
+ *
+ * Es el mismo simulador que dibuja el panel 3D en modo demostración (src/building/simulator.ts), con el mismo
+ * estado que elige el operador en el panel (reloj, velocidad, eventos, controles manuales, personas, ajustes de
+ * unidades y sensores). Así lo que se ve en el 3D es exactamente lo que se guarda en InfluxDB y lo que muestran
+ * «Tiempo real» y los demás dashboards. El estado se guarda en disco: sobrevive a recargas y reinicios.
+ *
+ *   GET  /ems/demo  → estado actual (para que el panel arranque donde se quedó, en cualquier navegador)
+ *   POST /ems/demo  → nuevo estado desde el panel
+ *
+ * Variables: INFLUX_URL, INFLUX_TOKEN, INFLUX_ORG, INFLUX_BUCKET, EMS_EDIFICIO, EMS_DEMO_PUERTO (1881),
+ * EMS_DEMO_HOST (127.0.0.1), EMS_DEMO_ESTADO (/var/lib/ems/demo.json).
+ */
+import * as fs from 'fs';
+import * as http from 'http';
+import * as path from 'path';
+import { ClockState, initialClock, simNow } from '../src/building/clock';
+import { HVAC_SYSTEMS, ZONES, ZONE_BY_ID } from '../src/building/model';
+import { EVENTS } from '../src/building/events';
+import { SimOptions, simulate } from '../src/building/simulator';
+import type { EmsAlarm, Snapshot } from '../src/building/telemetry';
+
+const ENV = process.env;
+const BUCKET = ENV.INFLUX_BUCKET || 'ems';
+const ORG = ENV.INFLUX_ORG || 'utp';
+const EDIF = ENV.EMS_EDIFICIO || 'edificio1';
+const PORT = Number(ENV.EMS_DEMO_PUERTO || 1881);
+const HOST = ENV.EMS_DEMO_HOST || '127.0.0.1';
+const STATE_FILE = ENV.EMS_DEMO_ESTADO || '/var/lib/ems/demo.json';
+const MIN = 60_000;
+
+export interface DemoState {
+  clock: ClockState;
+  opts: SimOptions;
+  updatedAt: number;
+  user?: string;
+}
+
+export function defaultState(now = Date.now()): DemoState {
+  return { clock: initialClock(now, 1), opts: { limitKw: 170, pv: true, demoIncidents: false }, updatedAt: 0 };
+}
+
+// --------------------------------------------------------------------------- estado (JSON sin Infinity)
+const INF = '__inf__';
+export function toJson(s: DemoState): string {
+  return JSON.stringify(s, (_k, v) => (v === Infinity ? INF : v));
+}
+export function fromJson(text: string): DemoState {
+  const d = JSON.parse(text, (_k, v) => (v === INF ? Infinity : v));
+  if (!d?.clock || !d?.opts) {
+    throw new Error('estado inválido');
+  }
+  return d as DemoState;
+}
+
+function load(): DemoState {
+  try {
+    return fromJson(fs.readFileSync(STATE_FILE, 'utf8'));
+  } catch {
+    return defaultState();
+  }
+}
+function save(s: DemoState) {
+  try {
+    fs.mkdirSync(path.dirname(STATE_FILE), { recursive: true });
+    fs.writeFileSync(`${STATE_FILE}.tmp`, toJson(s));
+    fs.renameSync(`${STATE_FILE}.tmp`, STATE_FILE);
+  } catch (e) {
+    console.error('[demo] no se pudo guardar el estado:', e);
+  }
+}
+
+// --------------------------------------------------------------------------- protocolo de línea de InfluxDB
+const esc = (v: string) => v.replace(/([,= ])/g, '\\$1');
+function line(meas: string, tags: Record<string, string>, fields: Record<string, unknown>, tsSec: number): string {
+  const tg = Object.entries({ edificio: EDIF, escenario: 'live', ...tags })
+    .filter(([, v]) => v !== undefined && v !== '')
+    .map(([k, v]) => `${k}=${esc(String(v))}`)
+    .join(',');
+  const fl = Object.entries(fields)
+    .filter(([, v]) => v !== undefined && v !== null && !(typeof v === 'number' && !Number.isFinite(v)))
+    .map(([k, v]) =>
+      typeof v === 'string'
+        ? `${k}="${v.replace(/(["\\])/g, '\\$1')}"`
+        : typeof v === 'boolean'
+          ? `${k}=${v ? 1 : 0}i` // como el gemelo: los sí/no se guardan como enteros
+          : `${k}=${Number(v)}`
+    )
+    .join(',');
+  return fl ? `${meas},${tg} ${fl} ${tsSec}` : '';
+}
+
+const POWER_CODE: Record<string, number> = { red: 1, generador: 2, ups: 3, sin_energia: 0 };
+const local = (t: number) => new Date(t - 5 * 3_600_000).toISOString();
+
+/** Instantánea del simulador → líneas de InfluxDB con los campos del contrato (docs/CONTRATO.md §3). */
+export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockState, tsSec: number): string[] {
+  const out: string[] = [];
+  const m = snap.meter;
+  if (m) {
+    out.push(
+      line(
+        'medidor',
+        {},
+        {
+          p_total_kw: m.pTotal,
+          p_critica_kw: m.pCritical,
+          p_no_critica_kw: m.pNonCritical,
+          p_hvac_kw: m.pHvac,
+          p_luces_kw: m.pLights,
+          p_equipos_kw: m.pPlugs,
+          p_fija_kw: m.pFixed,
+          q_kvar: m.q,
+          s_kva: m.s,
+          fp: m.pf,
+          v_ll: m.vll,
+          i_a: m.i,
+          e_kwh: m.eKwh,
+          demanda_15min_kw: m.demand15,
+          t_ext_c: m.tExt,
+          hr_pct: m.rh,
+          irr_wm2: m.irr,
+          precio_usd_kwh: m.price,
+          p_fv_kw: m.pPv,
+          p_red_kw: m.pGrid,
+          e_fv_kwh: m.ePv,
+          red_ok: m.gridOk !== false,
+          ups_kw: m.upsKw,
+          ups_min: m.upsMinutes,
+          p_pico_kw: m.pTotal,
+          i_l1_a: m.iL1,
+          i_l2_a: m.iL2,
+          i_l3_a: m.iL3,
+          v_l1_v: m.vL1,
+          v_l2_v: m.vL2,
+          v_l3_v: m.vL3,
+          p_l1_kw: m.pL1,
+          p_l2_kw: m.pL2,
+          p_l3_kw: m.pL3,
+          desbalance_pct: m.unbalancePct,
+          modo_energia_cod: POWER_CODE[m.powerMode ?? 'red'],
+          p_gen_kw: m.pGen,
+          gen_carga_pct: m.genLoadPct,
+          gen_combustible_l: m.genFuelL,
+          gen_combustible_pct: m.genFuelPct,
+          gen_autonomia_h: m.genAutonomyH,
+          p_fv_recortada_kw: m.pPvCurtailed,
+          // reloj de la simulación (el panel y «Tiempo real» lo usan para saber qué día y hora se simula)
+          t_sim_ms: Math.round(snap.time),
+          velocidad: clock.playing ? clock.speed : 0,
+          dia_simulado: local(snap.time).slice(0, 10),
+        },
+        tsSec
+      )
+    );
+  }
+  for (const z of ZONES) {
+    const s = snap.zones[z.id];
+    if (!s) {
+      continue;
+    }
+    out.push(
+      line(
+        'zona',
+        { zona: z.id, nombre: z.name, tipo: z.type, critica: z.critical ? 'si' : 'no' },
+        {
+          temp_c: s.temp,
+          setpoint_c: s.setpoint,
+          ocupantes: s.occupants,
+          ocupado: s.occupied,
+          lux: s.lux,
+          luces_nivel: s.lights,
+          equipos_nivel: s.plugs,
+          hvac_on: s.hvacOn,
+          hvac_enable: s.hvacEnable,
+          p_luces_kw: s.pLights,
+          p_equipos_kw: s.pPlugs,
+          p_hvac_kw: s.pHvac,
+          p_total_kw: s.pTotal,
+          temp_real_c: s.tempReal ?? s.temp,
+          hr_pct: s.rh,
+          hr_real_pct: s.rhReal ?? s.rh,
+          ocupado_real: s.occupiedReal ?? s.occupied,
+          sensor_forzado: !!s.sensorForce,
+        },
+        tsSec
+      )
+    );
+  }
+  for (const u of HVAC_SYSTEMS) {
+    const st = snap.units?.[u.id];
+    if (!st) {
+      continue;
+    }
+    out.push(
+      line(
+        'unidad',
+        { unidad: u.id, tipo: u.id.startsWith('PTAC') ? 'ptac' : 'vrf' },
+        {
+          p_kw: st.pKw,
+          q_frio_kw: st.qKw,
+          carga_pct: st.loadPct,
+          cop: st.cop,
+          modo: st.mode,
+          encendido: st.on,
+          capacidad_pct: st.capPct,
+          setpoint_c: st.setpoint,
+          cop_factor: st.copFactor,
+          forzado: st.forced,
+          restante_min: st.remainingMin ?? -1,
+          falla: st.fault,
+          sin_energia: !!st.noPower,
+        },
+        tsSec
+      )
+    );
+  }
+  const e = snap.ems;
+  if (e) {
+    out.push(
+      line(
+        'ems',
+        { modo: e.mode },
+        { dr_activo: e.drActive, dr_etapa: e.drStage, limite_kw: e.limitKw, n_alarmas: e.nAlarms, latencia_ms: e.latencyMs },
+        tsSec
+      )
+    );
+  }
+  out.push(...selectionLines(snap.time, opts, clock, tsSec));
+  return out.filter(Boolean);
+}
+
+/** Lo que eligió el operador y sigue vigente (medida `simulacion`, la tabla de «Tiempo real»). */
+export function selectionLines(t: number, opts: SimOptions, clock: ClockState, tsSec: number): string[] {
+  const rows: Array<{ tipo: string; id: string; f: Record<string, unknown> }> = [];
+  const left = (until: number) => (Number.isFinite(until) ? Math.max(0, (until - t) / MIN) : -1);
+  const desfase = Math.abs(simNow(clock, Date.now()) - Date.now()) > 15 * MIN;
+  if (desfase || clock.speed !== 1 || !clock.playing) {
+    const d = local(t);
+    rows.push({
+      tipo: 'dia',
+      id: 'dia-simulado',
+      f: {
+        clase: 'dia_simulado',
+        objetivo: 'edificio',
+        detalle: `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}${clock.speed !== 1 ? ` · ×${clock.speed}` : ''}${clock.playing ? '' : ' · en pausa'}`,
+        restante_min: -1,
+      },
+    });
+  }
+  for (const ev of opts.events ?? []) {
+    if (ev.start <= t && ev.end > t) {
+      rows.push({
+        tipo: 'evento',
+        id: ev.id,
+        f: {
+          clase: ev.kind,
+          objetivo: ev.zone ?? ev.unit ?? 'edificio',
+          detalle: EVENTS[ev.kind]?.label ?? ev.kind,
+          restante_min: left(ev.end),
+          transcurrido_min: (t - ev.start) / MIN,
+          intensidad: ev.intensity,
+        },
+      });
+    }
+  }
+  for (const [zone, o] of Object.entries(opts.overrides ?? {})) {
+    if (o.since <= t && o.until > t) {
+      const parts = [
+        o.setpoint !== undefined ? `consigna ${o.setpoint} °C` : '',
+        o.hvac ? `aire ${o.hvac === 'on' ? 'encendido' : 'apagado'}` : '',
+        o.lights !== undefined ? `luces ${Math.round(o.lights * 100)} %` : '',
+        o.plugs !== undefined ? `enchufes ${Math.round(o.plugs * 100)} %` : '',
+      ].filter(Boolean);
+      rows.push({
+        tipo: 'manual',
+        id: `manual-${zone}`,
+        f: { clase: 'manual', objetivo: zone, detalle: parts.join(', '), restante_min: left(o.until), usuario: o.user },
+      });
+    }
+  }
+  for (const [zone, o] of Object.entries(opts.occupancy ?? {})) {
+    if (o.since <= t && o.until > t) {
+      rows.push({
+        tipo: 'ocupacion',
+        id: `ocupacion-${zone}`,
+        f: {
+          clase: 'ocupacion',
+          objetivo: zone === '*' ? 'edificio' : zone,
+          detalle: zone === '*' ? `${o.pct} % del horario` : `${o.people} personas`,
+          restante_min: left(o.until),
+          personas: o.people,
+          porcentaje: o.pct,
+          usuario: o.user,
+        },
+      });
+    }
+  }
+  for (const [unit, a] of Object.entries(opts.units ?? {})) {
+    if (a.since <= t && a.until > t) {
+      rows.push({
+        tipo: 'unidad',
+        id: `unidad-${unit}`,
+        f: { clase: 'ajuste_unidad', objetivo: unit, detalle: 'ajuste manual', restante_min: left(a.until), usuario: a.user },
+      });
+    }
+  }
+  for (const [zone, s] of Object.entries(opts.sensors ?? {})) {
+    if (s.since <= t && s.until > t) {
+      rows.push({
+        tipo: 'sensor',
+        id: `sensor-${zone}`,
+        f: { clase: 'sensor_forzado', objetivo: zone, detalle: 'sensor forzado', restante_min: left(s.until), usuario: s.user },
+      });
+    }
+  }
+  return [
+    line('simulacion', { tipo: 'resumen' }, { n_activas: rows.length }, tsSec),
+    ...rows.map((r) => line('simulacion', { tipo: r.tipo, id: r.id }, { usuario: '', ...r.f }, tsSec)),
+  ];
+}
+
+/** Alarmas nuevas (flanco): se escriben una vez al aparecer. */
+export function alarmLines(alarms: EmsAlarm[], seen: Set<string>, tsSec: number): string[] {
+  const out: string[] = [];
+  const now = new Set<string>();
+  for (const a of alarms) {
+    const k = `${a.zone}:${a.code}`;
+    now.add(k);
+    if (!seen.has(k)) {
+      out.push(
+        line('alarma', { nivel: a.level, codigo: a.code, zona: a.zone }, { mensaje: a.message, valor: a.value ?? 0 }, tsSec)
+      );
+    }
+  }
+  seen.clear();
+  now.forEach((k) => seen.add(k));
+  return out.filter(Boolean);
+}
+
+async function write(lines: string[]) {
+  if (!ENV.INFLUX_URL || !lines.length) {
+    return;
+  }
+  const url = `${ENV.INFLUX_URL}/api/v2/write?org=${encodeURIComponent(ORG)}&bucket=${encodeURIComponent(BUCKET)}&precision=s`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Token ${ENV.INFLUX_TOKEN ?? ''}`, 'Content-Type': 'text/plain; charset=utf-8' },
+    body: lines.join('\n'),
+  });
+  if (!res.ok) {
+    console.error('[demo] InfluxDB', res.status, (await res.text()).slice(0, 200));
+  }
+}
+
+/** Cada cuánto se escribe (ms reales): ≈ 5 min simulados, entre 1 s y 60 s. */
+export function writeEveryMs(clock: ClockState): number {
+  if (!clock.playing) {
+    return 30_000;
+  }
+  return Math.min(60_000, Math.max(1_000, 300_000 / clock.speed));
+}
+
+// --------------------------------------------------------------------------- servicio
+export function main() {
+  let state = load();
+  const seen = new Set<string>();
+  let lastTs = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const tick = async () => {
+    clearTimeout(timer);
+    try {
+      const t = simNow(state.clock, Date.now());
+      const snap = simulate(t, state.opts);
+      let ts = Math.floor(Date.now() / 1000);
+      ts = ts <= lastTs ? lastTs + 1 : ts;
+      lastTs = ts;
+      await write([...snapshotLines(snap, state.opts, state.clock, ts), ...alarmLines(snap.alarms, seen, ts)]);
+    } catch (e) {
+      console.error('[demo] paso fallido:', e);
+    }
+    timer = setTimeout(tick, writeEveryMs(state.clock));
+  };
+
+  const server = http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
+    if (!req.url?.startsWith('/ems/demo')) {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'application/json' }).end(toJson(state));
+      return;
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      req.on('data', (c) => (body += c));
+      req.on('end', () => {
+        try {
+          const next = fromJson(body);
+          state = { ...next, updatedAt: Date.now() };
+          save(state);
+          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, updatedAt: state.updatedAt }));
+          void tick(); // el cambio se escribe enseguida
+        } catch (e) {
+          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: false, mensaje: String(e) }));
+        }
+      });
+      return;
+    }
+    res.writeHead(405).end();
+  });
+  server.listen(PORT, HOST, () => console.log(`[demo] en ${HOST}:${PORT}; estado ${STATE_FILE}; ${ZONE_BY_ID ? ZONES.length : 0} zonas`));
+  void tick();
+}
+
+if (require.main === module) {
+  main();
+}

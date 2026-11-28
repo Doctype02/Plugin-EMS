@@ -46,3 +46,6 @@ ci/
 .idea
 
 .eslintcache
+
+# motor de la demostración compilado (npm run build:server)
+dist-server/
