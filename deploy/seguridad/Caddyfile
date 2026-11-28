@@ -33,6 +33,14 @@
 		reverse_proxy 127.0.0.1:3000
 	}
 
+	# el código del panel 3D se sirve siempre con la misma dirección: el navegador debe comprobar si hay una versión
+	# nueva en cada carga (si no, se queda hasta una hora con la anterior)
+	@panel path /public/plugins/doctype02-ems-panel/*
+	header @panel {
+		Cache-Control "no-cache"
+		defer
+	}
+
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options nosniff

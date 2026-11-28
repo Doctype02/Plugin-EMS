@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.1
+
+- La insignia dice «Conectando…» mientras el panel carga la simulación guardada (antes decía «Simulado»).
+- El proxy HTTPS sirve el código del panel con `Cache-Control: no-cache`: el navegador ya no se queda con una
+  versión anterior del panel tras una actualización.
+
 ## 1.9.0
 
 - **La demostración es la fuente de los datos en vivo.** El panel calcula la demostración en el navegador
