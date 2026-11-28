@@ -283,8 +283,27 @@ export interface OccupancyOverride {
 
 export type OccupancyOverrides = Record<string, OccupancyOverride>;
 
+/** Selección activa del operador guardada por el gemelo (medida `simulacion`, docs/CONTRATO.md §3). */
+export interface SimSelection {
+  tipo: 'evento' | 'unidad' | 'sensor' | 'ocupacion';
+  id: string;
+  clase: string;
+  objetivo: string;
+  detalle: string;
+  usuario: string;
+  /** Minutos que quedan (undefined = hasta liberar). */
+  remainingMin?: number;
+  elapsedMin?: number;
+  intensity?: number;
+  people?: number;
+  pct?: number;
+}
+
 export interface Snapshot {
   time: number;
+  /** Selecciones del operador vigentes según el gemelo y la hora de ese dato (sólo en vivo). */
+  simulation?: SimSelection[];
+  simulationAt?: number;
   zones: Record<string, ZoneState>;
   /** Estado de las unidades VRF/PTAC (si el gemelo lo publica). */
   units?: Record<string, UnitStatus>;
@@ -378,7 +397,7 @@ const EMS_FIELDS: Record<string, keyof EmsState> = {
 
 const LEVELS: AlarmLevel[] = ['info', 'warn', 'crit'];
 
-type Measurement = 'zona' | 'medidor' | 'ems' | 'alarma' | 'unidad';
+type Measurement = 'zona' | 'medidor' | 'ems' | 'alarma' | 'unidad' | 'simulacion';
 
 interface Row {
   measurement?: Measurement;
@@ -403,7 +422,7 @@ function asNumber(v: unknown): number | undefined {
 
 function guessMeasurement(keys: string[], tags: Record<string, string>): Measurement | undefined {
   const m = tags._measurement as Measurement | undefined;
-  if (m && ['zona', 'medidor', 'ems', 'alarma', 'unidad'].includes(m)) {
+  if (m && ['zona', 'medidor', 'ems', 'alarma', 'unidad', 'simulacion'].includes(m)) {
     return m;
   }
   if (tags.unidad && keys.includes('carga_pct')) {
@@ -452,7 +471,7 @@ export function framesToRows(series: DataFrame[]): Row[] {
         if (v === null || v === undefined) {
           continue;
         }
-        if (['mensaje', 'modo'].includes(f.name)) {
+        if (['mensaje', 'modo', 'detalle', 'usuario', 'objetivo', 'clase'].includes(f.name)) {
           values[f.name] = String(v);
         } else {
           tags[f.name] = String(v);
@@ -482,6 +501,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
   const alarms: EmsAlarm[] = [];
   const units: Record<string, UnitStatus> = {};
   let time = 0;
+  let simAt: number | undefined;
+  const simRows: Record<number, SimSelection[]> = {};
 
   const push = (key: string, field: string, t: number, v: number) => {
     const h = (history[key] ??= {});
@@ -558,6 +579,30 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
       if (row.tags.modo) {
         ems.mode = row.tags.modo;
       }
+    } else if (row.measurement === 'simulacion') {
+      const tipo = row.tags.tipo;
+      if (tipo === 'resumen') {
+        if (row.time >= (simAt ?? -1)) {
+          simAt = row.time;
+        }
+      } else if (tipo && row.tags.id) {
+        const v = row.values;
+        const n = (k: string) => asNumber(v[k]);
+        const left = n('restante_min');
+        (simRows[row.time] ??= []).push({
+          tipo: tipo as SimSelection['tipo'],
+          id: row.tags.id,
+          clase: String(v.clase ?? ''),
+          objetivo: String(v.objetivo ?? ''),
+          detalle: String(v.detalle ?? ''),
+          usuario: String(v.usuario ?? ''),
+          remainingMin: left === undefined || left < 0 ? undefined : left,
+          elapsedMin: n('transcurrido_min'),
+          intensity: n('intensidad'),
+          people: n('personas'),
+          pct: n('porcentaje'),
+        });
+      }
     } else if (row.measurement === 'alarma') {
       const level = (LEVELS.includes(row.tags.nivel as AlarmLevel) ? row.tags.nivel : 'warn') as AlarmLevel;
       alarms.push({
@@ -574,6 +619,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
     time,
     zones,
     ...(Object.keys(units).length ? { units } : {}),
+    // sólo las selecciones del último paso del gemelo (las que ya terminaron no aparecen en él)
+    ...(simAt !== undefined ? { simulation: simRows[simAt] ?? [], simulationAt: simAt } : {}),
     meter: meter && meter.pTotal !== undefined ? (fillMeter(meter) as MeterState) : undefined,
     ems: ems ? fillEms(ems) : undefined,
     alarms: activeAlarms(alarms, time),

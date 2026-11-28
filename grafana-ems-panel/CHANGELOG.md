@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.7
+
+- **Lo simulado desde el panel queda guardado en el gemelo**: en vivo, los eventos y las personas fijadas se
+  recuperan de los datos (medida `simulacion`), así que siguen visibles al recargar la página, desde otro navegador
+  y tras reiniciar el servidor. Lo recién enviado se conserva hasta que el gemelo lo confirma en su siguiente paso.
+  El dashboard «Tiempo real» muestra las mismas selecciones en la tabla «Simulación elegida en el Edificio 3D».
+
 ## 1.7.6
 
 - El **modelo 3D muestra el consumo total del edificio** (edificio, título, curva del día, «Consumo hoy»); los

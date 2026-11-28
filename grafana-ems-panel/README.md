@@ -52,6 +52,11 @@ En el dashboard «Edificio 3D (en vivo)» el panel lee InfluxDB (modo demostraci
 título y la curva del día muestran el **consumo total**; los paneles se restan sólo para lo que se paga («Pagado
 hoy», costo y la línea «Pagado» de la curva). El medidor general mide la importación de la red.
 
+Lo que se elige en el panel en vivo (eventos simulados, personas fijadas, ajustes de unidades y de sensores,
+controles manuales) se envía al gemelo, que lo guarda: sigue vigente al recargar la página, desde otro navegador
+y tras reiniciar el servidor, y aparece en «Tiempo real» → «Simulación elegida en el Edificio 3D» con quién lo eligió
+y cuánto le queda.
+
 La tarjeta «Las 3 líneas» de la pestaña Resumen muestra la corriente, la tensión línea-neutro y la potencia de
 L1, L2 y L3, el desbalance y la corriente por línea a lo largo del día (en escalones; al pasar el cursor se lee
 el valor de cada línea). En vivo salen del medidor (`i_l1_a`…`i_l3_a`, `v_l*_v`, `p_l*_kw`, `desbalance_pct`); en

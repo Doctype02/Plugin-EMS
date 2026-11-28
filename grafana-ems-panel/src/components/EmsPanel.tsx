@@ -73,6 +73,7 @@ import {
   togglePlay,
 } from 'building/clock';
 import { SimEvent } from 'building/events';
+import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
 import { useStatusColors } from './useStatusColors';
 import { useElementSize } from './useElementSize';
 
@@ -415,12 +416,28 @@ export const EmsPanel: React.FC<Props> = (props) => {
     [params, overrides, events, demoIncidents, occupancy, pvMode, controller, units, sensors]
   );
   const { snapshot, history, now } = useSnapshot(props, sim, simClock.now, simClock.real);
+  // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro
+  // navegador) y conserva lo recién enviado hasta que el gemelo lo confirme en su siguiente paso
+  const twinAt = options.demoMode ? undefined : snapshot.simulationAt;
+  const twinSel = options.demoMode ? undefined : snapshot.simulation;
+  const shownEvents = useMemo(
+    () =>
+      twinAt === undefined || !twinSel ? events : mergeEvents(events, eventsFromSelections(twinSel, twinAt), twinAt),
+    [events, twinAt, twinSel]
+  );
+  const shownOccupancy = useMemo(
+    () =>
+      twinAt === undefined || !twinSel
+        ? occupancy
+        : mergeOccupancy(occupancy, occupancyFromSelections(twinSel, twinAt), twinAt),
+    [occupancy, twinAt, twinSel]
+  );
   // variante con FV: en vivo se detecta por la presencia de p_fv_kw en el medidor
   const pvVisible = options.demoMode
     ? pvMode !== 'off'
     : pvMode === 'on' || (pvMode === 'auto' && snapshot.meter?.pPv !== undefined);
   const activeOverrides = useMemo(() => prune(overrides, now), [overrides, now]);
-  const activeOccupancy = useMemo(() => pruneOccupancy(occupancy, now), [occupancy, now]);
+  const activeOccupancy = useMemo(() => pruneOccupancy(shownOccupancy, now), [shownOccupancy, now]);
   const activeUnits = useMemo(() => pruneTimed(units, now), [units, now]);
   const activeSensors = useMemo(() => pruneTimed(sensors, now), [sensors, now]);
   // en vivo cuenta lo que informa el gemelo; el registro local marca lo enviado hasta que llegue
@@ -656,7 +673,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
       lineCurves: lines,
     };
   }, [options.demoMode, dayStart, sim, liveHistory]);
-  const activeEventCount = events.filter((e) => e.start <= now && e.end > now).length;
+  const activeEventCount = shownEvents.filter((e) => e.start <= now && e.end > now).length;
   const selected = selectedId ? ZONE_BY_ID[selectedId] : undefined;
   const hovered = hover ? ZONE_BY_ID[hover.id] : undefined;
   const rotate = (dir: 1 | -1) => setAzimuth((a) => ((a + dir * 90 + 360) % 360) as Azimuth);
@@ -746,7 +763,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           now={now}
           snapshot={snapshot}
           sim={sim}
-          events={events}
+          events={shownEvents}
           demoIncidents={demoIncidents}
           canControl={permission.canControl}
           reason={permission.reason}
@@ -883,7 +900,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
               insets={{
                 top: tinyScene ? 20 : 56,
                 right: 8,
-                bottom: (emergencyMessage(snapshot, events, now) ? 66 : 0) + (shortScene ? 8 : 46),
+                bottom: (emergencyMessage(snapshot, shownEvents, now) ? 66 : 0) + (shortScene ? 8 : 46),
                 left: 8,
               }}
               onSelectFloor={(k) => setFloor(k)}
@@ -975,7 +992,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
 
             <EmergencyBanner
               snapshot={snapshot}
-              events={events}
+              events={shownEvents}
               now={now}
               canStop={permission.canControl}
               onShow={() => {
