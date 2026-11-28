@@ -156,3 +156,13 @@ describe('secureControlUrl', () => {
     expect(secureControlUrl('https://otro/ems/control', https)).toBe('https://otro/ems/control');
   });
 });
+
+describe('reloj de la simulación del gemelo en vivo', () => {
+  it('valida fecha, hora y velocidad', () => {
+    expect(validateCommand({ kind: 'clock', date: '2026-04-13', time: '10:30', speed: 60 })).toBeUndefined();
+    expect(validateCommand({ kind: 'clock', now: true })).toBeUndefined();
+    expect(validateCommand({ kind: 'clock', date: '13/04/2026' })).toMatch(/Fecha inválida/);
+    expect(validateCommand({ kind: 'clock', time: '25:00' })).toMatch(/Hora inválida/);
+    expect(validateCommand({ kind: 'clock', speed: 0 })).toMatch(/Velocidad/);
+  });
+});

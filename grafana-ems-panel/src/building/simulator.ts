@@ -1042,6 +1042,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
           pPv: pvUsed,
           pGrid: outage ? 0 : pTotal - now.pPv,
           ePv: lite ? 0 : energySince(dayStart, t, opts, (k) => k.pPv),
+          eGrid: lite ? 0 : energySince(dayStart, t, opts, (k) => Math.max(0, k.pTotal - k.pPv)),
         }
       : {}),
     updatedAt: t,

@@ -61,6 +61,13 @@ potencia activa de la acometida (negativa = se inyecta). `p_total_kw` y los desg
 **carga** de los equipos, para el balance carga − FV = red. En un corte la acometida queda en 0 (sin tensión) y la
 planta se mide aparte (`p_gen_kw`, `i_gen_a`: corriente por línea que entrega la planta).
 
+**Reloj de la simulación.** `POST /ems/control` con `{"tipo": "reloj", "fecha": "AAAA-MM-DD"|"hoy", "hora": "HH:MM",
+"velocidad": 1–3600, "pausa": bool, "ahora": bool}` (cualquier combinación; `"dia"` es un alias) → `sim/control`
+`{accion: "reloj", …}`. En modo continuo el gemelo lleva su propio reloj simulado: salta a la fecha y hora
+elegidas y da el siguiente paso enseguida, avanza `velocidad` veces el reloj real y escribe en InfluxDB con la hora
+real (a lo sumo una vez por segundo). El medidor publica `ts_sim` (las reglas de Node-RED la usan), `t_sim_ms`,
+`velocidad`, `dia_simulado` y `desfase_dias`; el reloj se guarda con el estado del gemelo.
+
 ### Endpoint HTTP de control (Node-RED, puerto 1880)
 
 `POST /ems/control` con JSON (CORS abierto, `OPTIONS` responde 204). Lo usa el panel de Grafana en modo en vivo:
@@ -121,6 +128,7 @@ Timestamp = tiempo simulado. Precisión: segundos. En modo `externo` el simulado
 | `zona` | `edificio`, `zona`, `nombre`, `tipo`, `critica` (`si`/`no`), `escenario` | `temp_c`, `setpoint_c`, `ocupantes`, `ocupado` (0/1), `lux`, `luces_nivel`, `equipos_nivel`, `hvac_on` (0/1), `hvac_enable` (0/1), `p_luces_kw`, `p_equipos_kw`, `p_hvac_kw`, `p_total_kw`; lectura frente a real: `temp_c` / `temp_real_c`, `hr_pct` / `hr_real_pct`, `ocupado` / `ocupado_real`, `sensor_forzado` (0/1); mientras el sensor está forzado: `sensor_temp_offset_c`, `sensor_temp_fijo_c`, `sensor_hr_fijo_pct`, `sensor_presencia` (0/1), `sensor_congelado` (0/1), `sensor_restante_min` (−1 = sin vencimiento) |
 | `unidad` | `edificio`, `unidad`, `tipo` (`vrf`/`ptac`), `escenario` | `p_kw`, `q_frio_kw`, `carga_pct`, `cop` (sólo con compresor en marcha), `modo` (string), `encendido`, `capacidad_pct`, `setpoint_c` (sólo si está fijado), `cop_factor`, `forzado`, `restante_min` (−1 = sin vencimiento; sólo si `forzado`), `falla`, `sin_energia` (booleanos 0/1) |
 | `medidor` | `edificio`, `escenario` | todos los campos numéricos de `medidor/general`. Pico de arranque de los compresores: `p_arranque_kw` (potencia extra durante unos segundos), `p_pico_kw` (potencia instantánea máxima del paso), `n_arranques_equipos` e `i_pico_a`. Las tres líneas del sistema trifásico: `i_l1_a`, `i_l2_a`, `i_l3_a` (A), `v_l1_v`, `v_l2_v`, `v_l3_v` (fase–neutro, V), `p_l1_kw`, `p_l2_kw`, `p_l3_kw` y `desbalance_pct` (máx. desviación de corriente / media). Planta de respaldo: `modo_energia_cod` (1 red, 2 planta, 3 UPS, 0 sin energía; en MQTT `modo_energia` = `red`/`generador`/`ups`/`sin_energia`), `p_gen_kw`, `gen_carga_pct`, `gen_combustible_l`, `gen_combustible_pct`, `gen_consumo_l_h`, `gen_autonomia_h`, `e_gen_kwh`, `p_fv_recortada_kw`; durante un corte `ups_kw` y `ups_min` |
+| `simulacion` | `edificio`, `escenario`, `tipo` (`resumen`/`evento`/`unidad`/`sensor`/`ocupacion`), `id` | selecciones activas del operador desde el panel 3D, en cada paso mientras duran: `clase`, `objetivo`, `detalle`, `usuario`, `restante_min` (−1 = sin vencimiento), `transcurrido_min`, `intensidad`, `personas`, `porcentaje`; el `resumen` lleva `n_activas` |
 | `auditoria` | `edificio`, `tipo`, `resultado` (`aceptada`/`rechazada`) | `usuario`, `objetivo`, `codigo`, `ip`, `detalle`: cada orden recibida por `POST /ems/control` |
 | `ems` | `edificio`, `escenario`, `modo` | `dr_activo` (0/1), `limite_kw`, `n_alarmas`, `latencia_ms`; actividad de las reglas (dashboard «Reglas del EMS»): `r_precool`, `r_fuera_horario` (0/1), `r_ocupadas`, `r_vacancia`, `r_setback`, `r_apagadas`, `r_proteccion_alta`, `r_proteccion_baja`, `r_luz_natural`, `r_standby`, `r_rampa_setpoint`, `r_arranque_espera`, `r_arranques`, `r_rotacion_compresores`, `r_dr_etapa`, `r_modo_seguro`, `r_manual` (zonas) |
 | `alarma` | `edificio`, `escenario`, `nivel`, `codigo`, `zona` | `mensaje` (string), `valor` |

@@ -8,7 +8,7 @@ import { BUILDING, FLOORS, PTAC_BY_ZONE, VRF_UNITS, VrfUnit, ZONES, Zone } from 
 import { IsoConfig, Prism, Pt, path, placement, planeMatrix, prism, rotate, toScreen } from 'building/iso';
 import { localParts } from 'building/clock';
 import { EVENTS, EventKind } from 'building/events';
-import { Snapshot, Status, netKw } from 'building/telemetry';
+import { Snapshot, Status } from 'building/telemetry';
 import { MAX_POWER_DENSITY, ViewMode, zoneFill, zoneLabel } from 'building/views';
 import {
   Box,
@@ -283,8 +283,8 @@ export const Building3D: React.FC<Props> = ({
     for (const l of levels) {
       pts.push(toScreen(nx, ny, l.z0 + SLAB / 2, cfg));
     }
-    // consumo pagado (carga − paneles): lo que entra por la acometida
-    const kw = netKw(snapshot.meter);
+    // el modelo muestra el consumo total del edificio (los paneles sólo se restan para lo que se paga)
+    const kw = snapshot.meter?.pTotal ?? 0;
     return {
       d: `M${pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}`,
       base: pts[0],

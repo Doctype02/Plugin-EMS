@@ -120,7 +120,7 @@ export const EnergyFlow: React.FC<Props> = ({ meter: m, pv }) => {
         </text>
       </g>
 
-      {node(212, 64, 'Carga', dark ? '0 kW' : kw(m.pTotal), C.load, !dark && m.pTotal > 0.05)}
+      {node(212, 64, 'Edificio', dark ? '0 kW' : kw(m.pTotal), C.load, !dark && m.pTotal > 0.05)}
       {node(
         212,
         122,

@@ -1,11 +1,38 @@
 # Changelog
 
+## 1.8.0
+
+- **La barra de la demostración es la estándar también en vivo**: reproducir/pausar, velocidad (Real, 1 min/s,
+  10 min/s, 1 h/s), días de la semana, calendario, hora del día y «Ahora». En vivo cada cambio mueve el reloj del
+  gemelo digital del servidor, que responde al instante: el 3D, «Tiempo real» y los demás dashboards muestran los
+  mismos datos, y lo elegido queda guardado. Mientras el gemelo aplica el cambio la barra dice «Aplicando…».
+- El reloj, el sol y la curva del día del 3D siguen la hora simulada; las curvas se dibujan en horas simuladas.
+- Sustituye al selector «Día simulado» de la 1.7.8.
+
+## 1.7.8
+
+- **Día simulado** (sustituido en la 1.8.0 por la barra completa): en vivo, la barra de tiempo tenía un selector «Día simulado». El gemelo sigue en vivo (los
+  datos se fechan con la hora real y se ven en todos los dashboards) pero usa el clima, el día de la semana, los
+  horarios, las reglas y la tarifa de la fecha elegida. El botón de historial vuelve a hoy. La elección queda
+  guardada en el gemelo y aparece en «Tiempo real → Simulación elegida en el Edificio 3D».
+
+## 1.7.7
+
+- **Lo simulado desde el panel queda guardado en el gemelo**: en vivo, los eventos y las personas fijadas se
+  recuperan de los datos (medida `simulacion`), así que siguen visibles al recargar la página, desde otro navegador
+  y tras reiniciar el servidor. Lo recién enviado se conserva hasta que el gemelo lo confirma en su siguiente paso.
+  El dashboard «Tiempo real» muestra las mismas selecciones en la tabla «Simulación elegida en el Edificio 3D».
+
 ## 1.7.6
 
+- El **modelo 3D muestra el consumo total del edificio** (edificio, título, curva del día, «Consumo hoy»); los
+  paneles se restan sólo para lo que se paga: «Pagado hoy (− FV)», costo, CO₂ y la línea «Pagado» de la curva.
 - **El medidor general mide la importación de la red** (acometida): potencia activa, reactiva, aparente, factor de
   potencia, corriente y las tres líneas son de lo que entra de la red (carga − paneles). Sin red (corte) marca 0
   aunque la planta alimente el edificio. La carga de los equipos y la FV aparecen debajo como balance
   (carga − FV = red).
+- **Energía pagada del día** suma sólo lo importado en cada instante (lo exportado al mediodía no la descuenta);
+  en vivo la energía del día sale de la tendencia de 24 h, porque los acumulados del gemelo cuentan desde su arranque.
 
 ## 1.7.5
 

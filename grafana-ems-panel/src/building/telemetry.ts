@@ -193,6 +193,14 @@ export interface MeterState {
   pPv?: number;
   pGrid?: number;
   ePv?: number;
+  /** Día que simula el gemelo en vivo (AAAA-MM-DD) y su desfase respecto de hoy (días). */
+  simDay?: string;
+  simOffsetDays?: number;
+  /** Hora simulada del dato (ms) y velocidad de la simulación del gemelo (1 = real). */
+  simTimeMs?: number;
+  simSpeed?: number;
+  /** Energía pagada del día (kWh): lo importado de la red, sumando sólo los instantes con importación. */
+  eGrid?: number;
 }
 
 /**
@@ -204,6 +212,43 @@ export function netKw(m?: Pick<MeterState, 'pTotal' | 'pPv'>): number {
     return 0;
   }
   return Math.max(0, m.pTotal - (m.pPv ?? 0));
+}
+
+/**
+ * Energía del día (kWh) de una serie de potencia (t, kW) desde `dayStart`, en escalones (cada lectura vale hasta la
+ * siguiente). `positive` suma sólo la parte positiva (importación de red, no lo exportado).
+ */
+export function dayEnergy(series: Array<[number, number]> | undefined, dayStart: number, positive = false): number {
+  if (!series?.length) {
+    return 0;
+  }
+  let e = 0;
+  for (let i = 0; i < series.length - 1; i++) {
+    const [t0, v] = series[i];
+    const t1 = series[i + 1][0];
+    if (t1 <= dayStart) {
+      continue;
+    }
+    const dt = (t1 - Math.max(t0, dayStart)) / 3_600_000;
+    e += (positive ? Math.max(v, 0) : v) * dt;
+  }
+  return e;
+}
+
+/**
+ * En vivo los acumulados del medidor cuentan desde que arrancó el gemelo, no desde la medianoche: la energía del
+ * día (carga, paneles y pagada) se calcula con la tendencia de las últimas 24 h.
+ */
+export function withDayEnergy(snapshot: Snapshot, history: History, dayStart: number): Snapshot {
+  const m = snapshot.meter;
+  const e = history.EDIF;
+  if (!m || !e?.pTotal?.length) {
+    return snapshot;
+  }
+  const load = dayEnergy(e.pTotal, dayStart);
+  const pv = e.pPv ? dayEnergy(e.pPv, dayStart) : undefined;
+  const grid = e.pGrid ? dayEnergy(e.pGrid, dayStart, true) : load;
+  return { ...snapshot, meter: { ...m, eKwh: load, ...(pv !== undefined ? { ePv: pv } : {}), eGrid: grid } };
 }
 
 export interface EmsState {
@@ -244,8 +289,27 @@ export interface OccupancyOverride {
 
 export type OccupancyOverrides = Record<string, OccupancyOverride>;
 
+/** Selección activa del operador guardada por el gemelo (medida `simulacion`, docs/CONTRATO.md §3). */
+export interface SimSelection {
+  tipo: 'evento' | 'unidad' | 'sensor' | 'ocupacion';
+  id: string;
+  clase: string;
+  objetivo: string;
+  detalle: string;
+  usuario: string;
+  /** Minutos que quedan (undefined = hasta liberar). */
+  remainingMin?: number;
+  elapsedMin?: number;
+  intensity?: number;
+  people?: number;
+  pct?: number;
+}
+
 export interface Snapshot {
   time: number;
+  /** Selecciones del operador vigentes según el gemelo y la hora de ese dato (sólo en vivo). */
+  simulation?: SimSelection[];
+  simulationAt?: number;
   zones: Record<string, ZoneState>;
   /** Estado de las unidades VRF/PTAC (si el gemelo lo publica). */
   units?: Record<string, UnitStatus>;
@@ -327,6 +391,9 @@ const METER_FIELDS: Record<string, keyof MeterState> = {
   p_l2_kw: 'pL2',
   p_l3_kw: 'pL3',
   desbalance_pct: 'unbalancePct',
+  desfase_dias: 'simOffsetDays',
+  t_sim_ms: 'simTimeMs',
+  velocidad: 'simSpeed',
 };
 const POWER_MODES: Array<NonNullable<MeterState['powerMode']>> = ['sin_energia', 'red', 'generador', 'ups'];
 
@@ -339,7 +406,7 @@ const EMS_FIELDS: Record<string, keyof EmsState> = {
 
 const LEVELS: AlarmLevel[] = ['info', 'warn', 'crit'];
 
-type Measurement = 'zona' | 'medidor' | 'ems' | 'alarma' | 'unidad';
+type Measurement = 'zona' | 'medidor' | 'ems' | 'alarma' | 'unidad' | 'simulacion';
 
 interface Row {
   measurement?: Measurement;
@@ -364,7 +431,7 @@ function asNumber(v: unknown): number | undefined {
 
 function guessMeasurement(keys: string[], tags: Record<string, string>): Measurement | undefined {
   const m = tags._measurement as Measurement | undefined;
-  if (m && ['zona', 'medidor', 'ems', 'alarma', 'unidad'].includes(m)) {
+  if (m && ['zona', 'medidor', 'ems', 'alarma', 'unidad', 'simulacion'].includes(m)) {
     return m;
   }
   if (tags.unidad && keys.includes('carga_pct')) {
@@ -413,7 +480,7 @@ export function framesToRows(series: DataFrame[]): Row[] {
         if (v === null || v === undefined) {
           continue;
         }
-        if (['mensaje', 'modo'].includes(f.name)) {
+        if (['mensaje', 'modo', 'detalle', 'usuario', 'objetivo', 'clase', 'dia_simulado'].includes(f.name)) {
           values[f.name] = String(v);
         } else {
           tags[f.name] = String(v);
@@ -443,6 +510,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
   const alarms: EmsAlarm[] = [];
   const units: Record<string, UnitStatus> = {};
   let time = 0;
+  let simAt: number | undefined;
+  const simRows: Record<number, SimSelection[]> = {};
 
   const push = (key: string, field: string, t: number, v: number) => {
     const h = (history[key] ??= {});
@@ -496,6 +565,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
         const n = asNumber(v);
         if (k === 'red_ok' && n !== undefined) {
           meter.gridOk = n > 0;
+        } else if (k === 'dia_simulado' && typeof v === 'string') {
+          meter.simDay = v;
         } else if (k === 'modo_energia_cod' && n !== undefined) {
           meter.powerMode = POWER_MODES[n] ?? 'red';
         }
@@ -519,6 +590,30 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
       if (row.tags.modo) {
         ems.mode = row.tags.modo;
       }
+    } else if (row.measurement === 'simulacion') {
+      const tipo = row.tags.tipo;
+      if (tipo === 'resumen') {
+        if (row.time >= (simAt ?? -1)) {
+          simAt = row.time;
+        }
+      } else if (tipo && row.tags.id) {
+        const v = row.values;
+        const n = (k: string) => asNumber(v[k]);
+        const left = n('restante_min');
+        (simRows[row.time] ??= []).push({
+          tipo: tipo as SimSelection['tipo'],
+          id: row.tags.id,
+          clase: String(v.clase ?? ''),
+          objetivo: String(v.objetivo ?? ''),
+          detalle: String(v.detalle ?? ''),
+          usuario: String(v.usuario ?? ''),
+          remainingMin: left === undefined || left < 0 ? undefined : left,
+          elapsedMin: n('transcurrido_min'),
+          intensity: n('intensidad'),
+          people: n('personas'),
+          pct: n('porcentaje'),
+        });
+      }
     } else if (row.measurement === 'alarma') {
       const level = (LEVELS.includes(row.tags.nivel as AlarmLevel) ? row.tags.nivel : 'warn') as AlarmLevel;
       alarms.push({
@@ -535,6 +630,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
     time,
     zones,
     ...(Object.keys(units).length ? { units } : {}),
+    // sólo las selecciones del último paso del gemelo (las que ya terminaron no aparecen en él)
+    ...(simAt !== undefined ? { simulation: simRows[simAt] ?? [], simulationAt: simAt } : {}),
     meter: meter && meter.pTotal !== undefined ? (fillMeter(meter) as MeterState) : undefined,
     ems: ems ? fillEms(ems) : undefined,
     alarms: activeAlarms(alarms, time),

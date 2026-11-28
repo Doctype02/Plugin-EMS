@@ -1,5 +1,5 @@
 import { FieldType, toDataFrame } from '@grafana/data';
-import { activeAlarms, snapshotFromFrames, zoneStatus } from './telemetry';
+import { activeAlarms, dayEnergy, snapshotFromFrames, withDayEnergy, zoneStatus } from './telemetry';
 import { ZONE_BY_ID } from './model';
 
 const t0 = Date.parse('2026-11-03T15:00:00Z');
@@ -90,6 +90,35 @@ describe('lectura de data frames (contrato InfluxDB)', () => {
       [t0 - 300000, 101],
       [t0, 104],
     ]);
+  });
+
+  it('energía del día en vivo: la pagada suma sólo la importación (lo exportado no la descuenta)', () => {
+    const h = 3_600_000;
+    const d0 = t0 - 10 * h;
+    // carga 30 kW: 2 h con paneles a 10 kW (importa 20) y 2 h con paneles a 40 kW (exporta 10)
+    const grid: Array<[number, number]> = [
+      [d0 - h, 99],
+      [d0, 20],
+      [d0 + 2 * h, -10],
+      [d0 + 4 * h, -10],
+    ];
+    expect(dayEnergy(grid, d0, true)).toBeCloseTo(40, 6);
+    expect(dayEnergy(grid, d0)).toBeCloseTo(20, 6);
+    const snap = { time: d0 + 4 * h, zones: {}, alarms: [], meter: { pTotal: 30, eKwh: 9999 } as never };
+    const out = withDayEnergy(
+      snap,
+      {
+        EDIF: {
+          pTotal: grid.map(([t]) => [t, 30]),
+          pPv: grid.map(([t, v]) => [t, 30 - v]),
+          pGrid: grid,
+        },
+      },
+      d0
+    );
+    expect(out.meter!.eGrid).toBeCloseTo(40, 6);
+    expect(out.meter!.eKwh).toBeCloseTo(120, 6);
+    expect(out.meter!.ePv).toBeCloseTo(100, 6);
   });
 
   it('lee la fotovoltaica del medidor sólo si viene (variante con FV)', () => {

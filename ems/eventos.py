@@ -34,6 +34,14 @@ TIPOS = {
     "pico_carga": {"nivel": "warn", "objetivo": "zona", "intensidad": 10},
 }
 
+# nombre legible de cada evento (dashboards)
+NOMBRES = {
+    "incendio": "Incendio", "corte_energia": "Corte de energía", "falla_generador": "Falla de la planta de respaldo",
+    "falla_vrf": "Falla de unidad VRF", "falla_terminal": "Falla de terminal", "puerta_abierta": "Puerta abierta",
+    "sensor": "Falla de sensor", "ola_calor": "Ola de calor", "sobreocupacion": "Sobreocupación",
+    "pico_carga": "Pico de carga",
+}
+
 CALOR_INCENDIO_KW = 150.0  # conato de incendio en una oficina (orden de 0.1–1 MW)
 CAUDAL_PUERTA_M3S = 0.6
 MIN_EVACUACION = 5.0
@@ -81,6 +89,7 @@ def crear(d: dict) -> Evento:
         zona=d.get("zona"),
         unidad=d.get("unidad"),
         intensidad=float(inten) if inten is not None else TIPOS[tipo].get("intensidad"),
+        extra={"usuario": str(d.get("usuario") or "")},
     )
 
 

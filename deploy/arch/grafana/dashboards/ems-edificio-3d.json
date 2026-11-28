@@ -130,6 +130,24 @@
                     "refId": "E",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "// selecciones del operador vigentes en el último paso del gemelo (medida simulacion)\nult = from(bucket: \"ems\")\n  |> range(start: -30m)\n  |> filter(fn: (r) => r._measurement == \"simulacion\" and r.escenario == \"live\" and r.tipo == \"resumen\" and r._field == \"n_activas\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_time\")\nt = if length(arr: ult) > 0 then ult[0] else 2000-01-01T00:00:00Z\n\nfrom(bucket: \"ems\")\n  |> range(start: -30m)\n  |> filter(fn: (r) => r._measurement == \"simulacion\" and r.escenario == \"live\")\n  |> filter(fn: (r) => r._time == t)\n  |> map(fn: (r) => ({r with id: if exists r.id then r.id else \"resumen\"}))\n  |> pivot(rowKey: [\"_time\", \"_measurement\", \"tipo\", \"id\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()"
+                      }
+                    },
+                    "refId": "F",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [],
@@ -271,14 +289,14 @@
       "timezone": "America/Panama",
       "from": "now-24h",
       "to": "now",
-      "autoRefresh": "30s",
+      "autoRefresh": "5s",
       "autoRefreshIntervals": [
+        "5s",
+        "10s",
         "30s",
-        "1m",
-        "5m",
-        "15m"
+        "1m"
       ],
-      "hideTimepicker": false,
+      "hideTimepicker": true,
       "weekStart": "monday",
       "fiscalYearStartMonth": 0
     },

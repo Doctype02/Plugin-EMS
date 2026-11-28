@@ -23,7 +23,9 @@ CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", 
                   "desbalance_pct", "i_gen_a",
                   # planta de respaldo (docs/PLANTA_RESPALDO.md)
                   "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "gen_combustible_l", "gen_combustible_pct",
-                  "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw"]
+                  "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw",
+                  # día simulado elegido en el panel (AAAA-MM-DD) y su desfase respecto de hoy
+                  "dia_simulado", "desfase_dias", "t_sim_ms", "velocidad"]
 
 
 def _num(v):
@@ -102,6 +104,21 @@ class Escritor:
             self._p("alarma", a["ts"], {"escenario": escenario, "nivel": a["nivel"], "codigo": a["codigo"],
                                         "zona": a["zona"]},
                     {"mensaje": a["mensaje"], "valor": a.get("valor") if a.get("valor") is not None else 0.0})
+
+    def selecciones(self, ts, sels: list[dict], escenario: str = "live"):
+        """Selecciones activas del operador desde el panel 3D (eventos, ajustes, sensores, personas). Se escriben
+        en cada paso mientras duran, para que «Tiempo real» y el panel (al recargar) sepan qué está simulado."""
+        if not self.habilitado:
+            return
+        self._p("simulacion", ts, {"escenario": escenario, "tipo": "resumen"}, {"n_activas": len(sels)})
+        for s in sels:
+            campos = {"detalle": str(s.get("detalle") or ""), "usuario": str(s.get("usuario") or ""),
+                      "objetivo": str(s.get("objetivo") or ""), "clase": str(s.get("clase") or ""),
+                      "restante_min": float(s["restante_min"]) if s.get("restante_min") is not None else -1.0}
+            for k in ("transcurrido_min", "intensidad", "personas", "porcentaje"):
+                if s.get(k) is not None:
+                    campos[k] = float(s[k])
+            self._p("simulacion", ts, {"escenario": escenario, "tipo": s["tipo"], "id": s["id"]}, campos)
 
     def auditoria(self, a: dict):
         """Orden recibida por el endpoint de control (hora real, no simulada): quién, qué y con qué resultado."""

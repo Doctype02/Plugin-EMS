@@ -40,7 +40,12 @@ export type Command =
   | { kind: 'unit_release'; unit: string | '*' }
   /** Datos forzados del sensor de una zona (la física no cambia). */
   | { kind: 'sensor'; zone: string; force: SensorForce; durationMin?: number; confirm?: boolean }
-  | { kind: 'sensor_release'; zone: string | '*' };
+  | { kind: 'sensor_release'; zone: string | '*' }
+  /**
+   * Reloj de la simulación del gemelo en vivo (la barra de tiempo): fecha AAAA-MM-DD y hora HH:MM simuladas,
+   * velocidad (1 = real … 3600 = 1 h/s), pausa, o `now` para volver a la hora real.
+   */
+  | { kind: 'clock'; date?: string; time?: string; speed?: number; pause?: boolean; now?: boolean };
 
 /** Rango del setpoint con ocupación (`sp_ocupado`) y de los setpoints manuales por zona (°C). */
 export const SP_RANGE: [number, number] = [20, 28];
@@ -95,6 +100,17 @@ export function validateCommand(c: Command): string | undefined {
       return c.unit === '*' || HVAC_BY_ID[c.unit] ? undefined : `Unidad desconocida: ${c.unit}`;
     case 'sensor_release':
       return c.zone === '*' || ZONE_BY_ID[c.zone] ? undefined : `Zona desconocida: ${c.zone}`;
+    case 'clock':
+      if (c.date !== undefined && c.date !== 'hoy' && !/^\d{4}-\d{2}-\d{2}$/.test(c.date)) {
+        return `Fecha inválida: ${c.date}`;
+      }
+      if (c.time !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(c.time)) {
+        return `Hora inválida: ${c.time}`;
+      }
+      if (c.speed !== undefined && !(c.speed >= 1 && c.speed <= 3600)) {
+        return 'Velocidad entre 1 y 3600';
+      }
+      return undefined;
     default:
       return undefined;
   }
@@ -444,6 +460,25 @@ export function toPayload(command: Command, user?: string): Record<string, unkno
     }
     case 'event_stop':
       return { tipo: 'evento', accion: 'detener', id: command.id, usuario: user };
+    case 'clock': {
+      const body: Record<string, unknown> = { tipo: 'reloj', usuario: user };
+      if (command.now) {
+        body.ahora = true;
+      }
+      if (command.date !== undefined) {
+        body.fecha = command.date;
+      }
+      if (command.time !== undefined) {
+        body.hora = command.time;
+      }
+      if (command.speed !== undefined) {
+        body.velocidad = command.speed;
+      }
+      if (command.pause !== undefined) {
+        body.pausa = command.pause;
+      }
+      return body;
+    }
     case 'occupancy': {
       const body: Record<string, unknown> = {
         tipo: 'ocupacion',
@@ -554,6 +589,18 @@ export function describe(command: Command): string {
         : `${command.zone}: ${command.people} personas por ${durationLabel(command.durationMin)}`;
     case 'occupancy_release':
       return command.zone === '*' ? 'Ocupación del edificio según horario' : `${command.zone}: personas según horario`;
+    case 'clock':
+      return command.now
+        ? 'La simulación vuelve a la hora real'
+        : [
+            command.date || command.time
+              ? `Simulación en ${[command.date, command.time].filter(Boolean).join(' ')}`
+              : '',
+            command.speed !== undefined ? `velocidad ×${command.speed}` : '',
+            command.pause !== undefined ? (command.pause ? 'en pausa' : 'reanudada') : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
     case 'unit':
       return `${command.unit}: ${describeUnitAdjust(command.adjust)} ${forLabel(command.durationMin)}`;
     case 'unit_release':

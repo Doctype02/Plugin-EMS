@@ -83,6 +83,9 @@ def test_lazo_en_vivo_guarda_estado_y_alarmas_y_respeta_overrides(monkeypatch):
             def auditoria(self, a):
                 registro.setdefault("auditoria", []).append(a)
 
+            def selecciones(self, ts, sels, escenario="live"):
+                registro.setdefault("selecciones", []).append(sels)
+
             def flush(self, forzar=False):
                 pass
 
@@ -180,4 +183,79 @@ def test_evento_se_aplica_sin_esperar_el_paso(monkeypatch):
         cli.loop_stop()
     finally:
         broker.terminate()
+        broker.wait(timeout=5)
+
+
+def test_modo_continuo_reloj_simulado_desde_el_panel(monkeypatch, tmp_path):
+    """Servicio continuo: los datos se fechan con la hora real; el operador mueve el reloj simulado (día, hora,
+    velocidad) por el endpoint de control y el gemelo responde enseguida; el reloj se guarda con el estado."""
+    mqtt_port, http_port = _puerto_libre(), _puerto_libre()
+    broker = subprocess.Popen(["mosquitto", "-p", str(mqtt_port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    stub = subprocess.Popen([sys.executable, str(RAIZ / "tools" / "nodered_stub.py"), "--port", str(mqtt_port),
+                             "--http-port", str(http_port), "--duracion", "40"], stderr=subprocess.DEVNULL)
+    try:
+        _esperar_puerto(mqtt_port)
+        _esperar_puerto(http_port)
+        from ems import influx, live
+
+        med = []
+
+        class Grabador(influx.Escritor):
+            def __init__(self, *a, **k):
+                self.habilitado = True
+                self.edificio = "edificio1"
+
+            def medidor(self, ts, m, escenario="live"):
+                med.append((ts, m["ts_sim"], m["velocidad"], m["t_ext_c"]))
+
+            def zona(self, *a, **k): pass
+            def unidad(self, *a, **k): pass
+            def ems(self, *a, **k): pass
+            def alarma(self, *a, **k): pass
+            def pronostico(self, *a, **k): pass
+            def auditoria(self, *a, **k): pass
+            def selecciones(self, *a, **k): pass
+            def flush(self, forzar=False): pass
+            def cerrar(self): pass
+
+        monkeypatch.setattr(live, "Escritor", Grabador)
+        monkeypatch.setenv("EMS_ESTADO", str(tmp_path / "estado.json"))
+        cfg = config.cargar()
+        p = live.Puente(cfg, control="externo", velocidad=1, inicio="ahora", dias=0, host="127.0.0.1", port=mqtt_port)
+        p.publicar_pronostico = lambda: None
+        hilo = threading.Thread(target=p.correr)
+        hilo.start()
+
+        def enviar(cuerpo):
+            req = urllib.request.Request(f"http://127.0.0.1:{http_port}/ems/control", method="POST",
+                                         data=json.dumps(cuerpo).encode(), headers={"Content-Type": "application/json"})
+            return json.loads(urllib.request.urlopen(req, timeout=5).read())
+
+        time.sleep(2)
+        assert len(med) == 1                      # a velocidad 1 hay un paso cada 5 min: sólo el primero
+        t0 = time.time()
+        assert enviar({"tipo": "reloj", "fecha": "2026-04-13", "hora": "14:00", "velocidad": 600})["ok"] is True
+        while time.time() - t0 < 10 and not any(m[1].startswith("2026-04-13T14:00") for m in med):
+            time.sleep(0.2)
+        assert any(m[1].startswith("2026-04-13T14:00") for m in med), "el salto se aplica enseguida"
+        time.sleep(4)
+        p.activo = False
+        p._despertar.set()
+        hilo.join(timeout=10)
+        assert not hilo.is_alive()
+
+        ahora = pd.Timestamp.now(tz=cfg["edificio"]["zona_horaria"])
+        # datos fechados con la hora real (≤ 1 escritura por segundo), hora simulada en ts_sim
+        assert all(abs((ahora - ts).total_seconds()) < 60 for ts, *_ in med)
+        assert len({ts for ts, *_ in med}) == len(med)
+        sims = [pd.Timestamp(s) for _, s, *_ in med if s.startswith("2026-04-13")]
+        assert len(sims) >= 3 and sims[-1] > sims[0]  # a ×600 el reloj simulado avanza varios pasos
+        assert med[-1][2] == 600
+        assert max(m[3] for m in med if m[1].startswith("2026-04-13")) > 30   # clima del día de diseño
+        guardado = json.loads((tmp_path / "estado.json").read_text())
+        assert guardado["t_sim"].startswith("2026-04-13")
+    finally:
+        stub.terminate()
+        broker.terminate()
+        stub.wait(timeout=5)
         broker.wait(timeout=5)

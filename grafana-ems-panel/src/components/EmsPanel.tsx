@@ -18,7 +18,7 @@ import {
   Status,
   snapshotFromFrames,
   zoneStatuses,
-  netKw,
+  withDayEnergy,
 } from 'building/telemetry';
 import {
   Command,
@@ -73,6 +73,7 @@ import {
   togglePlay,
 } from 'building/clock';
 import { SimEvent } from 'building/events';
+import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
 import { useStatusColors } from './useStatusColors';
 import { useElementSize } from './useElementSize';
 
@@ -134,6 +135,36 @@ function useSimClock(demo: boolean, initialSpeed: number) {
   };
 }
 
+/**
+ * Serie del gemelo (hora real → valor) pasada a la hora simulada de cada dato (`t_sim_ms`), sólo la del día
+ * simulado [day0, day0 + 24 h): con el reloj movido o acelerado, la curva del día se dibuja en horas simuladas.
+ */
+function toSimDay(
+  series: Array<[number, number]> | undefined,
+  simAt: Map<number, number>,
+  day0: number
+): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const [t, v] of series ?? []) {
+    const ts = simAt.get(t);
+    if (ts !== undefined && ts >= day0 && ts < day0 + 86_400_000) {
+      out.push([ts, v]);
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+/** Hora del reloj del navegador (para las órdenes del reloj de la simulación, fuera del render). */
+function wallNow(): number {
+  return Date.now();
+}
+
+/** Fecha (AAAA-MM-DD) y hora (HH:MM) de Panamá de un instante. */
+function panamaDateTime(t: number): { date: string; time: string } {
+  const iso = new Date(t - 5 * 3_600_000).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
 /** Consumo pagado a lo largo del tiempo: carga menos paneles en cada instante (nunca negativo). */
 function netCurve(load: Array<[number, number]>, pv?: Array<[number, number]>): Array<[number, number]> {
   if (!pv?.length) {
@@ -165,7 +196,12 @@ function useSnapshot(
   if (options.demoMode) {
     return { snapshot: snapshot!, history: history!, now: simT };
   }
-  return { ...fromData!, now: fromData!.snapshot.time || realNow };
+  const liveNow = fromData!.snapshot.time || realNow;
+  return {
+    snapshot: withDayEnergy(fromData!.snapshot, fromData!.history, localParts(liveNow).dayStart),
+    history: fromData!.history,
+    now: liveNow,
+  };
 }
 
 /** Sólo Editor/Admin de la organización (o administrador de Grafana) pueden enviar comandos. */
@@ -283,7 +319,12 @@ export function buildKpis(
           status: !m ? 'offline' : m.pf < 0.9 ? 'warning' : 'ok',
         },
         { label: 'Corriente 480 V', icon: 'plug', value: fmt(m?.i, 0, 'A'), status: m ? 'ok' : 'offline' },
-        { label: 'Energía hoy', icon: 'chart-line', value: fmt(m?.eKwh, 0, 'kWh'), status: m ? 'ok' : 'offline' },
+        {
+          label: 'Energía pagada hoy',
+          icon: 'chart-line',
+          value: fmt(m?.eGrid ?? m?.eKwh, 0, 'kWh'),
+          status: m ? 'ok' : 'offline',
+        },
       ];
     case 'lighting':
       return [
@@ -405,12 +446,73 @@ export const EmsPanel: React.FC<Props> = (props) => {
     [params, overrides, events, demoIncidents, occupancy, pvMode, controller, units, sensors]
   );
   const { snapshot, history, now } = useSnapshot(props, sim, simClock.now, simClock.real);
+  // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro
+  // navegador) y conserva lo recién enviado hasta que el gemelo lo confirme en su siguiente paso
+  const twinAt = options.demoMode ? undefined : snapshot.simulationAt;
+  const twinSel = options.demoMode ? undefined : snapshot.simulation;
+  const shownEvents = useMemo(
+    () =>
+      twinAt === undefined || !twinSel ? events : mergeEvents(events, eventsFromSelections(twinSel, twinAt), twinAt),
+    [events, twinAt, twinSel]
+  );
+  const shownOccupancy = useMemo(
+    () =>
+      twinAt === undefined || !twinSel
+        ? occupancy
+        : mergeOccupancy(occupancy, occupancyFromSelections(twinSel, twinAt), twinAt),
+    [occupancy, twinAt, twinSel]
+  );
   // variante con FV: en vivo se detecta por la presencia de p_fv_kw en el medidor
   const pvVisible = options.demoMode
     ? pvMode !== 'off'
     : pvMode === 'on' || (pvMode === 'auto' && snapshot.meter?.pPv !== undefined);
+  // reloj de la simulación en vivo: lo lleva el gemelo (hora simulada y velocidad de su último dato); lo que se
+  // elige en la barra se ve enseguida («Aplicando…») y se envía al gemelo
+  const liveClock = useMemo<ClockState | undefined>(() => {
+    const m = snapshot.meter;
+    if (options.demoMode || m?.simTimeMs === undefined) {
+      return undefined;
+    }
+    return { anchorSim: m.simTimeMs, anchorReal: snapshot.time, speed: m.simSpeed ?? 1, playing: true };
+  }, [options.demoMode, snapshot.meter, snapshot.time]);
+  const [pendingClock, setPendingClock] = useState<{ clock: ClockState; sentAt: number } | undefined>();
+  const clockPending =
+    !options.demoMode &&
+    !!pendingClock &&
+    (!pendingClock.clock.playing ||
+      (snapshot.time <= pendingClock.sentAt && simClock.real - pendingClock.sentAt < 60_000));
+  const barClock = options.demoMode
+    ? simClock.clock
+    : clockPending
+      ? pendingClock!.clock
+      : (liveClock ?? simClock.clock);
+  // hora que se muestra (reloj, sol, curva del día): la simulada; la lógica de datos sigue con la del dato
+  const shownNow = options.demoMode ? now : liveClock || clockPending ? simNow(barClock, simClock.real) : now;
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const sendClock = (cmd: Omit<Extract<Command, { kind: 'clock' }>, 'kind'>, next: ClockState, delayMs = 0) => {
+    setPendingClock({ clock: next, sentAt: wallNow() });
+    clearTimeout(sendTimer.current);
+    sendTimer.current = setTimeout(() => runCommands({ kind: 'clock', ...cmd }), delayMs);
+  };
+  const clockHandlers = options.demoMode
+    ? {
+        onTime: simClock.setTime,
+        onSpeed: simClock.setSpeed,
+        onTogglePlay: simClock.togglePlay,
+        onLive: simClock.goLive,
+      }
+    : {
+        // el deslizador de la hora manda la orden al soltarlo (tras 400 ms sin moverse)
+        onTime: (t: number) => sendClock(panamaDateTime(t), setTime(barClock, t, wallNow()), 400),
+        onSpeed: (v: number) => sendClock({ speed: v }, setSpeed(barClock, v, wallNow())),
+        onTogglePlay: () => {
+          const next = togglePlay(barClock, wallNow());
+          sendClock({ pause: !next.playing }, next);
+        },
+        onLive: () => sendClock({ now: true }, goLive(wallNow())),
+      };
   const activeOverrides = useMemo(() => prune(overrides, now), [overrides, now]);
-  const activeOccupancy = useMemo(() => pruneOccupancy(occupancy, now), [occupancy, now]);
+  const activeOccupancy = useMemo(() => pruneOccupancy(shownOccupancy, now), [shownOccupancy, now]);
   const activeUnits = useMemo(() => pruneTimed(units, now), [units, now]);
   const activeSensors = useMemo(() => pruneTimed(sensors, now), [sensors, now]);
   // en vivo cuenta lo que informa el gemelo; el registro local marca lo enviado hasta que llegue
@@ -520,18 +622,24 @@ export const EmsPanel: React.FC<Props> = (props) => {
     maxPowerDensity: MAX_POWER_DENSITY,
   });
 
-  const onHover = useCallback((zone: Zone, e: React.MouseEvent) => {
-    const rect = sceneRef.current?.getBoundingClientRect();
-    if (rect) {
-      setHover({ id: zone.id, x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height });
-    }
-  }, []);
-  const onHoverUnit = useCallback((unit: VrfUnit, e: React.MouseEvent) => {
-    const rect = sceneRef.current?.getBoundingClientRect();
-    if (rect) {
-      setUnitHover({ id: unit.id, x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height });
-    }
-  }, []);
+  const onHover = useCallback(
+    (zone: Zone, e: React.MouseEvent) => {
+      const rect = sceneRef.current?.getBoundingClientRect();
+      if (rect) {
+        setHover({ id: zone.id, x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height });
+      }
+    },
+    [setHover]
+  );
+  const onHoverUnit = useCallback(
+    (unit: VrfUnit, e: React.MouseEvent) => {
+      const rect = sceneRef.current?.getBoundingClientRect();
+      if (rect) {
+        setUnitHover({ id: unit.id, x: e.clientX - rect.left, y: e.clientY - rect.top, w: rect.width, h: rect.height });
+      }
+    },
+    [setUnitHover]
+  );
   const selectZone = (zoneId: string) => {
     setSelectedId(zoneId);
     const z = ZONE_BY_ID[zoneId];
@@ -612,32 +720,51 @@ export const EmsPanel: React.FC<Props> = (props) => {
   };
 
   // curva de potencia del día (15 min): simulada en demostración, tendencia del medidor en vivo
-  const dayStart = localParts(now).dayStart;
+  const dayStart = localParts(shownNow).dayStart;
   // en vivo la curva sale de la tendencia; en demostración sólo depende del día y de las opciones (antes se
   // recalculaba con cada tendencia, ~100 llamadas al modelo cada 200 s simulados)
   const liveHistory = options.demoMode ? undefined : history;
-  const { dayCurve, pvCurve, lineCurves } = useMemo(() => {
+  const { dayCurve, paidCurve, pvCurve, lineCurves } = useMemo(() => {
     if (!options.demoMode) {
       const e = liveHistory?.EDIF;
+      if (e?.simTimeMs?.length) {
+        // curvas del día simulado, en horas simuladas (el reloj se puede mover o acelerar)
+        const at = new Map(e.simTimeMs);
+        const d = (s?: Array<[number, number]>) => toSimDay(s, at, dayStart);
+        return {
+          dayCurve: d(e.pTotal),
+          paidCurve: e.pPv ? d(netCurve(e.pTotal ?? [], e.pPv)) : undefined,
+          pvCurve: e.pPv ? d(e.pPv) : undefined,
+          lineCurves: e.iL1 ? ([d(e.iL1), d(e.iL2), d(e.iL3)] as LineCurves) : undefined,
+        };
+      }
       return {
-        // consumo pagado: lo que entra por la red (con FV, importación neta; sin FV, la carga)
-        dayCurve: netCurve(e?.pTotal ?? [], e?.pPv),
+        // consumo total del edificio y, aparte, lo que se paga (consumo − paneles)
+        dayCurve: (e?.pTotal ?? []) as Array<[number, number]>,
+        paidCurve: e?.pPv ? netCurve(e?.pTotal ?? [], e.pPv) : undefined,
         pvCurve: e?.pPv as Array<[number, number]> | undefined,
         lineCurves: e?.iL1 ? ([e.iL1, e.iL2 ?? [], e.iL3 ?? []] as LineCurves) : undefined,
       };
     }
     const out: Array<[number, number]> = [];
+    const paidOut: Array<[number, number]> = [];
     const pvOut: Array<[number, number]> = [];
     const lines: LineCurves = [[], [], []];
     for (let t = dayStart; t <= dayStart + 86_400_000; t += 900_000) {
       const k = instant(t, sim);
-      out.push([t, Math.max(0, k.pTotal - k.pPv)]);
+      out.push([t, k.pTotal]);
+      paidOut.push([t, Math.max(0, k.pTotal - k.pPv)]);
       pvOut.push([t, k.pPv]);
       k.iLines.forEach((a, n) => lines[n].push([t, a]));
     }
-    return { dayCurve: out, pvCurve: sim.pv ? pvOut : undefined, lineCurves: lines };
+    return {
+      dayCurve: out,
+      paidCurve: sim.pv ? paidOut : undefined,
+      pvCurve: sim.pv ? pvOut : undefined,
+      lineCurves: lines,
+    };
   }, [options.demoMode, dayStart, sim, liveHistory]);
-  const activeEventCount = events.filter((e) => e.start <= now && e.end > now).length;
+  const activeEventCount = shownEvents.filter((e) => e.start <= now && e.end > now).length;
   const selected = selectedId ? ZONE_BY_ID[selectedId] : undefined;
   const hovered = hover ? ZONE_BY_ID[hover.id] : undefined;
   const rotate = (dir: 1 | -1) => setAzimuth((a) => ((a + dir * 90 + 360) % 360) as Azimuth);
@@ -715,9 +842,10 @@ export const EmsPanel: React.FC<Props> = (props) => {
           statusColors={statusColors}
           limitKw={params.limitKw}
           dayCurve={dayCurve}
+          paidCurve={pvVisible ? paidCurve : undefined}
           pvCurve={pvVisible ? pvCurve : undefined}
           lineCurves={lineCurves}
-          now={now}
+          now={shownNow}
           onSelectZone={selectZone}
           meter={<MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />}
         />
@@ -726,7 +854,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           now={now}
           snapshot={snapshot}
           sim={sim}
-          events={events}
+          events={shownEvents}
           demoIncidents={demoIncidents}
           canControl={permission.canControl}
           reason={permission.reason}
@@ -812,16 +940,18 @@ export const EmsPanel: React.FC<Props> = (props) => {
 
       {options.showTimeBar !== false && (
         <TimeBar
-          now={now}
-          clock={simClock.clock}
+          now={shownNow}
+          clock={barClock}
           live={!options.demoMode}
           compact={panelWidth < 1100}
           dense={panelHeight < 640 || panelWidth < 760}
-          onTime={simClock.setTime}
-          onSpeed={simClock.setSpeed}
-          onTogglePlay={simClock.togglePlay}
-          onLive={simClock.goLive}
+          onTime={clockHandlers.onTime}
+          onSpeed={clockHandlers.onSpeed}
+          onTogglePlay={clockHandlers.onTogglePlay}
+          onLive={clockHandlers.onLive}
           smooth={animate && !reducedMotion}
+          pending={clockPending}
+          readOnly={!options.demoMode && !permission.canControl}
         />
       )}
 
@@ -863,7 +993,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
               insets={{
                 top: tinyScene ? 20 : 56,
                 right: 8,
-                bottom: (emergencyMessage(snapshot, events, now) ? 66 : 0) + (shortScene ? 8 : 46),
+                bottom: (emergencyMessage(snapshot, shownEvents, now) ? 66 : 0) + (shortScene ? 8 : 46),
                 left: 8,
               }}
               onSelectFloor={(k) => setFloor(k)}
@@ -928,7 +1058,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
                         <span className={styles.titleMain}>Edificio</span>
                         {!tinyScene && (
                           <span className={styles.titleSub}>
-                            {FLOORS.length} plantas + azotea · consumo {fmt(netKw(snapshot.meter), 1, 'kW')}
+                            {FLOORS.length} plantas + azotea · consumo {fmt(snapshot.meter?.pTotal, 1, 'kW')}
                           </span>
                         )}
                       </>
@@ -955,7 +1085,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
 
             <EmergencyBanner
               snapshot={snapshot}
-              events={events}
+              events={shownEvents}
               now={now}
               canStop={permission.canControl}
               onShow={() => {
@@ -1000,7 +1130,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
               {canvasWidth >= 720 && !shortScene && (
                 <SceneCompass
                   azimuth={azimuth}
-                  time={now}
+                  time={shownNow}
                   irradiance={snapshot.meter?.irr}
                   tExt={snapshot.meter?.tExt}
                 />

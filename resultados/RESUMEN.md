@@ -8,7 +8,7 @@
 - **eui_kwh_m2_anio**: 287.259
 - **demanda_max_15min_kw**: 131.582
 - **factor_carga**: 0.493
-- **fp_medio**: 0.909
+- **fp_medio**: 0.910
 - **costo_anual_usd**: 112,870.198
 - **co2_anual_t**: 176.319
 - **confort_pct**: 100.000
@@ -76,8 +76,8 @@
 - **pruebas_total**: 10
 - **confiabilidad_logica_pct**: 97.368
 - **disponibilidad_pct**: 100.000
-- **latencia_media_ms**: 2.363
-- **latencia_p99_ms**: 3.865
+- **latencia_media_ms**: 1.260
+- **latencia_p99_ms**: 2.495
 
 ## Paridad Python ⇄ Node-RED
 
@@ -86,7 +86,7 @@
 - **max_dif_kw**: 0.000
 - **alarmas_python**: 14
 - **alarmas_nodered**: 14
-- **latencia_media_nodered_ms**: 4.918
+- **latencia_media_nodered_ms**: 1.613
 
 ## Escalamiento en Panamá (mejor escenario por VPN)
 

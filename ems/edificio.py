@@ -112,6 +112,9 @@ class Edificio:
         self.falla_hvac: set[str] = set()
         self.falla_sensor: dict[str, dict] = {}
         self.eventos: dict[str, Evento] = {}
+        # día simulado elegido por el operador: días que se suman a la fecha real para el clima, el calendario y la
+        # tarifa (0 = hoy). Los datos se siguen fechando con la hora real
+        self.desfase_dias = 0
         # personas forzadas por el operador: {zona | "*": {"personas" | "porcentaje", "restante_min"}}
         self.ocupacion_forzada: dict[str, dict] = {}
         self._fin_eventos: list[Evento] = []
@@ -160,7 +163,15 @@ class Edificio:
         return {"zonas": {zid: {k: v for k, v in asdict(s).items() if k in self._CAMPOS_ESTADO}
                           for zid, s in self.estado.items()},
                 "e_kwh": self.e_kwh, "e_fv_kwh": self.e_fv_kwh, "hist_p": self._hist_p[-12:],
-                "combustible_l": self.combustible_l, "e_gen_kwh": self.e_gen_kwh}
+                "combustible_l": self.combustible_l, "e_gen_kwh": self.e_gen_kwh,
+                # selecciones del operador desde el panel (eventos simulados, ajustes de unidades, sensores
+                # forzados y personas fijadas): siguen vigentes tras un reinicio del gemelo
+                "seleccion": {
+                    "eventos": [asdict(ev) for ev in self.eventos.values()],
+                    "ajustes_unidad": self.ajustes_unidad, "sensor_forzado": self.sensor_forzado,
+                    "ocupacion_forzada": self.ocupacion_forzada, "falla_sensor": self.falla_sensor,
+                    "desfase_dias": self.desfase_dias,
+                }}
 
     def restaurar_estado(self, d: dict) -> int:
         """Restaura lo exportado con `exportar_estado`; ignora zonas o campos desconocidos. Devuelve zonas restauradas."""
@@ -180,7 +191,47 @@ class Edificio:
         self.combustible_l = float(d.get("combustible_l", self.combustible_l))
         self.e_gen_kwh = float(d.get("e_gen_kwh", self.e_gen_kwh))
         self._hist_p = [float(x) for x in d.get("hist_p", [])][-12:]
+        sel = d.get("seleccion") or {}
+        for e in sel.get("eventos") or []:
+            try:
+                ev = Evento(**e)
+            except TypeError:
+                continue
+            if ev.activo:
+                self.eventos[ev.id] = ev
+        for clave in ("ajustes_unidad", "sensor_forzado", "ocupacion_forzada", "falla_sensor"):
+            getattr(self, clave).update(sel.get(clave) or {})
+        self.desfase_dias = int(sel.get("desfase_dias") or 0)
         return n
+
+    def selecciones(self) -> list[dict]:
+        """Selecciones activas del operador (para InfluxDB → dashboards): qué, sobre qué, cuánto queda y quién."""
+        out = []
+        reloj = getattr(self, "reloj_detalle", None)
+        if reloj or self.desfase_dias:
+            out.append({"tipo": "dia", "id": "dia-simulado", "clase": "dia_simulado", "objetivo": "edificio",
+                        "restante_min": None, "usuario": getattr(self, "dia_usuario", ""),
+                        "detalle": reloj or f"{self.desfase_dias:+d} días respecto de hoy"})
+        for ev in self.eventos.values():
+            out.append({"tipo": "evento", "id": ev.id, "clase": ev.tipo, "objetivo": ev.zona or ev.unidad or "edificio",
+                        "restante_min": round(ev.minutos - ev.transcurrido, 1), "transcurrido_min": round(ev.transcurrido, 1),
+                        "intensidad": ev.intensidad, "usuario": str(ev.extra.get("usuario", "")),
+                        "detalle": m_ev.NOMBRES.get(ev.tipo, ev.tipo)})
+        for uid, aj in self.ajustes_unidad.items():
+            out.append({"tipo": "unidad", "id": f"unidad-{uid}", "clase": "ajuste_unidad", "objetivo": uid,
+                        "restante_min": aj.get("restante_min"), "usuario": aj.get("usuario", ""),
+                        "detalle": m_ctl.describir_unidad(aj)})
+        for zid, fz in self.sensor_forzado.items():
+            out.append({"tipo": "sensor", "id": f"sensor-{zid}", "clase": "sensor_forzado", "objetivo": zid,
+                        "restante_min": fz.get("restante_min"), "usuario": fz.get("usuario", ""),
+                        "detalle": m_ctl.describir_sensor(fz)})
+        for zid, oc in self.ocupacion_forzada.items():
+            det = f"{oc['porcentaje']:.0f} % del horario" if zid == "*" else f"{oc['personas']} personas"
+            out.append({"tipo": "ocupacion", "id": f"ocupacion-{zid}", "clase": "ocupacion",
+                        "objetivo": "edificio" if zid == "*" else zid, "restante_min": oc.get("restante_min"),
+                        "personas": oc.get("personas"), "porcentaje": oc.get("porcentaje"),
+                        "usuario": oc.get("usuario", ""), "detalle": det})
+        return out
 
     def aplicar(self, comandos: dict[str, dict]):
         """Aplica comandos de actuadores. Las zonas críticas no aceptan deslastre."""
@@ -339,7 +390,8 @@ class Edificio:
             pct = d.get("porcentaje")
             if not isinstance(pct, (int, float)) or not 0 <= pct <= 200:
                 return "porcentaje fuera de rango (0–200)"
-            self.ocupacion_forzada["*"] = {"porcentaje": float(pct), "restante_min": float(dur)}
+            self.ocupacion_forzada["*"] = {"porcentaje": float(pct), "restante_min": float(dur),
+                                           "usuario": str(d.get("usuario") or "")}
             return None
         z = self.zmap.get(zona)
         if z is None or z.ocupantes <= 0:
@@ -347,7 +399,7 @@ class Edificio:
         n = d.get("personas")
         if not isinstance(n, int) or not 0 <= n <= 2 * z.ocupantes:
             return f"personas entre 0 y {2 * z.ocupantes}"
-        self.ocupacion_forzada[zona] = {"personas": n, "restante_min": float(dur)}
+        self.ocupacion_forzada[zona] = {"personas": n, "restante_min": float(dur), "usuario": str(d.get("usuario") or "")}
         return None
 
     def _ocupantes(self, z: Zona, n_horario: int) -> int:

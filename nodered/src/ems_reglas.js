@@ -38,7 +38,8 @@ const st = flow.get("st") || { ultimoOcup: {}, hist: {}, cont: {}, activas: {}, 
 const base = "ems/" + P.edificio;
 
 // ---------------------------------------------------------------- tiempo local (Panamá, UTC-5)
-const d = new Date(med.ts);
+// día simulado elegido en el panel (ts_sim): horarios y fines de semana de esa fecha; si no viene, la hora real
+const d = new Date(med.ts_sim || med.ts);
 const loc = new Date(d.getTime() - 5 * 3600 * 1000);
 const h = loc.getUTCHours() + loc.getUTCMinutes() / 60;
 const dow = loc.getUTCDay();                // 0 = domingo
