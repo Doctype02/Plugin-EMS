@@ -122,3 +122,31 @@ def test_ocupacion_forzada_por_zona_y_edificio(cfg):
     assert sum(z["ocupantes"] for z in tel) == 0
     ed.fijar_ocupacion({"zona": "*", "liberar": True})
     assert not ed.ocupacion_forzada
+
+
+def test_selecciones_del_operador_se_guardan_y_se_restauran(cfg):
+    """Lo que el operador elige en el panel (evento, ajuste de unidad, personas) sigue tras reiniciar el gemelo."""
+    import json
+
+    ed = Edificio(cfg)
+    ocup = {z.id: z.ocupantes for z in ed.zonas}
+    ed.paso(CLIMA, ocup, 12 * 60, 1)
+    _, _, err = ed.iniciar_evento({"evento": "ola_calor", "duracion_min": 120, "usuario": "operador"})
+    assert err is None
+    assert ed.fijar_ocupacion({"zona": "Z02", "personas": 5, "duracion_min": 60, "usuario": "operador"}) is None
+    _, err = ed.ajustar_unidad({"unidad": "VRF-P1", "capacidad_pct": 60, "duracion_min": 90, "usuario": "operador"})
+    assert err is None
+    for _ in range(3):
+        ed.paso(CLIMA, ocup, 12 * 60, 1)
+    sels = {s["id"]: s for s in ed.selecciones()}
+    assert sels["ola_calor-edif"]["usuario"] == "operador" and sels["ola_calor-edif"]["restante_min"] == 105
+    assert sels["ocupacion-Z02"]["personas"] == 5 and "unidad-VRF-P1" in sels
+
+    estado = json.loads(json.dumps(ed.exportar_estado()))   # como se guarda en disco
+    ed2 = Edificio(cfg)
+    ed2.restaurar_estado(estado)
+    sels2 = {s["id"]: s for s in ed2.selecciones()}
+    assert sels2.keys() == sels.keys()
+    assert sels2["ola_calor-edif"]["restante_min"] == 105
+    tel, _ = ed2.paso(CLIMA, ocup, 12 * 60, 1)
+    assert {z["zona"]: z for z in tel}["Z02"]["ocupantes"] == 5

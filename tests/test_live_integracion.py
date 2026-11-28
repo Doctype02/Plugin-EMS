@@ -83,6 +83,9 @@ def test_lazo_en_vivo_guarda_estado_y_alarmas_y_respeta_overrides(monkeypatch):
             def auditoria(self, a):
                 registro.setdefault("auditoria", []).append(a)
 
+            def selecciones(self, ts, sels, escenario="live"):
+                registro.setdefault("selecciones", []).append(sels)
+
             def flush(self, forzar=False):
                 pass
 

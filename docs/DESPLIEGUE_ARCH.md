@@ -189,6 +189,17 @@ sudo install -m 644 /opt/Plugin-EMS/deploy/arch/node-red-ems.service /etc/system
 sudo systemctl daemon-reload && sudo systemctl enable --now node-red-ems
 ```
 
+Para que los controles manuales, los parámetros (límite de demanda, consigna) y el estado de las reglas sigan
+vigentes tras un reinicio, activa el contexto en disco en `/var/lib/node-red-ems/settings.js`:
+
+```js
+contextStorage: { default: { module: "localfilesystem" } },
+```
+
+El gemelo guarda por su cuenta las selecciones hechas desde el panel 3D (eventos simulados, ajustes de unidades,
+sensores forzados y personas) en el archivo de `EMS_ESTADO`, y las escribe en InfluxDB (medida `simulacion`)
+para que «Tiempo real» y el panel muestren lo que está simulado.
+
 Verifica que `journalctl -u node-red-ems` muestre `Connected to broker` y el flujo "EMS Edificio
 (Proyecto 2)". Después prueba el endpoint de control. El preflight CORS debe responder 204 con
 `Access-Control-Allow-Origin: *`:

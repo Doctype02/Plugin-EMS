@@ -1532,7 +1532,7 @@
       "gridPos": {
         "x": 0,
         "y": 33,
-        "w": 24,
+        "w": 12,
         "h": 7
       },
       "fieldConfig": {
@@ -1693,6 +1693,57 @@
         }
       ],
       "id": 14
+    },
+    {
+      "id": 53,
+      "type": "table",
+      "title": "Simulación elegida en el Edificio 3D",
+      "description": "Lo que está simulado ahora mismo porque alguien lo eligió en el panel del Edificio 3D (eventos, ajustes de unidades, sensores forzados o personas fijadas), sobre qué, cuánto le queda y quién lo eligió. El gemelo lo guarda: sigue vigente aunque se recargue la página o se reinicie el servidor.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 33,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "ult = from(bucket: \"ems\")\n  |> range(start: -30m)\n  |> filter(fn: (r) => r._measurement == \"simulacion\" and r.escenario == \"live\" and r.tipo == \"resumen\" and r._field == \"n_activas\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_time\")\nt = if length(arr: ult) > 0 then ult[0] else 2000-01-01T00:00:00Z\nclase = (c) => if c == \"ajuste_unidad\" then \"Ajuste de unidad\" else if c == \"sensor_forzado\" then \"Sensor forzado\" else if c == \"ocupacion\" then \"Personas fijadas\" else \"Evento\"\n\nfrom(bucket: \"ems\")\n  |> range(start: -30m)\n  |> filter(fn: (r) => r._measurement == \"simulacion\" and r.escenario == \"live\" and r.tipo != \"resumen\")\n  |> filter(fn: (r) => r._time == t)\n  |> pivot(rowKey: [\"_time\", \"tipo\", \"id\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> map(fn: (r) => ({\n      \"Qué\": if r.tipo == \"evento\" then r.detalle else clase(c: r.clase) + \": \" + r.detalle,\n      \"Dónde\": r.objetivo,\n      \"Quedan\": if r.restante_min < 0.0 then \"hasta liberar\" else string(v: int(v: r.restante_min)) + \" min\",\n      \"Elegido por\": if r.usuario == \"\" then \"—\" else r.usuario,\n  }))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Nada simulado: el edificio sigue su operación normal",
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        }
+      }
     },
     {
       "type": "row",

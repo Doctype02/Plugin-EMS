@@ -312,6 +312,7 @@ class Puente:
                     self.influx.unidad(t, u)
                 self._pub("medidor/general", {"ts": ts, **med})
                 self.influx.medidor(t, med)
+                self.influx.selecciones(t, ed.selecciones())
                 self.influx.flush(forzar=True)  # un paso = un lote (con velocidad 1 hay 1 paso cada 5 min)
                 self._guardar(ed, t)
                 espera = paso * 60 / self.velocidad - (time.time() - t_real)

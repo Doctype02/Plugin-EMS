@@ -103,6 +103,21 @@ class Escritor:
                                         "zona": a["zona"]},
                     {"mensaje": a["mensaje"], "valor": a.get("valor") if a.get("valor") is not None else 0.0})
 
+    def selecciones(self, ts, sels: list[dict], escenario: str = "live"):
+        """Selecciones activas del operador desde el panel 3D (eventos, ajustes, sensores, personas). Se escriben
+        en cada paso mientras duran, para que «Tiempo real» y el panel (al recargar) sepan qué está simulado."""
+        if not self.habilitado:
+            return
+        self._p("simulacion", ts, {"escenario": escenario, "tipo": "resumen"}, {"n_activas": len(sels)})
+        for s in sels:
+            campos = {"detalle": str(s.get("detalle") or ""), "usuario": str(s.get("usuario") or ""),
+                      "objetivo": str(s.get("objetivo") or ""), "clase": str(s.get("clase") or ""),
+                      "restante_min": float(s["restante_min"]) if s.get("restante_min") is not None else -1.0}
+            for k in ("transcurrido_min", "intensidad", "personas", "porcentaje"):
+                if s.get(k) is not None:
+                    campos[k] = float(s[k])
+            self._p("simulacion", ts, {"escenario": escenario, "tipo": s["tipo"], "id": s["id"]}, campos)
+
     def auditoria(self, a: dict):
         """Orden recibida por el endpoint de control (hora real, no simulada): quién, qué y con qué resultado."""
         if self.habilitado:
