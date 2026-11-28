@@ -1319,7 +1319,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"demanda_15min_kw\", _value: if exists r.p_fv_kw then (if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n  |> group(columns: [\"_field\"])"
+              "query": "import \"math\"\n\nfrom(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"demanda_15min_kw\", _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_field\"])"
             },
             {
               "refId": "B",

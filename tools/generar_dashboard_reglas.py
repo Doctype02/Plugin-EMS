@@ -71,13 +71,13 @@ def flux_ahora(campos: list[str]) -> str:
 
 def flux_neto(rango: str, agg: str, nombre: str) -> str:
     """Consumo pagado del edificio: carga menos fotovoltaica (nunca negativo; sin FV, la carga)."""
-    return (f'from(bucket: "ems")\n  |> {rango}\n'
+    return ('import "math"\n\n' f'from(bucket: "ems")\n  |> {rango}\n'
             '  |> filter(fn: (r) => r._measurement == "medidor" and r.escenario == "live" and '
             '(r._field == "p_total_kw" or r._field == "p_fv_kw"))\n'
             f'  |> {agg}\n'
             '  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")\n'
-            f'  |> map(fn: (r) => ({{_time: r._time, _field: "{nombre}", _value: if exists r.p_fv_kw then '
-            '(if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n'
+            f'  |> map(fn: (r) => ({{_time: r._time, _field: "{nombre}", _value: '
+            'math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n'
             '  |> group(columns: ["_field"])')
 
 
@@ -90,7 +90,8 @@ def flux_medidor(campos: dict[str, str], fn: str = "mean", ultimo: bool = False)
         neto = flux_neto(rango, agg, campos["p_neto_kw"])
         if not resto:
             return neto
-        return f"neto = {neto}\notros = {flux_medidor(resto, fn, ultimo)}\nunion(tables: [neto, otros])"
+        neto = neto.replace('import "math"\n\n', "")
+        return f'import "math"\n\nneto = {neto}\notros = {flux_medidor(resto, fn, ultimo)}\nunion(tables: [neto, otros])'
     nombres = " else ".join(f'if r._field == "{c}" then "{n}"' for c, n in campos.items()) + " else r._field"
     filtro = " or ".join(f'r._field == "{c}"' for c in campos)
     rango = "range(start: -1h)" if ultimo else "range(start: v.timeRangeStart, stop: v.timeRangeStop)"

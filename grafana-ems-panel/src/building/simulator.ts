@@ -928,7 +928,9 @@ export interface PhaseLines {
  */
 function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
   const act = activeEvents(opts.events, t);
-  const energized = !act.some((e) => e.kind === 'corte_energia') || backupOn(act, t);
+  // las líneas son las de la acometida (medidor general): en un corte quedan sin tensión aunque la planta
+  // alimente el edificio, y los paneles (fp 1, trifásicos) restan su potencia por igual a cada línea
+  const energized = !act.some((e) => e.kind === 'corte_energia');
   const p = [0, 0, 0];
   const q = [0, 0, 0];
   if (energized) {
@@ -947,7 +949,7 @@ function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
     });
     const fixed = fixedLoads(t, opts);
     for (let n = 0; n < 3; n++) {
-      p[n] += fixed.total / 3;
+      p[n] += fixed.total / 3 - k.pPv / 3;
       q[n] += fixed.q / 3;
     }
   }
@@ -1007,8 +1009,11 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const lPerH = backup ? BACKUP.idleLPerHKw * BACKUP.genKw + BACKUP.lPerKwh * pGen : 0;
   // sin estado: el diésel gastado se estima con el consumo actual durante lo que lleva el corte
   const fuelL = outage && backup ? Math.max(0, BACKUP.tankL - (lPerH * (t - outage.start)) / HOUR) : BACKUP.tankL;
-  const s = Math.hypot(pTotal, q);
-  const vll = dark ? 0 : BUILDING.vll * (1 - 0.0002 * pTotal) + 1.5 * Math.sin(t / (7 * MIN));
+  // medidor general en la acometida: mide la importación de la red (carga − paneles); sin red, cero
+  const pMeter = outage ? 0 : pTotal - now.pPv;
+  const qMeter = outage ? 0 : q;
+  const s = Math.hypot(pMeter, qMeter);
+  const vll = outage ? 0 : BUILDING.vll * (1 - 0.0002 * Math.abs(pMeter)) + 1.5 * Math.sin(t / (7 * MIN));
   const lines = phaseLines(t, opts, now);
   const punta = c.weekday && c.h >= TARIFF.peakHours[0] && c.h < TARIFF.peakHours[1];
   const dayStart = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
@@ -1021,9 +1026,9 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
     pLights,
     pPlugs,
     pFixed: fixed.total,
-    q,
+    q: qMeter,
     s,
-    pf: s > 0 ? pTotal / s : 1,
+    pf: s > 0 ? Math.abs(pMeter) / s : 1,
     vll,
     i: vll > 0 ? (s * 1000) / (Math.sqrt(3) * vll) : 0,
     eKwh: lite ? 0 : energySince(dayStart, t, opts),

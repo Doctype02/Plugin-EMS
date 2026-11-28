@@ -54,6 +54,13 @@ Prefijo: `ems/{edificio}` (por defecto `ems/edificio1`). Zonas: `Z01` … `Z26` 
 | `ems/edificio1/ems/parametros` | → Node-RED | p. ej. `{limite_kw: 153, sp_ocupado: 25}` (cambio de parámetros en vivo) |
 | `ems/edificio1/ems/override` | panel/operador → Node-RED | control manual temporal: `{zona, setpoint_c?, hvac_enable?, luces_nivel?, equipos_nivel?, duracion_min (1–1440, def. 60), usuario?}` o `{tipo: "liberar", zona: "Z03"\|"*"}`. Prioridad sobre reglas y limitador de demanda; Z09/Z10 se rechazan. `ems/estado` informa `manual: [zonas]` |
 
+**Medidor general (`medidor/general`).** Está en la acometida y mide lo que se **importa de la red**:
+`q_kvar`, `s_kva`, `fp`, `v_ll`, `i_a` y las tres líneas (`i_l*_a`, `v_l*_v`, `p_l*_kw`, `desbalance_pct`) son de
+la importación (carga − paneles; los paneles dan sólo activa y restan por igual a cada línea). `p_red_kw` es la
+potencia activa de la acometida (negativa = se inyecta). `p_total_kw` y los desgloses (`p_hvac_kw`…) son la
+**carga** de los equipos, para el balance carga − FV = red. En un corte la acometida queda en 0 (sin tensión) y la
+planta se mide aparte (`p_gen_kw`, `i_gen_a`: corriente por línea que entrega la planta).
+
 ### Endpoint HTTP de control (Node-RED, puerto 1880)
 
 `POST /ems/control` con JSON (CORS abierto, `OPTIONS` responde 204). Lo usa el panel de Grafana en modo en vivo:

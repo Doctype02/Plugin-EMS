@@ -2,7 +2,7 @@ import React from 'react';
 import { GrafanaTheme2 } from '@grafana/data';
 import { css } from '@emotion/css';
 import { useStyles2, useTheme2 } from '@grafana/ui';
-import { EmsState, History, MeterState, netKw } from 'building/telemetry';
+import { EmsState, History, MeterState } from 'building/telemetry';
 import { Sparkline } from './Sparkline';
 import { LimitBar } from './DemandGauge';
 import { meterLines } from './PhaseLines';
@@ -32,13 +32,14 @@ export const MeterCard: React.FC<Props> = ({ meter, ems, limitKw, history }) => 
   const total = parts.reduce((a, p) => a + p.v, 0) || 1;
   // tendencia del consumo pagado (importación neta con FV)
   const trend = (history.EDIF?.pGrid ?? history.EDIF?.pTotal ?? []).map(([, v]) => Math.max(v, 0));
+  // el medidor general está en la acometida: P, Q, S, FP, V, I y las tres líneas son de la importación de red
+  const pRed = meter.pGrid ?? (meter.pPv !== undefined ? meter.pTotal - meter.pPv : meter.pTotal);
+  const ePagada = Math.max(0, meter.eKwh - (meter.ePv ?? 0));
   const rows: Array<[string, string]> = [
-    ...(meter.pPv !== undefined
-      ? ([
-          ['Consumo pagado (carga − FV)', `${netKw(meter).toFixed(1)} kW`],
-          ['Carga de los equipos', `${meter.pTotal.toFixed(1)} kW`],
-        ] as Array<[string, string]>)
-      : ([['Potencia activa', `${meter.pTotal.toFixed(1)} kW`]] as Array<[string, string]>)),
+    [
+      pRed < 0 ? 'Potencia activa (exporta a la red)' : 'Potencia activa (importa de la red)',
+      `${Math.abs(pRed).toFixed(1)} kW`,
+    ],
     ['Potencia reactiva', `${meter.q.toFixed(1)} kvar`],
     ['Potencia aparente', `${meter.s.toFixed(1)} kVA`],
     ['Factor de potencia', meter.pf.toFixed(3)],
@@ -50,18 +51,16 @@ export const MeterCard: React.FC<Props> = ({ meter, ems, limitKw, history }) => 
     ...(meter.unbalancePct !== undefined
       ? ([['Desbalance de corriente', `${meter.unbalancePct.toFixed(1)} %`]] as Array<[string, string]>)
       : []),
-    ['Crítica / no crítica', `${meter.pCritical.toFixed(1)} / ${meter.pNonCritical.toFixed(1)} kW`],
-    ['Energía del día', `${meter.eKwh.toFixed(0)} kWh`],
+    [meter.pPv !== undefined ? 'Energía pagada del día' : 'Energía del día', `${ePagada.toFixed(0)} kWh`],
     ...(meter.pPv !== undefined
       ? ([
-          ['Generación FV', `${meter.pPv.toFixed(1)} kW`],
-          [
-            (meter.pGrid ?? 0) < 0 ? 'Red (exportación)' : 'Red (importación neta)',
-            `${(meter.pGrid ?? meter.pTotal - meter.pPv).toFixed(1)} kW`,
-          ],
+          ['Carga de los equipos', `${meter.pTotal.toFixed(1)} kW`],
+          ['− Generación FV', `${meter.pPv.toFixed(1)} kW`],
+          ['= Red', `${pRed.toFixed(1)} kW`],
           ['Energía FV del día', `${(meter.ePv ?? 0).toFixed(0)} kWh`],
         ] as Array<[string, string]>)
       : []),
+    ['Crítica / no crítica (carga)', `${meter.pCritical.toFixed(1)} / ${meter.pNonCritical.toFixed(1)} kW`],
     ['Precio vigente', `${meter.price.toFixed(3)} USD/kWh`],
   ];
 

@@ -43,7 +43,8 @@ def test_corte_de_energia_planta_de_respaldo(cfg):
     ed, tel, med, alarmas = correr(cfg, {"evento": "corte_energia", "duracion_min": 120}, pasos=2)
     assert {a["codigo"] for a in alarmas} == {"CORTE_ENERGIA", "EN_PLANTA"}
     # la planta alimenta el tablero de emergencia: el edificio consume, pero no de la acometida
-    assert med["red_ok"] is False and med["modo_energia"] == "generador" and med["v_ll"] > 0
+    # la acometida queda sin tensión: el medidor general (importación de red) lee 0 y la planta da la carga
+    assert med["red_ok"] is False and med["modo_energia"] == "generador" and med["v_ll"] == 0 and med["p_gen_kw"] > 0
     assert med["p_total_kw"] > 0 and med["p_gen_kw"] > 0 and med["p_red_kw"] == 0
     assert med["ups_kw"] > 1.5                      # servidores a través del UPS en línea
     assert tel["Z02"]["p_equipos_kw"] == 0          # tomacorrientes de oficina fuera del respaldo

@@ -8,17 +8,23 @@ Se diseñó, simuló y desplegó un Sistema de Gestión de Energía (EMS) para u
 (2 000 m², 26 zonas, 6 sistemas VRF, 5 PTAC y 55 kWp fotovoltaicos) con clima de Ciudad de Panamá. El EMS se
 probó sobre un gemelo digital del edificio validado contra EnergyPlus.
 
+Todas las cifras de energía son de **consumo pagado**: la carga del edificio menos lo que producen los paneles
+solares (7,3 MWh en las 4 semanas), que es lo que se compra a la red.
+
 | Indicador (4 semanas tipo del año) | Sin EMS | Con EMS (reglas) | Diferencia |
 |---|---|---|---|
-| Energía | 43 632 kWh | 21 740 kWh | **−50,2 %** |
-| Demanda máxima de 15 min | 131,6 kW | 129,7 kW | −1,9 kW |
-| Costo de la energía | 6 838 USD | 3 407 USD | −50 % |
+| Consumo pagado (carga − paneles) | 36 323 kWh | 16 251 kWh | **−55,3 %** |
+| Demanda máxima de 15 min (red) | 112,2 kW | 111,3 kW | −0,9 kW |
+| Costo de la energía | 5 692 USD | 2 365 USD | −58 % |
 | Tiempo en confort (21–26 °C con ocupación) | 100,0 % | 97,7 % | −2,3 puntos |
 
-Ahorro anual estimado: **45 066 USD**. Inversión: 63 800 USD. Recuperación: **1,5 años**. Valor presente neto a
-10 años: 241 000 USD (tasa del 8 %). Tasa interna de retorno: 68 %. CO₂ evitado: 88 t al año.
+Ahorro anual estimado: **43 534 USD**. Inversión: 63 800 USD. Recuperación: **1,6 años**. Valor presente neto a
+10 años: 230 000 USD (tasa del 8 %). Tasa interna de retorno: 65 %. CO₂ evitado: 81 t al año. Los paneles están
+en los dos casos, por eso no entran en la inversión.
 
-El EMS ahorra la mitad de la energía, pero con el encendido escalonado por planta de las 7:00 casi no reduce el
+Sin restar los paneles, la carga del edificio baja de 43 632 a 21 740 kWh (−50,2 %).
+
+El EMS ahorra más de la mitad de la energía pagada, pero con el encendido escalonado por planta de las 7:00 casi no reduce el
 pico: el lunes el edificio arranca caliente (sección 4).
 
 Estas cifras son de simulación con datos de sensores simulados y con tarifas e inversión supuestas (sección 9).
@@ -98,7 +104,7 @@ el aire el fin de semana es lo que más energía ahorra, pero el edificio amanec
 enfriamiento no alcanza. La recuperación se junta con la llegada del personal, el pico sube a ≈ 141 kW y las
 oficinas reciben a la gente a 26–27 °C.
 
-| Encendido de la mañana | Pico del lunes | Pico de las 4 semanas | Confort | Energía |
+| Encendido de la mañana | Pico del lunes | Pico de las 4 semanas | Confort | Carga (sin restar paneles) |
 |---|---|---|---|---|
 | Por planta desde las 7:00 (desplegado) | ≈ 141 kW | 129,7 kW | 97,7 % | 21 740 kWh |
 | Arranque óptimo (alternativa implementada) | 89 kW | 106,0 kW | 99,9 % | 22 110 kWh |
@@ -116,14 +122,18 @@ prioridad a los que ya están en marcha.
 Cuatro semanas tipo de 2026 (febrero, mayo, agosto y noviembre) con el archivo climático de Panamá, el mismo
 clima y la misma ocupación para todas las estrategias.
 
-| Escenario | Energía (kWh) | Demanda máx. (kW) | Confort (%) | Ahorro (%) | Ahorro anual (USD) | Recuperación (años) |
+Consumo pagado = carga del edificio − producción de los paneles (lo que se compra a la red). El ahorro se mide
+contra el edificio sin EMS con los mismos paneles.
+
+| Escenario | Consumo pagado (kWh) | Demanda máx. de red (kW) | Confort (%) | Ahorro (%) | Ahorro anual (USD) | Recuperación (años) |
 |---|---|---|---|---|---|---|
-| Sin EMS | 43 632 | 131,6 | 100,0 | — | — | — |
-| Reglas | 21 740 | 129,7 | 97,7 | 50,2 | 45 066 | 1,5 |
-| Reglas + respuesta a la demanda | 21 740 | 129,7 | 97,7 | 50,2 | 45 066 | 1,5 |
-| Control predictivo (MPC) | 21 620 | 139,8 | 98,2 | 50,4 | 43 495 | 1,6 |
-| Sin EMS, con paneles | 36 323 (red) | 112,2 | 100,0 | — | — | — |
-| Reglas + DR, con paneles | 16 251 (red) | 111,3 | 97,7 | 55,3 | 43 534 | 1,6 |
+| Sin EMS | 36 323 | 112,2 | 100,0 | — | — | — |
+| Reglas | 16 251 | 111,3 | 97,7 | 55,3 | 43 534 | 1,6 |
+| Reglas + respuesta a la demanda | 16 251 | 111,3 | 97,7 | 55,3 | 43 534 | 1,6 |
+| Control predictivo (MPC) | 16 132 | 126,6 | 98,2 | 55,6 | 41 012 | 1,7 |
+
+Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 21 740 kWh con Reglas
+(−50,2 %) y 21 620 kWh con MPC; demanda de 131,6, 129,7 y 139,8 kW.
 
 Lectura:
 

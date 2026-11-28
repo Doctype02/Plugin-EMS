@@ -46,14 +46,16 @@ describe('simulador del edificio', () => {
   it('balance del medidor: P total = suma de usos + cargas fijas, S² = P² + Q²', () => {
     const m = simulate(at(14), opts).meter!;
     expect(m.pHvac + m.pLights + m.pPlugs + m.pFixed).toBeCloseTo(m.pTotal, 6);
-    expect(Math.hypot(m.pTotal, m.q)).toBeCloseTo(m.s, 6);
+    // el medidor está en la acometida: S con la importación de red (aquí sin paneles, igual a la carga)
+    expect(Math.hypot(m.pTotal - (m.pPv ?? 0), m.q)).toBeCloseTo(m.s, 6);
     expect(m.pf).toBeGreaterThan(0.8);
     expect(m.pf).toBeLessThanOrEqual(1);
   });
 
   it('las tres líneas: la suma de L1, L2 y L3 es la potencia total y la corriente media coincide con la del medidor', () => {
     const m = simulate(at(11), opts).meter!;
-    expect(m.pL1! + m.pL2! + m.pL3!).toBeCloseTo(m.pTotal, 3);
+    // líneas de la acometida: suman la importación de red (carga − paneles)
+    expect(m.pL1! + m.pL2! + m.pL3!).toBeCloseTo(m.pTotal - (m.pPv ?? 0), 3);
     for (const i of [m.iL1!, m.iL2!, m.iL3!]) {
       expect(i).toBeGreaterThan(20);
       expect(i).toBeLessThan(300);
@@ -111,6 +113,14 @@ describe('simulador del edificio', () => {
     // Ascensor 14.86 kW × 0.2 (8–18 h) + extractores 0.075 kW
     expect(simulate(at(10), o).meter!.pFixed).toBeCloseTo(14.86 * 0.2 + 0.075, 6);
     expect(simulate(at(3), o).meter!.pFixed).toBe(0);
+  });
+
+  it('con paneles el medidor de la acometida mide la importación de red: carga − FV', () => {
+    const m = simulate(at(12), { ...opts, pv: true }).meter!;
+    expect(m.pPv!).toBeGreaterThan(5);
+    expect(m.pL1! + m.pL2! + m.pL3!).toBeCloseTo(m.pTotal - m.pPv!, 3);
+    expect(Math.hypot(m.pTotal - m.pPv!, m.q)).toBeCloseTo(m.s, 6);
+    expect(m.i).toBeCloseTo((m.s * 1000) / (Math.sqrt(3) * m.vll), 6);
   });
 
   it('variante con FV: generación, red neta y demanda sobre la importación', () => {
