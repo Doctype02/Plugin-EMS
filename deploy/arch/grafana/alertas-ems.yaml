@@ -31,7 +31,7 @@ groups:
 
                 // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
                 reloj = from(bucket: "ems")
-                  |> range(start: -30d)
+                  |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
                   |> last()
                   |> findColumn(fn: (key) => true, column: "_value")
@@ -79,7 +79,7 @@ groups:
 
                 // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
                 reloj = from(bucket: "ems")
-                  |> range(start: -30d)
+                  |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
                   |> last()
                   |> findColumn(fn: (key) => true, column: "_value")
@@ -127,7 +127,7 @@ groups:
 
                 // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
                 reloj = from(bucket: "ems")
-                  |> range(start: -30d)
+                  |> range(start: -15m)
                   |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
                   |> last()
                   |> findColumn(fn: (key) => true, column: "_value")

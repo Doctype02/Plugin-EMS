@@ -18,7 +18,7 @@ PRE = f'''option location = timezone.location(name: "America/Panama")
 
 {MARCA} (medida reloj): sus datos se dibujan sobre el eje de hoy
 reloj = from(bucket: "ems")
-  |> range(start: -30d)
+  |> range(start: -15m)
   |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
   |> last()
   |> findColumn(fn: (key) => true, column: "_value")
@@ -39,8 +39,9 @@ def transformar(q: str) -> str:
     cuerpo = re.sub(r'^import "[^"]+"\n', "", q, flags=re.M)
     cuerpo = re.sub(r'^option location = .*\n', "", cuerpo, flags=re.M).lstrip("\n")
     cuerpo = cuerpo.replace('r.escenario == "live"', 'r.escenario == "sim"')
-    cuerpo = cuerpo.replace("range(start: v.timeRangeStart, stop: v.timeRangeStop)",
-                            "range(start: dia0, stop: dia1)\n  |> timeShift(duration: off)")
+    # el desplazamiento al eje de hoy va después de los filtros (sólo sobre los datos de la gráfica)
+    cuerpo = re.sub(r"range\(start: v\.timeRangeStart, stop: v\.timeRangeStop\)\n((?:  \|> filter\(.*\n)*)",
+                    lambda m: "range(start: dia0, stop: dia1)\n" + m.group(1) + "  |> timeShift(duration: off)\n", cuerpo)
     cuerpo = cuerpo.replace("range(start: date.truncate(t: now(), unit: 1d))", "range(start: dia0, stop: ahora)")
     cuerpo = re.sub(r"range\(start: -\d+[smhd]\)", "range(start: dia0, stop: ahora)", cuerpo)
     imp = sorted(set(imports) | {'import "date"\n', 'import "timezone"\n'})
