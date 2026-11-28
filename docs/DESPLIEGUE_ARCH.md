@@ -189,6 +189,19 @@ sudo install -m 644 /opt/Plugin-EMS/deploy/arch/node-red-ems.service /etc/system
 sudo systemctl daemon-reload && sudo systemctl enable --now node-red-ems
 ```
 
+**Simulación de demostración (fuente de los datos en vivo).** El servicio `ems-demo` corre en el servidor el mismo
+simulador que el panel 3D, con el estado que elige el operador (reloj, día, velocidad, eventos, controles), y
+escribe los datos en InfluxDB; sustituye a `ems-simulador`:
+
+```bash
+cd /opt/Plugin-EMS/grafana-ems-panel && npm run build:server
+sudo install -m 644 /opt/Plugin-EMS/deploy/arch/ems-demo.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl disable --now ems-simulador && sudo systemctl enable --now ems-demo
+```
+
+En la red local agrega `EMS_DEMO_HOST=0.0.0.0` a `/etc/ems/ems.env` (el panel llega por `http://host:1881`); con
+HTTPS queda en 127.0.0.1 y Caddy lo publica en `/ems/demo` sólo con sesión de Grafana.
+
 Para que los controles manuales, los parámetros (límite de demanda, consigna) y el estado de las reglas sigan
 vigentes tras un reinicio, activa el contexto en disco en `/var/lib/node-red-ems/settings.js`:
 

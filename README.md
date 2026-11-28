@@ -64,6 +64,11 @@ Seis dashboards con la misma barra de enlaces y pestañas: **Edificio 3D** (geme
 órdenes), **Reglas** (las 19 reglas del EMS, sus parámetros y cuándo actúa cada una) y **Resultados** (con la
 pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo de caja a 10 años).
 
+**Una sola simulación para todos los dashboards.** Lo que se elige en el Edificio 3D (día, hora, velocidad,
+eventos, controles manuales, personas) se guarda en el servicio `ems-demo` del servidor, que corre el mismo
+simulador y escribe los datos en InfluxDB: «Tiempo real», «Zonas» y «Alarmas» muestran exactamente lo que se ve en
+el 3D y, arriba, «Qué se está simulando» (día, hora y velocidad).
+
 El edificio 3D muestra el **consumo total** del edificio. Para lo que se paga (energía pagada, costo, demanda
 facturable y resultados) se resta lo que producen los paneles solares: consumo − FV = importación de red, que es
 lo que mide el medidor general de la acometida («Balance energético de hoy» muestra la resta).
