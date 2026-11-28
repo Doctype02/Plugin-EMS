@@ -61,6 +61,11 @@ potencia activa de la acometida (negativa = se inyecta). `p_total_kw` y los desg
 **carga** de los equipos, para el balance carga − FV = red. En un corte la acometida queda en 0 (sin tensión) y la
 planta se mide aparte (`p_gen_kw`, `i_gen_a`: corriente por línea que entrega la planta).
 
+**Día simulado.** `POST /ems/control` con `{"tipo": "dia", "fecha": "AAAA-MM-DD" | "hoy"}` → `sim/control`
+`{accion: "dia", fecha}`. El gemelo sigue en vivo (los datos se fechan con la hora real) pero usa el clima, el día
+de la semana, los horarios y la tarifa de esa fecha; el medidor publica `ts_sim` (las reglas de Node-RED la usan
+para horarios y fines de semana), `dia_simulado` y `desfase_dias`. La elección se guarda con el estado del gemelo.
+
 ### Endpoint HTTP de control (Node-RED, puerto 1880)
 
 `POST /ems/control` con JSON (CORS abierto, `OPTIONS` responde 204). Lo usa el panel de Grafana en modo en vivo:

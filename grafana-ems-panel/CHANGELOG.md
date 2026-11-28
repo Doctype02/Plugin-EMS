@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.8
+
+- **Día simulado**: en vivo, la barra de tiempo tiene un selector «Día simulado». El gemelo sigue en vivo (los
+  datos se fechan con la hora real y se ven en todos los dashboards) pero usa el clima, el día de la semana, los
+  horarios, las reglas y la tarifa de la fecha elegida. El botón de historial vuelve a hoy. La elección queda
+  guardada en el gemelo y aparece en «Tiempo real → Simulación elegida en el Edificio 3D».
+
 ## 1.7.7
 
 - **Lo simulado desde el panel queda guardado en el gemelo**: en vivo, los eventos y las personas fijadas se

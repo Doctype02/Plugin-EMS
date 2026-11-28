@@ -156,3 +156,11 @@ describe('secureControlUrl', () => {
     expect(secureControlUrl('https://otro/ems/control', https)).toBe('https://otro/ems/control');
   });
 });
+
+describe('día simulado del gemelo en vivo', () => {
+  it('valida la fecha y la envía a Node-RED', () => {
+    expect(validateCommand({ kind: 'day', date: '2026-04-13' })).toBeUndefined();
+    expect(validateCommand({ kind: 'day', date: 'hoy' })).toBeUndefined();
+    expect(validateCommand({ kind: 'day', date: '13/04/2026' })).toMatch(/Fecha inválida/);
+  });
+});

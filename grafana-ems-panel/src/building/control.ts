@@ -40,7 +40,9 @@ export type Command =
   | { kind: 'unit_release'; unit: string | '*' }
   /** Datos forzados del sensor de una zona (la física no cambia). */
   | { kind: 'sensor'; zone: string; force: SensorForce; durationMin?: number; confirm?: boolean }
-  | { kind: 'sensor_release'; zone: string | '*' };
+  | { kind: 'sensor_release'; zone: string | '*' }
+  /** Día que simula el gemelo en vivo (AAAA-MM-DD o «hoy»): clima, calendario y tarifa de esa fecha. */
+  | { kind: 'day'; date: string };
 
 /** Rango del setpoint con ocupación (`sp_ocupado`) y de los setpoints manuales por zona (°C). */
 export const SP_RANGE: [number, number] = [20, 28];
@@ -95,6 +97,8 @@ export function validateCommand(c: Command): string | undefined {
       return c.unit === '*' || HVAC_BY_ID[c.unit] ? undefined : `Unidad desconocida: ${c.unit}`;
     case 'sensor_release':
       return c.zone === '*' || ZONE_BY_ID[c.zone] ? undefined : `Zona desconocida: ${c.zone}`;
+    case 'day':
+      return c.date === 'hoy' || /^\d{4}-\d{2}-\d{2}$/.test(c.date) ? undefined : `Fecha inválida: ${c.date}`;
     default:
       return undefined;
   }
@@ -444,6 +448,8 @@ export function toPayload(command: Command, user?: string): Record<string, unkno
     }
     case 'event_stop':
       return { tipo: 'evento', accion: 'detener', id: command.id, usuario: user };
+    case 'day':
+      return { tipo: 'dia', fecha: command.date, usuario: user };
     case 'occupancy': {
       const body: Record<string, unknown> = {
         tipo: 'ocupacion',
@@ -554,6 +560,10 @@ export function describe(command: Command): string {
         : `${command.zone}: ${command.people} personas por ${durationLabel(command.durationMin)}`;
     case 'occupancy_release':
       return command.zone === '*' ? 'Ocupación del edificio según horario' : `${command.zone}: personas según horario`;
+    case 'day':
+      return command.date === 'hoy'
+        ? 'El gemelo vuelve a simular el día de hoy'
+        : `El gemelo simula el ${command.date}`;
     case 'unit':
       return `${command.unit}: ${describeUnitAdjust(command.adjust)} ${forLabel(command.durationMin)}`;
     case 'unit_release':

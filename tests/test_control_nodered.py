@@ -226,3 +226,21 @@ def test_cada_orden_deja_registro_de_auditoria(h):
     mal = h("http", {"tipo": "override", "zona": "Z06", "setpoint_c": 30, "usuario": "intruso"})
     assert mal["status"] == 400 and mal["mqtt"] is None
     assert mal["auditoria"]["ok"] is False and mal["auditoria"]["codigo"] == 400 and mal["auditoria"]["usuario"] == "intruso"
+
+
+def test_endpoint_http_dia_simulado(h):
+    r = h("http", {"tipo": "dia", "fecha": "2026-04-13", "usuario": "operador"})
+    assert r["status"] == 200 and r["mqtt"]["topic"] == "ems/edificio1/sim/control"
+    assert r["mqtt"]["payload"] == {"accion": "dia", "fecha": "2026-04-13", "usuario": "operador"}
+    assert h("http", {"tipo": "dia", "fecha": "hoy"})["mqtt"]["payload"]["fecha"] == "hoy"
+    assert h("http", {"tipo": "dia", "fecha": "13/04/2026"})["status"] == 400
+
+
+def test_reglas_usan_el_dia_simulado(h, paso):
+    """Con la fecha simulada en domingo, las reglas aplican el horario de fin de semana aunque la hora real sea
+    un día laborable."""
+    t, zonas, med = paso
+    assert _enviar_paso(h, t, zonas, med)["estado"]["reglas"]["fuera_horario"] == 0
+    domingo = t + pd.Timedelta(days=(6 - t.dayofweek) % 7 or 7)
+    r = _enviar_paso(h, t, zonas, {**med, "ts_sim": domingo.isoformat()})
+    assert r["estado"]["reglas"]["fuera_horario"] == 1

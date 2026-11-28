@@ -193,6 +193,9 @@ export interface MeterState {
   pPv?: number;
   pGrid?: number;
   ePv?: number;
+  /** Día que simula el gemelo en vivo (AAAA-MM-DD) y su desfase respecto de hoy (días). */
+  simDay?: string;
+  simOffsetDays?: number;
   /** Energía pagada del día (kWh): lo importado de la red, sumando sólo los instantes con importación. */
   eGrid?: number;
 }
@@ -385,6 +388,7 @@ const METER_FIELDS: Record<string, keyof MeterState> = {
   p_l2_kw: 'pL2',
   p_l3_kw: 'pL3',
   desbalance_pct: 'unbalancePct',
+  desfase_dias: 'simOffsetDays',
 };
 const POWER_MODES: Array<NonNullable<MeterState['powerMode']>> = ['sin_energia', 'red', 'generador', 'ups'];
 
@@ -471,7 +475,7 @@ export function framesToRows(series: DataFrame[]): Row[] {
         if (v === null || v === undefined) {
           continue;
         }
-        if (['mensaje', 'modo', 'detalle', 'usuario', 'objetivo', 'clase'].includes(f.name)) {
+        if (['mensaje', 'modo', 'detalle', 'usuario', 'objetivo', 'clase', 'dia_simulado'].includes(f.name)) {
           values[f.name] = String(v);
         } else {
           tags[f.name] = String(v);
@@ -556,6 +560,8 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
         const n = asNumber(v);
         if (k === 'red_ok' && n !== undefined) {
           meter.gridOk = n > 0;
+        } else if (k === 'dia_simulado' && typeof v === 'string') {
+          meter.simDay = v;
         } else if (k === 'modo_energia_cod' && n !== undefined) {
           meter.powerMode = POWER_MODES[n] ?? 'red';
         }

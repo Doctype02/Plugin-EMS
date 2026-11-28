@@ -150,3 +150,15 @@ def test_selecciones_del_operador_se_guardan_y_se_restauran(cfg):
     assert sels2["ola_calor-edif"]["restante_min"] == 105
     tel, _ = ed2.paso(CLIMA, ocup, 12 * 60, 1)
     assert {z["zona"]: z for z in tel}["Z02"]["ocupantes"] == 5
+
+
+def test_dia_simulado_se_guarda_y_aparece_en_las_selecciones(cfg):
+    import json
+
+    ed = Edificio(cfg)
+    ed.desfase_dias = -229
+    estado = json.loads(json.dumps(ed.exportar_estado()))
+    ed2 = Edificio(cfg)
+    ed2.restaurar_estado(estado)
+    assert ed2.desfase_dias == -229
+    assert any(s["tipo"] == "dia" for s in ed2.selecciones())

@@ -137,6 +137,8 @@ class Puente:
                 self._evento(ed, t, data)
             elif partes[-1] == "control" and data.get("accion") in ("unidad", "sensor"):
                 self._controlador(ed, t, data)
+            elif partes[-1] == "control" and data.get("accion") == "dia":
+                self._dia(ed, t, data)
             elif partes[-1] == "control" and data.get("accion") == "ocupacion":
                 err = ed.fijar_ocupacion(data)
                 print(f"[live] ocupación {data.get('zona')}: {err or 'aplicada'}")
@@ -178,6 +180,24 @@ class Puente:
             self.influx.alarma(a)
         print(f"[live] evento {ev.tipo} iniciado ({ev.minutos:.0f} min)")
         self._pub("sim/eventos", {"ts": t.isoformat(), "activos": self._eventos_activos(ed)}, retain=True)
+
+    def _dia(self, ed: Edificio, t, data: dict):
+        """Día simulado elegido en el panel: el gemelo sigue en vivo (hora real) pero con el clima, el día de la
+        semana, los horarios y la tarifa de esa fecha. `fecha` = AAAA-MM-DD o «hoy»."""
+        f = str(data.get("fecha") or "hoy").strip().lower()
+        try:
+            dia = t.normalize() if f == "hoy" else pd.Timestamp(f).tz_localize(t.tz) if pd.Timestamp(f).tzinfo is None \
+                else pd.Timestamp(f).tz_convert(t.tz)
+        except (ValueError, TypeError):
+            print(f"[live] día simulado inválido: {f}")
+            return
+        off = int((dia.normalize() - t.normalize()).days)
+        if abs(off) > 3660:
+            print(f"[live] día simulado fuera de rango: {f}")
+            return
+        ed.desfase_dias = off
+        ed.dia_usuario = str(data.get("usuario") or "")
+        print(f"[live] día simulado: {(t + pd.Timedelta(days=off)).date()} (desfase {off:+d} días)")
 
     def _controlador(self, ed: Edificio, t, data: dict):
         """Ajuste de una unidad VRF/PTAC o forzado del sensor de una zona (ems/controladores.py)."""
@@ -272,32 +292,48 @@ class Puente:
         lat_ultima = 0.0
         while self.activo:
             idx = m_clima.indice(inicio, dias_bloque, paso, self.tz)
-            cl = m_clima.generar(cfg, idx)
-            oc = m_ocup.generar(zonas(cfg), idx, cfg["ocupacion"], cfg=cfg)
+            gen_off = None
             for i, t in enumerate(idx):
+                if gen_off != ed.desfase_dias:
+                    # clima y ocupación del día simulado (se rehacen si el operador elige otro día)
+                    gen_off = ed.desfase_dias
+                    idx_sim = idx + pd.Timedelta(days=gen_off)
+                    cl = m_clima.generar(cfg, idx_sim)
+                    oc = m_ocup.generar(zonas(cfg), idx_sim, cfg["ocupacion"], cfg=cfg)
                 if not self.activo:
                     break
                 while self.pausado and self.activo:
                     time.sleep(0.2)
                     self._procesar_cola(ed, t)
                 t_real = time.time()
-                self._corte_programado(ed, t)
+                t_sim = t + pd.Timedelta(days=ed.desfase_dias)
+                self._corte_programado(ed, t_sim)
                 _, lats = self._procesar_cola(ed, t)
                 if lats:
                     lat_ultima = sum(lats) / len(lats)
                 if ctrl is not None and tel is not None:
                     t0 = time.perf_counter()
-                    ed.aplicar(ctrl.decidir(t, tel, med))
+                    ed.aplicar(ctrl.decidir(t_sim, tel, med))
                     lat_ultima = (time.perf_counter() - t0) * 1000
-                    est = ctrl.estado(t)
+                    est = ctrl.estado(t_sim)
                     est["latencia_ms"] = round(lat_ultima, 3)
                     self._pub("ems/estado", est)
                     self.influx.ems(t, est)
                     for a in ctrl.alarmas:
                         self._pub("alarma", a)
                         self.influx.alarma(a)
-                tel, med = ed.paso(cl.iloc[i].to_dict(), oc.iloc[i].to_dict(), t.hour * 60 + t.minute, t.dayofweek)
-                med["precio_usd_kwh"] = precio(cfg, t)
+                if gen_off != ed.desfase_dias:   # el operador cambió el día en este paso
+                    gen_off = ed.desfase_dias
+                    idx_sim = idx + pd.Timedelta(days=gen_off)
+                    cl = m_clima.generar(cfg, idx_sim)
+                    oc = m_ocup.generar(zonas(cfg), idx_sim, cfg["ocupacion"], cfg=cfg)
+                    t_sim = t + pd.Timedelta(days=gen_off)
+                tel, med = ed.paso(cl.iloc[i].to_dict(), oc.iloc[i].to_dict(), t.hour * 60 + t.minute, t_sim.dayofweek)
+                med["precio_usd_kwh"] = precio(cfg, t_sim)
+                # día simulado: las reglas (Node-RED) usan esta fecha para horarios y fines de semana
+                med["ts_sim"] = t_sim.isoformat()
+                med["dia_simulado"] = t_sim.strftime("%Y-%m-%d")
+                med["desfase_dias"] = ed.desfase_dias
                 if ed._fin_eventos:
                     self._pub("sim/eventos", {"ts": t.isoformat(), "activos": self._eventos_activos(ed)}, retain=True)
                 ts = t.isoformat()

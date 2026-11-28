@@ -31,6 +31,24 @@ interface Props {
    * minuto. Apagado (animaciones en pausa, movimiento reducido) muestra la hora de la última instantánea.
    */
   smooth?: boolean;
+  /** En vivo: día que simula el gemelo (AAAA-MM-DD; sin valor = hoy) y orden para cambiarlo. */
+  simDay?: string;
+  onDay?: (date: string) => void;
+  /** Hay una orden en curso (deshabilita el selector). */
+  busy?: boolean;
+}
+
+/** Fecha local de Panamá (AAAA-MM-DD) de un instante, desplazada `days` días. */
+function localDate(t: number, days: number): string {
+  return new Date(t - 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+/** «lunes 13/04/2026» a partir de AAAA-MM-DD. */
+function longDate(d: string): string {
+  const [y, m, dd] = d.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();
+  return `${DAYS[dow]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
 }
 
 /** Bandas del día en la escala de 24 h (noche, jornada, punta). */
@@ -56,6 +74,9 @@ export const TimeBar: React.FC<Props> = ({
   onTogglePlay,
   onLive,
   smooth = false,
+  simDay,
+  onDay,
+  busy,
 }) => {
   const styles = useStyles2(getStyles);
   const barRef = useRef<HTMLDivElement>(null);
@@ -70,15 +91,45 @@ export const TimeBar: React.FC<Props> = ({
     !!clock && clock.playing && clock.speed === 1 && Math.abs(clock.anchorSim - clock.anchorReal) < 90_000;
 
   if (live) {
+    const today = localDate(snapshotNow, 0);
+    const day = simDay ?? today;
+    const simulating = day !== today;
     return (
-      <div className={styles.bar} data-testid="ems-timebar">
+      <div className={cx(styles.bar, compact && styles.wrap)} data-testid="ems-timebar">
         <span className={cx(styles.dot, styles.dotLive)} />
-        <span className={styles.liveText}>En vivo · datos del edificio</span>
+        <span className={styles.liveText}>
+          En vivo · gemelo digital{simulating ? ` · simulando el ${longDate(day)}` : ' · hoy'}
+        </span>
+        {onDay && (
+          <span className={styles.group} data-testid="ems-sim-day">
+            <Tooltip content="Día que simula el gemelo: clima, día de la semana, horarios y tarifa de esa fecha, a la hora actual. Los datos siguen en vivo.">
+              <label className={styles.dayLabel} htmlFor="ems-sim-day-input">
+                Día simulado
+              </label>
+            </Tooltip>
+            <input
+              id="ems-sim-day-input"
+              type="date"
+              className={styles.dateInput}
+              value={day}
+              disabled={busy}
+              onChange={(e) => e.currentTarget.value && e.currentTarget.value !== day && onDay(e.currentTarget.value)}
+              data-testid="ems-sim-day-input"
+            />
+            {simulating && (
+              <IconButton
+                name="history"
+                tooltip="Volver a simular el día de hoy"
+                disabled={busy}
+                onClick={() => onDay('hoy')}
+                data-testid="ems-sim-day-today"
+              />
+            )}
+          </span>
+        )}
         <span className={styles.clock}>
           {f.time}
-          <span className={styles.day}>
-            {f.day} {f.date}
-          </span>
+          <span className={styles.day}>{simulating ? longDate(day) : `${f.day} ${f.date}`}</span>
         </span>
       </div>
     );
@@ -373,6 +424,22 @@ const getStyles = (theme: GrafanaTheme2) => {
       color: ${theme.colors.success.text};
       font-size: ${theme.typography.bodySmall.fontSize};
       flex: 1;
+    `,
+    dayLabel: css`
+      font-size: ${theme.typography.bodySmall.fontSize};
+      color: ${theme.colors.text.secondary};
+      white-space: nowrap;
+    `,
+    dateInput: css`
+      height: 28px;
+      padding: 0 ${theme.spacing(1)};
+      border: 1px solid ${theme.colors.border.medium};
+      border-radius: ${theme.shape.radius.default};
+      background: ${theme.colors.background.canvas};
+      color: ${theme.colors.text.primary};
+      font: inherit;
+      font-size: ${theme.typography.bodySmall.fontSize};
+      color-scheme: ${theme.isDark ? 'dark' : 'light'};
     `,
   };
 };

@@ -112,6 +112,9 @@ class Edificio:
         self.falla_hvac: set[str] = set()
         self.falla_sensor: dict[str, dict] = {}
         self.eventos: dict[str, Evento] = {}
+        # día simulado elegido por el operador: días que se suman a la fecha real para el clima, el calendario y la
+        # tarifa (0 = hoy). Los datos se siguen fechando con la hora real
+        self.desfase_dias = 0
         # personas forzadas por el operador: {zona | "*": {"personas" | "porcentaje", "restante_min"}}
         self.ocupacion_forzada: dict[str, dict] = {}
         self._fin_eventos: list[Evento] = []
@@ -167,6 +170,7 @@ class Edificio:
                     "eventos": [asdict(ev) for ev in self.eventos.values()],
                     "ajustes_unidad": self.ajustes_unidad, "sensor_forzado": self.sensor_forzado,
                     "ocupacion_forzada": self.ocupacion_forzada, "falla_sensor": self.falla_sensor,
+                    "desfase_dias": self.desfase_dias,
                 }}
 
     def restaurar_estado(self, d: dict) -> int:
@@ -197,11 +201,16 @@ class Edificio:
                 self.eventos[ev.id] = ev
         for clave in ("ajustes_unidad", "sensor_forzado", "ocupacion_forzada", "falla_sensor"):
             getattr(self, clave).update(sel.get(clave) or {})
+        self.desfase_dias = int(sel.get("desfase_dias") or 0)
         return n
 
     def selecciones(self) -> list[dict]:
         """Selecciones activas del operador (para InfluxDB → dashboards): qué, sobre qué, cuánto queda y quién."""
         out = []
+        if self.desfase_dias:
+            out.append({"tipo": "dia", "id": "dia-simulado", "clase": "dia_simulado", "objetivo": "edificio",
+                        "restante_min": None, "usuario": getattr(self, "dia_usuario", ""),
+                        "detalle": f"{self.desfase_dias:+d} días respecto de hoy (clima, calendario y tarifa de ese día)"})
         for ev in self.eventos.values():
             out.append({"tipo": "evento", "id": ev.id, "clase": ev.tipo, "objetivo": ev.zona or ev.unidad or "edificio",
                         "restante_min": round(ev.minutos - ev.transcurrido, 1), "transcurrido_min": round(ev.transcurrido, 1),

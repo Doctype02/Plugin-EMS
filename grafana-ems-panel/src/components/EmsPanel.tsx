@@ -859,6 +859,9 @@ export const EmsPanel: React.FC<Props> = (props) => {
           onTogglePlay={simClock.togglePlay}
           onLive={simClock.goLive}
           smooth={animate && !reducedMotion}
+          simDay={snapshot.meter?.simDay}
+          onDay={!options.demoMode && permission.canControl ? (date) => runCommands({ kind: 'day', date }) : undefined}
+          busy={busy}
         />
       )}
 
