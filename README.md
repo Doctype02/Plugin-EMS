@@ -171,27 +171,23 @@ rampa; para compararse con E+ usa el terreno a 18 °C del modelo original y para
 
 ## Resultados principales (4 semanas tipo con el EPW, `python -m ems todo`)
 
-Tarifa: 0,15672 USD/kWh, cargo por demanda de 15,03 USD/kW·mes y cargo fijo de 10,03 USD/mes. Sin paneles
-(energía y demanda = consumo del edificio):
+Tarifa: 0,15672 USD/kWh, cargo por demanda de 15,03 USD/kW·mes y cargo fijo de 10,03 USD/mes.
 
-| Escenario | Energía 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
+**Consumo pagado** = carga del edificio − producción de los paneles solares (55 kWp, 7,3 MWh en las 4 semanas).
+Es lo que entra por la acometida y se factura; los excedentes se acreditan a 0,10 USD/kWh. El ahorro se compara
+contra el mismo edificio sin EMS y con los mismos paneles, así que la inversión es sólo la del EMS:
+
+| Escenario | Consumo pagado 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
 |---|---|---|---|---|---|---|---|
-| Línea base (operación del modelo E+) | 43 632 | 131.6 | 100.0 | — | — | — | — |
-| Reglas | 21 740 | 129.7 | 97.7 | 50.2 | 1.9 | 45 066 | 1.5 |
-| Reglas + DR (límite 170 kW) | 21 740 | 129.7 | 97.7 | 50.2 | 1.9 | 45 066 | 1.5 |
-| MPC | 21 620 | 139.8 | 98.2 | 50.4 | −8.2 | 43 495 | 1.6 |
+| Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
+| Reglas | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
+| Reglas + DR (límite 170 kW) | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
+| MPC | 16 132 | 126.6 | 98.2 | 55.6 | −14.5 | 41 012 | 1.7 |
 
-Con paneles (energía y demanda de la acometida, netas de 7.3 MWh FV en las 4 semanas; ahorro frente a la
-línea base con FV):
+Estrategia desplegada (Reglas + DR): VPN a 10 años ≈ 230 000 USD, TIR 65 %, 81 t de CO₂ evitadas al año.
 
-| Escenario | Energía de red (kWh) | Demanda máx. 15 min (kW) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
-|---|---|---|---|---|---|---|
-| Línea base + FV | 36 323 | 112.2 | — | — | — | — |
-| Reglas + FV | 16 251 | 111.3 | 55.3 | 0.9 | 43 534 | 1.6 |
-| Reglas + DR + FV | 16 251 | 111.3 | 55.3 | 0.9 | 43 534 | 1.6 |
-| MPC + FV | 16 132 | 126.6 | 55.6 | −14.5 | 41 012 | 1.7 |
-
-Estrategia desplegada (Reglas + DR): VPN a 10 años ≈ 241 000 USD, TIR 68 %, 88 t de CO₂ evitadas al año.
+Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 21 740 kWh con Reglas (−50,2 %),
+demanda de 131,6 y 129,7 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
 los ventiladores encendidos), del setpoint de 24 °C con ocupación, del apagado de luces y del corte de standby.

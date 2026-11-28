@@ -160,16 +160,16 @@
         "current": {
           "selected": true,
           "text": [
-            "baseline",
-            "reglas",
-            "reglas_dr",
-            "mpc"
+            "baseline_fv",
+            "reglas_fv",
+            "reglas_dr_fv",
+            "mpc_fv"
           ],
           "value": [
-            "baseline",
-            "reglas",
-            "reglas_dr",
-            "mpc"
+            "baseline_fv",
+            "reglas_fv",
+            "reglas_dr_fv",
+            "mpc_fv"
           ]
         },
         "options": [],
@@ -221,7 +221,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### La estrategia **Reglas** del EMS ahorra un **50 %** de energía; el pico casi no baja\n\n- **Energía:** de 43,6 MWh a **21,7 MWh** en 28 días (las tres estrategias del EMS ahorran en torno al 50 %).\n- **Costo:** de $6 838 a **$3 407** en 28 días (0,15672 USD/kWh); ≈ **$45 066 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda:** de 132 kW a **130 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) deja el pico en 80–97 kW, pero el lunes el edificio arranca caliente tras el fin de semana y sube a ≈ 141 kW.\n- **Confort:** 97,7 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Con paneles solares** (Reglas + FV) el ahorro de energía de red sube al **55 %** y la factura queda en **$2 365** en 28 días.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov). *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
+        "content": "### Con el EMS el edificio paga un **55 %** menos de energía; el pico casi no baja\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días).\n\n- **Energía pagada:** de 36,3 MWh a **16,3 MWh** en 28 días (−55 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 21,7 MWh.\n- **Costo:** de $5 692 a **$2 365** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$43 534 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **111 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,7 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS:** 1,6 años (VPN ≈ $230 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov). *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
         "code": {
           "language": "plaintext",
           "showLineNumbers": false,
@@ -232,7 +232,7 @@
     },
     {
       "type": "row",
-      "title": "Comparación de estrategias (28 días, sin paneles solares)",
+      "title": "Comparación de estrategias (28 días, consumo pagado: carga − paneles solares)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
@@ -245,8 +245,8 @@
     },
     {
       "type": "barchart",
-      "title": "Energía consumida",
-      "description": "Energía total del edificio en los 28 días simulados. Menos es mejor.",
+      "title": "Energía pagada a la red",
+      "description": "Energía que el edificio compra a la red en los 28 días simulados: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp). Menos es mejor.",
       "datasource": {
         "type": "influxdb",
         "uid": "ems-influx"
@@ -258,7 +258,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: r.escenario), estrategia: nombre(e: r.escenario), \"Energía\": r._value * 0.001}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Energía\": r._value * 0.001}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
@@ -336,7 +336,7 @@
     {
       "type": "barchart",
       "title": "Costo de la energía",
-      "description": "Costo de la energía en los 28 días simulados. Menos es mejor.",
+      "description": "Costo de la energía comprada a la red en 28 días (carga menos paneles solares), a 0.15672 USD/kWh; lo que sobra de los paneles se acredita a 0.10 USD/kWh.",
       "datasource": {
         "type": "influxdb",
         "uid": "ems-influx"
@@ -348,7 +348,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)$/ and r._field == \"costo_energia_usd\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: r.escenario), estrategia: nombre(e: r.escenario), \"Costo\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"costo_energia_usd\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Costo\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
@@ -438,7 +438,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)$/ and r._field == \"demanda_max_15min_kw\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: r.escenario), estrategia: nombre(e: r.escenario), \"Pico\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"demanda_max_15min_kw\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Pico\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
@@ -532,7 +532,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)$/ and r._field == \"confort_pct\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: r.escenario), estrategia: nombre(e: r.escenario), \"Confort\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"confort_pct\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Confort\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
@@ -722,7 +722,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(reglas|reglas_dr|mpc)$/ and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: r.escenario), estrategia: nombre(e: r.escenario), \"Ahorro anual\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(reglas|reglas_dr|mpc)_fv$/ and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Ahorro anual\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
@@ -824,7 +824,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -892,7 +892,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"capex_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"capex_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -960,7 +960,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"payback_anios\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"payback_anios\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -1028,7 +1028,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"vpn_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"vpn_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -1096,7 +1096,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"tir_pct\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"tir_pct\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -1164,7 +1164,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == \"co2_evitado_t_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"co2_evitado_t_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "gridPos": {
@@ -1232,7 +1232,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"array\"\n\nk = (f) => {\n    r = from(bucket: \"ems\")\n        |> range(start: 0)\n        |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr\" and r._field == f)\n        |> last()\n        |> findRecord(fn: (key) => true, idx: 0)\n    return r._value\n}\na = k(f: \"ahorro_total_usd_anio\")\nc = k(f: \"capex_usd\")\n\narray.from(rows: [\n    {\"Año\": \"0\", \"Flujo acumulado\": a * 0.000000 - 0.0 - c},\n    {\"Año\": \"1\", \"Flujo acumulado\": a * 1.000000 - 3000.0 - c},\n    {\"Año\": \"2\", \"Flujo acumulado\": a * 2.020000 - 6000.0 - c},\n    {\"Año\": \"3\", \"Flujo acumulado\": a * 3.060400 - 9000.0 - c},\n    {\"Año\": \"4\", \"Flujo acumulado\": a * 4.121608 - 12000.0 - c},\n    {\"Año\": \"5\", \"Flujo acumulado\": a * 5.204040 - 15000.0 - c},\n    {\"Año\": \"6\", \"Flujo acumulado\": a * 6.308121 - 18000.0 - c},\n    {\"Año\": \"7\", \"Flujo acumulado\": a * 7.434283 - 21000.0 - c},\n    {\"Año\": \"8\", \"Flujo acumulado\": a * 8.582969 - 24000.0 - c},\n    {\"Año\": \"9\", \"Flujo acumulado\": a * 9.754628 - 27000.0 - c},\n    {\"Año\": \"10\", \"Flujo acumulado\": a * 10.949721 - 30000.0 - c}\n])"
+              "query": "import \"array\"\n\nk = (f) => {\n    r = from(bucket: \"ems\")\n        |> range(start: 0)\n        |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == f)\n        |> last()\n        |> findRecord(fn: (key) => true, idx: 0)\n    return r._value\n}\na = k(f: \"ahorro_total_usd_anio\")\nc = k(f: \"capex_usd\")\n\narray.from(rows: [\n    {\"Año\": \"0\", \"Flujo acumulado\": a * 0.000000 - 0.0 - c},\n    {\"Año\": \"1\", \"Flujo acumulado\": a * 1.000000 - 3000.0 - c},\n    {\"Año\": \"2\", \"Flujo acumulado\": a * 2.020000 - 6000.0 - c},\n    {\"Año\": \"3\", \"Flujo acumulado\": a * 3.060400 - 9000.0 - c},\n    {\"Año\": \"4\", \"Flujo acumulado\": a * 4.121608 - 12000.0 - c},\n    {\"Año\": \"5\", \"Flujo acumulado\": a * 5.204040 - 15000.0 - c},\n    {\"Año\": \"6\", \"Flujo acumulado\": a * 6.308121 - 18000.0 - c},\n    {\"Año\": \"7\", \"Flujo acumulado\": a * 7.434283 - 21000.0 - c},\n    {\"Año\": \"8\", \"Flujo acumulado\": a * 8.582969 - 24000.0 - c},\n    {\"Año\": \"9\", \"Flujo acumulado\": a * 9.754628 - 27000.0 - c},\n    {\"Año\": \"10\", \"Flujo acumulado\": a * 10.949721 - 30000.0 - c}\n])"
             }
           ],
           "gridPos": {
@@ -1329,7 +1329,7 @@
           "id": 31,
           "options": {
             "mode": "markdown",
-            "content": "**Qué se compara.** El mismo edificio de oficinas (5 plantas  2 000 m²  Ciudad de Panamá) operando sin EMS y con el EMS desplegado (reglas + respuesta a la demanda)  durante 4 semanas tipo del año.\n\n**Inversión estimada: 63 800 USD**\n\n| Partida | USD |\n|---|---:|\n| Sensores de ocupación, temperatura y luz | 6 800 |\n| Pasarelas BACnet para VRF | 9 000 |\n| Control de iluminación | 24 000 |\n| Enchufes inteligentes | 5 000 |\n| Medición eléctrica | 4 000 |\n| Servidor y red | 3 000 |\n| Software e integración | 8 000 |\n| Puesta en marcha y capacitación | 4 000 |\n\n**Supuestos.** Operación y mantenimiento 3 000 USD/año; vida útil 10 años; tasa de descuento 8 %; la tarifa sube 2 % al año; energía a 0.15672 USD/kWh (tarifa única) y 15.03 USD/kW·mes de demanda y 10.03 USD/mes de cargo fijo.\n\n**Alcance.** Cifras de un gemelo digital validado contra EnergyPlus (ASHRAE Guideline 14), con datos de sensores simulados. Tarifas e inversión son supuestos documentados: deben confirmarse con el pliego tarifario vigente y cotizaciones locales antes de un piloto."
+            "content": "**Qué se compara.** El mismo edificio de oficinas (5 plantas  2 000 m²  Ciudad de Panamá) operando sin EMS y con el EMS desplegado (reglas + respuesta a la demanda), los dos con sus paneles solares,  durante 4 semanas tipo del año. El ahorro se mide sobre el **consumo pagado** (carga − paneles).\n\n**Inversión estimada: 63 800 USD**\n\n| Partida | USD |\n|---|---:|\n| Sensores de ocupación, temperatura y luz | 6 800 |\n| Pasarelas BACnet para VRF | 9 000 |\n| Control de iluminación | 24 000 |\n| Enchufes inteligentes | 5 000 |\n| Medición eléctrica | 4 000 |\n| Servidor y red | 3 000 |\n| Software e integración | 8 000 |\n| Puesta en marcha y capacitación | 4 000 |\n\n**Supuestos.** Operación y mantenimiento 3 000 USD/año; vida útil 10 años; tasa de descuento 8 %; la tarifa sube 2 % al año; energía a 0.15672 USD/kWh (tarifa única) y 15.03 USD/kW·mes de demanda y 10.03 USD/mes de cargo fijo.\n\n**Alcance.** Cifras de un gemelo digital validado contra EnergyPlus (ASHRAE Guideline 14), con datos de sensores simulados. Tarifas e inversión son supuestos documentados: deben confirmarse con el pliego tarifario vigente y cotizaciones locales antes de un piloto."
           }
         }
       ]
