@@ -25,9 +25,9 @@ describe('eventos simulados', () => {
     const m = a.meter!;
     expect(m.gridOk).toBe(false);
     expect(m.powerMode).toBe('generador');
-    // con la planta las tres líneas siguen con tensión y se reparten la carga del tablero de emergencia
-    expect(m.pL1! + m.pL2! + m.pL3!).toBeCloseTo(m.pTotal, 3);
-    expect(m.vL2!).toBeGreaterThan(260);
+    // el medidor general está en la acometida: sin red, las tres líneas y la corriente quedan en cero aunque la
+    // planta alimente el edificio
+    expect([m.iL1, m.iL2, m.iL3, m.vL2, m.i, m.s]).toEqual([0, 0, 0, 0, 0, 0]);
     expect(m.pGrid).toBe(0);
     expect(m.pTotal).toBeGreaterThan(10);
     // carga = planta + paneles, y la planta no baja de su carga mínima por los paneles

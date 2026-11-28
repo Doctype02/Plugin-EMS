@@ -52,7 +52,8 @@ def energeticos(res, cfg: dict, fv: bool | None = None) -> dict:
         "demanda_max_15min_kw": float(dem15.max()),
         "p_media_kw": float(imp.mean()),
         "factor_carga": float(imp.mean() / max(dem15.max(), 1e-6)),
-        "fp_medio": float(m["fp"].mean()),
+        # factor de potencia medio de la acometida, ponderado por energía (P importada / S)
+        "fp_medio": float(m.get("p_red_kw", m["p_total_kw"]).abs().sum() / m["s_kva"].sum()) if m["s_kva"].sum() > 0 else 1.0,
         "e_hvac_kwh": float(m["p_hvac_kw"].sum() * paso_h),
         "e_luces_kwh": float(m["p_luces_kw"].sum() * paso_h),
         "e_equipos_kwh": float(m["p_equipos_kw"].sum() * paso_h),

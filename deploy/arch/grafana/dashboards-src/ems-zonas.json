@@ -2207,8 +2207,8 @@
         {
           "id": 21,
           "type": "stat",
-          "title": "Potencia zonas",
-          "description": "Potencia actual (climatización + luces + equipos) de las zonas seleccionadas.",
+          "title": "Carga de las zonas",
+          "description": "Potencia que usan ahora las zonas seleccionadas (climatización + luces + equipos), sin restar los paneles solares: los paneles están en la azotea y se restan a todo el edificio (consumo pagado en «Tiempo real»).",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -2265,8 +2265,8 @@
         },
         {
           "type": "bargauge",
-          "title": "Consumo ahora por planta",
-          "description": "Potencia de las zonas de cada planta (iluminación, equipos y clima).",
+          "title": "Carga ahora por planta",
+          "description": "Potencia de las zonas de cada planta (iluminación, equipos y clima). Los paneles de la azotea se restan al edificio completo, no a una planta.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"

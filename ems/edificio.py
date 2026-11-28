@@ -746,7 +746,14 @@ class Edificio:
             p_red = 0.0
         if corte is not None and not gen_on:
             q_kvar = 0.0
-        s_kva = math.hypot(p_total, q_kvar)
+        # --- medidor general en la acometida: mide lo que se importa de la red (carga − paneles). El inversor
+        # FV entrega sólo potencia activa (fp 1) y repartida por igual en las tres líneas, así que la red sigue
+        # dando toda la reactiva; en un corte la acometida queda sin tensión aunque la planta alimente el edificio
+        red_on = corte is None
+        p_med = p_red if red_on else 0.0
+        q_med = q_kvar if red_on else 0.0
+        s_kva = math.hypot(p_med, q_med)
+        p_lin_red = [p_lin[k] - p_fv / 3.0 for k in range(3)]
         # --- pico de arranque: al encender, cada compresor toma durante unos segundos más corriente que en
         # régimen (VRF inverter con arranque suave ≈ 1.5 × nominal; PTAC de arranque directo ≈ 5 ×). No cambia la
         # energía, pero sí la potencia instantánea que ven la acometida y la planta: por eso el EMS escalona
@@ -775,17 +782,18 @@ class Edificio:
             "p_no_critica_kw": round(p_total - p_crit, 3),
             "p_hvac_kw": round(tot["hvac"], 3), "p_luces_kw": round(tot["luces"], 3),
             "p_equipos_kw": round(tot["equipos"] + tot["it"], 3), "p_fija_kw": round(p_fija, 3),
-            "q_kvar": round(q_kvar, 3), "s_kva": round(s_kva, 3), "fp": round(p_total / s_kva, 4) if s_kva else 1.0,
-            "v_ll": 0.0 if (corte is not None and not gen_on) else self.e["v_ll"],
+            # magnitudes eléctricas de la acometida (importación de red); fp de la red, sin signo
+            "q_kvar": round(q_med, 3), "s_kva": round(s_kva, 3), "fp": round(abs(p_med) / s_kva, 4) if s_kva else 1.0,
+            "v_ll": self.e["v_ll"] if red_on else 0.0,
             "i_a": round(s_kva * 1000 / (math.sqrt(3) * self.e["v_ll"]), 2),
             # potencia y corriente instantáneas máximas del paso (con el arranque de compresores)
             "p_pico_kw": round(p_pico, 3), "p_arranque_kw": round(p_arranque, 3), "n_arranques_equipos": n_arranques,
-            "i_pico_a": round((s_kva + p_arranque / 0.6) * 1000 / (math.sqrt(3) * self.e["v_ll"]), 2),
+            "i_pico_a": round((s_kva + (p_arranque / 0.6 if red_on else 0.0)) * 1000 / (math.sqrt(3) * self.e["v_ll"]), 2),
             "e_kwh": round(self.e_kwh, 3), "demanda_15min_kw": round(dem15, 3),
             "t_ext_c": round(t_ext, 2), "hr_pct": round(clima.get("hr_pct", 0), 1), "irr_wm2": round(ghi, 1),
             **{f"irr_{o}": round(v, 1) for o, v in irr.items() if o != "H"},
             "red_ok": corte is None,
-            **self._lineas(p_lin, q_lin, energizado=p_total > 0 or corte is None),
+            **self._lineas(p_lin_red, q_lin, energizado=red_on),
             "modo_energia": "red" if corte is None else "generador" if gen_on else "ups" if ups_ok else "sin_energia",
         }
         if self.gen.get("habilitado"):
@@ -799,6 +807,8 @@ class Edificio:
                 "gen_consumo_l_h": round(l_h if gen_on else 0.0, 2),
                 "gen_autonomia_h": round(self.combustible_l / l_h, 1) if gen_on and l_h > 0 else 0.0,
                 "e_gen_kwh": round(self.e_gen_kwh, 3), "p_fv_recortada_kw": round(p_fv_rec, 3),
+                # corriente por línea que entrega la planta (la acometida está sin tensión en el corte)
+                "i_gen_a": round(math.hypot(p_gen, q_kvar) * 1000 / (math.sqrt(3) * self.e["v_ll"]), 2) if gen_on else 0.0,
             })
         if self.fv:
             medidor.update({"p_fv_kw": round(p_fv, 3), "p_red_kw": round(p_red, 3), "e_fv_kwh": round(self.e_fv_kwh, 3)})

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.6
+
+- **El medidor general mide la importación de la red** (acometida): potencia activa, reactiva, aparente, factor de
+  potencia, corriente y las tres líneas son de lo que entra de la red (carga − paneles). Sin red (corte) marca 0
+  aunque la planta alimente el edificio. La carga de los equipos y la FV aparecen debajo como balance
+  (carga − FV = red).
+
 ## 1.7.5
 
 - **Consumo pagado**: el edificio 3D, el título «Edificio», la curva del día, la energía de hoy y el medidor muestran

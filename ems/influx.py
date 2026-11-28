@@ -20,7 +20,7 @@ CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", 
                   "p_pico_kw", "p_arranque_kw", "n_arranques_equipos", "i_pico_a",
                   # las tres líneas del sistema trifásico
                   "i_l1_a", "i_l2_a", "i_l3_a", "v_l1_v", "v_l2_v", "v_l3_v", "p_l1_kw", "p_l2_kw", "p_l3_kw",
-                  "desbalance_pct",
+                  "desbalance_pct", "i_gen_a",
                   # planta de respaldo (docs/PLANTA_RESPALDO.md)
                   "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "gen_combustible_l", "gen_combustible_pct",
                   "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw"]

@@ -108,11 +108,16 @@ def test_zonas_criticas_no_se_deslastran(cfg):
 
 
 def test_medidor_electrico_consistente(cfg, semana):
+    """El medidor general está en la acometida: mide la importación de la red (carga − paneles)."""
     m = semana["baseline"].medidor
-    assert np.allclose(m.s_kva, np.hypot(m.p_total_kw, m.q_kvar), atol=1e-2)
+    red = m.p_red_kw if "p_red_kw" in m else m.p_total_kw
+    assert np.allclose(m.s_kva, np.hypot(red, m.q_kvar), atol=1e-2)
     i = m.s_kva * 1000 / (math.sqrt(3) * cfg["edificio"]["v_ll"])
     assert np.allclose(m.i_a, i, atol=0.05)
-    assert ((m.fp > 0.8) & (m.fp <= 1)).all()
+    assert ((m.fp >= 0) & (m.fp <= 1)).all()
+    # con el edificio en carga y sin sol, la red ve el fp de la carga
+    noche = m[(m.p_total_kw > 40) & (m.get("p_fv_kw", 0) < 0.5)]
+    assert (noche.fp > 0.8).all()
     assert np.isclose(m.e_kwh.iloc[-1], m.p_total_kw.sum() * 5 / 60, rtol=1e-3)
 
 
@@ -359,9 +364,10 @@ def test_corte_sin_planta_solo_ups_de_servidores(cfg):
 
 def test_tres_lineas_del_sistema_trifasico(cfg, semana):
     m = semana["reglas_dr"].medidor
-    # la potencia de las tres líneas suma la del edificio y la corriente media coincide con la trifásica
-    assert np.allclose(m.p_l1_kw + m.p_l2_kw + m.p_l3_kw, m.p_total_kw, atol=0.01)
-    dia = m[m.p_total_kw > 40]
+    # las tres líneas son las de la acometida: suman la importación de red y la corriente media coincide
+    red = m.p_red_kw if "p_red_kw" in m else m.p_total_kw
+    assert np.allclose(m.p_l1_kw + m.p_l2_kw + m.p_l3_kw, red, atol=0.01)
+    dia = m[red > 40]
     media = (dia.i_l1_a + dia.i_l2_a + dia.i_l3_a) / 3
     assert np.allclose(media, dia.i_a, rtol=0.03)
     # con el edificio en carga el desbalance es moderado y la tensión se mantiene cerca de 277 V
