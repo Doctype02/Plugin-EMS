@@ -9,7 +9,7 @@
   "graphTooltip": 1,
   "schemaVersion": 39,
   "version": 1,
-  "refresh": "30s",
+  "refresh": "10s",
   "time": {
     "from": "now-24h",
     "to": "now"
@@ -20,10 +20,10 @@
   "weekStart": "monday",
   "timepicker": {
     "refresh_intervals": [
+      "10s",
       "30s",
       "1m",
-      "5m",
-      "15m"
+      "5m"
     ],
     "hidden": true
   },
@@ -200,6 +200,60 @@
       "id": 1
     },
     {
+      "id": 90,
+      "type": "stat",
+      "title": "Qué se está simulando",
+      "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Todos los datos de este dashboard son los de esa simulación: si cambias el día o la hora en el 3D, aquí cambian también.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 24,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\ndias = [\"domingo\", \"lunes\", \"martes\", \"miércoles\", \"jueves\", \"viernes\", \"sábado\"]\np2 = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\n\nfrom(bucket: \"ems\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"t_sim_ms\" or r._field == \"velocidad\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      t = time(v: int(v: r.t_sim_ms) * 1000000)\n      vel = if r.velocidad == 1.0 then \"velocidad real\" else if r.velocidad == 0.0 then \"en pausa\" else if r.velocidad == 60.0 then \"1 min/s\" else if r.velocidad == 600.0 then \"10 min/s\" else if r.velocidad == 3600.0 then \"1 h/s\" else \"×\" + string(v: int(v: r.velocidad))\n      return {_time: r._time, \"Simulación del Edificio 3D\": dias[date.weekDay(t: t)] + \" \" + p2(n: date.monthDay(t: t)) + \"/\" + p2(n: date.month(t: t)) + \"/\" + string(v: date.year(t: t)) + \" · \" + p2(n: date.hour(t: t)) + \":\" + p2(n: date.minute(t: t)) + \" · \" + vel}\n  })\n"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos de la simulación",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73BF69"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Simulación/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
       "type": "stat",
       "title": "Temperatura media",
       "description": "Media de las zonas elegidas (sin el cuarto de servidores). Verde = cómoda (21–26 °C).",
@@ -214,12 +268,12 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> mean()\n  |> keep(columns: [\"_value\"])"
+          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  |> last()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> mean()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
         "x": 0,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -293,12 +347,12 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> map(fn: (r) => ({r with _value: if r._value > 26.0 or r._value < 21.0 then 1.0 else 0.0}))\n  |> sum()\n  |> keep(columns: [\"_value\"])"
+          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  |> last()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> map(fn: (r) => ({r with _value: if r._value > 26.0 or r._value < 21.0 then 1.0 else 0.0}))\n  |> sum()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
         "x": 6,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -384,7 +438,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -447,12 +501,12 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.zona == \"Z06\" and r.escenario == \"live\" and r._field == \"temp_c\")\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> keep(columns: [\"_value\"])"
+          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.zona == \"Z06\" and r.escenario == \"live\" and r._field == \"temp_c\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
         "x": 18,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -513,7 +567,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 9,
         "w": 24,
         "h": 1
       },
@@ -540,7 +594,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 10,
         "w": 16,
         "h": 9
       },
@@ -671,12 +725,12 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"strings\"\n\nplanta = (z) => if z <= \"Z06\" then \"PB\" else if z <= \"Z11\" then \"P1\" else if z <= \"Z16\" then \"P2\" else if z <= \"Z21\" then \"P3\" else \"P4\"\nnombre_planta = (p) => if p == \"PB\" then \"Planta baja\" else \"Planta \" + strings.trimPrefix(v: p, prefix: \"P\")\norden = (p) => if p == \"PB\" then 0 else if p == \"P1\" then 1 else if p == \"P2\" then 2 else if p == \"P3\" then 3 else 4\n\nfrom(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r._field == \"temp_c\" and r.zona != \"Z06\" and r.zona =~ /^(${zona:pipe})$/)\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> group()\n  |> map(fn: (r) => ({r with planta: planta(z: r.zona)}))\n  |> group(columns: [\"planta\"])\n  |> mean()\n  |> group()\n  |> map(fn: (r) => ({o: orden(p: r.planta), planta: nombre_planta(p: r.planta), _value: r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+          "query": "import \"strings\"\n\nplanta = (z) => if z <= \"Z06\" then \"PB\" else if z <= \"Z11\" then \"P1\" else if z <= \"Z16\" then \"P2\" else if z <= \"Z21\" then \"P3\" else \"P4\"\nnombre_planta = (p) => if p == \"PB\" then \"Planta baja\" else \"Planta \" + strings.trimPrefix(v: p, prefix: \"P\")\norden = (p) => if p == \"PB\" then 0 else if p == \"P1\" then 1 else if p == \"P2\" then 2 else if p == \"P3\" then 3 else 4\n\nfrom(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r._field == \"temp_c\" and r.zona != \"Z06\" and r.zona =~ /^(${zona:pipe})$/)\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({r with planta: planta(z: r.zona)}))\n  |> group(columns: [\"planta\"])\n  |> mean()\n  |> group()\n  |> map(fn: (r) => ({o: orden(p: r.planta), planta: nombre_planta(p: r.planta), _value: r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
         }
       ],
       "gridPos": {
         "x": 16,
-        "y": 7,
+        "y": 10,
         "w": 8,
         "h": 9
       },
@@ -752,12 +806,12 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> map(fn: (r) => ({zona: r.zona + \" · \" + r.nombre, _value: r._value}))\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 5)"
+          "query": "from(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"temp_c\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  |> last()\n  |> group()\n  |> filter(fn: (r) => r.zona != \"Z06\")\n  |> map(fn: (r) => ({zona: r.zona + \" · \" + r.nombre, _value: r._value}))\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 5)"
         }
       ],
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 19,
         "w": 8,
         "h": 8
       },
@@ -838,7 +892,7 @@
       ],
       "gridPos": {
         "x": 8,
-        "y": 16,
+        "y": 19,
         "w": 8,
         "h": 8
       },
@@ -991,7 +1045,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 16,
+        "y": 19,
         "w": 8,
         "h": 8
       },
@@ -1087,7 +1141,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 28,
         "w": 24,
         "h": 1
       },
@@ -1103,7 +1157,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 26,
+            "y": 29,
             "w": 16,
             "h": 20
           },
@@ -1634,7 +1688,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 26,
+            "y": 29,
             "w": 8,
             "h": 20
           },
@@ -1717,7 +1771,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 46,
+            "y": 49,
             "w": 12,
             "h": 10
           },
@@ -1838,7 +1892,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 46,
+            "y": 49,
             "w": 12,
             "h": 10
           },
@@ -1959,7 +2013,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 56,
+            "y": 59,
             "w": 12,
             "h": 13
           },
@@ -2037,7 +2091,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 56,
+            "y": 59,
             "w": 12,
             "h": 13
           },
@@ -2118,7 +2172,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 29,
         "w": 24,
         "h": 1
       },
@@ -2200,7 +2254,7 @@
           "id": 20,
           "gridPos": {
             "x": 0,
-            "y": 27,
+            "y": 30,
             "w": 6,
             "h": 4
           }
@@ -2216,7 +2270,7 @@
           },
           "gridPos": {
             "x": 6,
-            "y": 27,
+            "y": 30,
             "w": 6,
             "h": 4
           },
@@ -2279,12 +2333,12 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"strings\"\n\nplanta = (z) => if z <= \"Z06\" then \"PB\" else if z <= \"Z11\" then \"P1\" else if z <= \"Z16\" then \"P2\" else if z <= \"Z21\" then \"P3\" else \"P4\"\nnombre_planta = (p) => if p == \"PB\" then \"Planta baja\" else \"Planta \" + strings.trimPrefix(v: p, prefix: \"P\")\norden = (p) => if p == \"PB\" then 0 else if p == \"P1\" then 1 else if p == \"P2\" then 2 else if p == \"P3\" then 3 else 4\n\nfrom(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"p_total_kw\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  // Mediana de las 3 últimas muestras (15 min): ignora el pico aislado de un reinicio del simulador\n  |> tail(n: 3)\n  |> median()\n  |> group()\n  |> map(fn: (r) => ({r with planta: planta(z: r.zona)}))\n  |> group(columns: [\"planta\"])\n  |> sum()\n  |> group()\n  |> map(fn: (r) => ({o: orden(p: r.planta), planta: nombre_planta(p: r.planta), _value: r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
+              "query": "import \"strings\"\n\nplanta = (z) => if z <= \"Z06\" then \"PB\" else if z <= \"Z11\" then \"P1\" else if z <= \"Z16\" then \"P2\" else if z <= \"Z21\" then \"P3\" else \"P4\"\nnombre_planta = (p) => if p == \"PB\" then \"Planta baja\" else \"Planta \" + strings.trimPrefix(v: p, prefix: \"P\")\norden = (p) => if p == \"PB\" then 0 else if p == \"P1\" then 1 else if p == \"P2\" then 2 else if p == \"P3\" then 3 else 4\n\nfrom(bucket: \"ems\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario == \"live\" and r.zona =~ /^(${zona:pipe})$/ and r._field == \"p_total_kw\")\n  |> map(fn: (r) => ({r with _value: float(v: r._value)}))\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({r with planta: planta(z: r.zona)}))\n  |> group(columns: [\"planta\"])\n  |> sum()\n  |> group()\n  |> map(fn: (r) => ({o: orden(p: r.planta), planta: nombre_planta(p: r.planta), _value: r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
             }
           ],
           "gridPos": {
             "x": 12,
-            "y": 27,
+            "y": 30,
             "w": 6,
             "h": 8
           },
@@ -2344,7 +2398,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 27,
+            "y": 30,
             "w": 6,
             "h": 8
           },
@@ -2754,7 +2808,7 @@
           "id": 24,
           "gridPos": {
             "x": 0,
-            "y": 35,
+            "y": 38,
             "w": 14,
             "h": 9
           }
@@ -2849,7 +2903,7 @@
           "id": 25,
           "gridPos": {
             "x": 14,
-            "y": 35,
+            "y": 38,
             "w": 10,
             "h": 9
           }
@@ -2874,7 +2928,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 44,
+            "y": 47,
             "w": 12,
             "h": 8
           },
@@ -2987,7 +3041,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 44,
+            "y": 47,
             "w": 12,
             "h": 8
           },

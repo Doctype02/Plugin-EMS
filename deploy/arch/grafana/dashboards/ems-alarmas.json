@@ -2462,6 +2462,77 @@
             }
           }
         }
+      },
+      "panel-90": {
+        "kind": "Panel",
+        "spec": {
+          "id": 90,
+          "title": "Qué se está simulando",
+          "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Todos los datos de este dashboard son los de esa simulación: si cambias el día o la hora en el 3D, aquí cambian también.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\ndias = [\"domingo\", \"lunes\", \"martes\", \"miércoles\", \"jueves\", \"viernes\", \"sábado\"]\np2 = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\n\nfrom(bucket: \"ems\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"t_sim_ms\" or r._field == \"velocidad\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      t = time(v: int(v: r.t_sim_ms) * 1000000)\n      vel = if r.velocidad == 1.0 then \"velocidad real\" else if r.velocidad == 0.0 then \"en pausa\" else if r.velocidad == 60.0 then \"1 min/s\" else if r.velocidad == 600.0 then \"10 min/s\" else if r.velocidad == 3600.0 then \"1 h/s\" else \"×\" + string(v: int(v: r.velocidad))\n      return {_time: r._time, \"Simulación del Edificio 3D\": dias[date.weekDay(t: t)] + \" \" + p2(n: date.monthDay(t: t)) + \"/\" + p2(n: date.month(t: t)) + \"/\" + string(v: date.year(t: t)) + \" · \" + p2(n: date.hour(t: t)) + \":\" + p2(n: date.minute(t: t)) + \" · \" + vel}\n  })\n"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "auto",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "/^Simulación/",
+                  "values": false
+                },
+                "text": {
+                  "valueSize": 28
+                },
+                "textMode": "value",
+                "wideLayout": true
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "fixed",
+                    "fixedColor": "#73BF69"
+                  },
+                  "noValue": "Sin datos de la simulación"
+                },
+                "overrides": []
+              }
+            }
+          }
+        }
       }
     },
     "layout": {
@@ -2481,6 +2552,19 @@
                       "spec": {
                         "x": 0,
                         "y": 0,
+                        "width": 24,
+                        "height": 3,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-90"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 3,
                         "width": 6,
                         "height": 5,
                         "element": {
@@ -2493,7 +2577,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 6,
-                        "y": 0,
+                        "y": 3,
                         "width": 6,
                         "height": 5,
                         "element": {
@@ -2506,7 +2590,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 0,
+                        "y": 3,
                         "width": 6,
                         "height": 5,
                         "element": {
@@ -2519,7 +2603,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 18,
-                        "y": 0,
+                        "y": 3,
                         "width": 6,
                         "height": 5,
                         "element": {
@@ -2532,7 +2616,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 5,
+                        "y": 8,
                         "width": 16,
                         "height": 11,
                         "element": {
@@ -2545,7 +2629,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 16,
-                        "y": 5,
+                        "y": 8,
                         "width": 8,
                         "height": 11,
                         "element": {
@@ -2558,7 +2642,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 16,
+                        "y": 19,
                         "width": 24,
                         "height": 7,
                         "element": {
@@ -2827,12 +2911,12 @@
       "timezone": "America/Panama",
       "from": "now-24h",
       "to": "now",
-      "autoRefresh": "30s",
+      "autoRefresh": "10s",
       "autoRefreshIntervals": [
+        "10s",
         "30s",
         "1m",
-        "5m",
-        "15m"
+        "5m"
       ],
       "hideTimepicker": true,
       "weekStart": "monday",

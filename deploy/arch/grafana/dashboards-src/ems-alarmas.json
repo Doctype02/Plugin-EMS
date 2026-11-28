@@ -9,7 +9,7 @@
   "graphTooltip": 1,
   "schemaVersion": 39,
   "version": 1,
-  "refresh": "30s",
+  "refresh": "10s",
   "time": {
     "from": "now-24h",
     "to": "now"
@@ -20,10 +20,10 @@
   "weekStart": "monday",
   "timepicker": {
     "refresh_intervals": [
+      "10s",
       "30s",
       "1m",
-      "5m",
-      "15m"
+      "5m"
     ],
     "hidden": true
   },
@@ -149,6 +149,60 @@
       "id": 1
     },
     {
+      "id": 90,
+      "type": "stat",
+      "title": "Qué se está simulando",
+      "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Todos los datos de este dashboard son los de esa simulación: si cambias el día o la hora en el 3D, aquí cambian también.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 24,
+        "h": 3
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\ndias = [\"domingo\", \"lunes\", \"martes\", \"miércoles\", \"jueves\", \"viernes\", \"sábado\"]\np2 = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\n\nfrom(bucket: \"ems\")\n  |> range(start: -6h)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"live\" and (r._field == \"t_sim_ms\" or r._field == \"velocidad\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      t = time(v: int(v: r.t_sim_ms) * 1000000)\n      vel = if r.velocidad == 1.0 then \"velocidad real\" else if r.velocidad == 0.0 then \"en pausa\" else if r.velocidad == 60.0 then \"1 min/s\" else if r.velocidad == 600.0 then \"10 min/s\" else if r.velocidad == 3600.0 then \"1 h/s\" else \"×\" + string(v: int(v: r.velocidad))\n      return {_time: r._time, \"Simulación del Edificio 3D\": dias[date.weekDay(t: t)] + \" \" + p2(n: date.monthDay(t: t)) + \"/\" + p2(n: date.month(t: t)) + \"/\" + string(v: date.year(t: t)) + \" · \" + p2(n: date.hour(t: t)) + \":\" + p2(n: date.minute(t: t)) + \" · \" + vel}\n  })\n"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos de la simulación",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#73BF69"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Simulación/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "orientation": "auto",
+        "wideLayout": true,
+        "text": {
+          "valueSize": 28
+        }
+      }
+    },
+    {
       "type": "stat",
       "title": "Alarmas activas ahora",
       "description": "Alarmas sin resolver en este momento.",
@@ -168,7 +222,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -254,7 +308,7 @@
       ],
       "gridPos": {
         "x": 6,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -324,7 +378,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -394,7 +448,7 @@
       ],
       "gridPos": {
         "x": 18,
-        "y": 1,
+        "y": 4,
         "w": 6,
         "h": 5
       },
@@ -447,7 +501,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 9,
         "w": 24,
         "h": 1
       },
@@ -474,7 +528,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 7,
+        "y": 10,
         "w": 16,
         "h": 11
       },
@@ -657,7 +711,7 @@
       ],
       "gridPos": {
         "x": 16,
-        "y": 7,
+        "y": 10,
         "w": 8,
         "h": 11
       },
@@ -726,7 +780,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 21,
         "w": 24,
         "h": 7
       },
@@ -852,7 +906,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 28,
         "w": 24,
         "h": 1
       },
@@ -930,7 +984,7 @@
           "id": 11,
           "gridPos": {
             "x": 0,
-            "y": 26,
+            "y": 29,
             "w": 6,
             "h": 4
           }
@@ -1005,7 +1059,7 @@
           "id": 12,
           "gridPos": {
             "x": 6,
-            "y": 26,
+            "y": 29,
             "w": 6,
             "h": 4
           }
@@ -1021,7 +1075,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 26,
+            "y": 29,
             "w": 12,
             "h": 8
           },
@@ -1140,7 +1194,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 34,
+            "y": 37,
             "w": 24,
             "h": 6
           },
@@ -1309,7 +1363,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 40,
+            "y": 43,
             "w": 12,
             "h": 8
           },
@@ -1476,7 +1530,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 40,
+            "y": 43,
             "w": 12,
             "h": 8
           },
@@ -1602,7 +1656,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 48,
+            "y": 51,
             "w": 12,
             "h": 8
           },
@@ -1773,7 +1827,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 48,
+            "y": 51,
             "w": 12,
             "h": 8
           },
@@ -1936,7 +1990,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 56,
+            "y": 59,
             "w": 24,
             "h": 8
           },
@@ -2031,7 +2085,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 29,
         "w": 24,
         "h": 1
       },
@@ -2057,7 +2111,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 27,
+            "y": 30,
             "w": 18,
             "h": 14
           },
@@ -2195,7 +2249,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 27,
+            "y": 30,
             "w": 6,
             "h": 14
           },
