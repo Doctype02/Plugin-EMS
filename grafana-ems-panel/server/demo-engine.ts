@@ -94,15 +94,21 @@ function line(meas: string, tags: Record<string, string>, fields: Record<string,
 const POWER_CODE: Record<string, number> = { red: 1, generador: 2, ups: 3, sin_energia: 0 };
 const local = (t: number) => new Date(t - 5 * 3_600_000).toISOString();
 
-/** Instantánea del simulador → líneas de InfluxDB con los campos del contrato (docs/CONTRATO.md §3). */
-export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockState, tsSec: number): string[] {
+/** Escenario de los datos de la simulación: fechados con la hora SIMULADA (los dashboards muestran ese día). */
+export const SIM = { escenario: 'sim' };
+
+/**
+ * Instantánea del simulador → líneas de InfluxDB con los campos del contrato (docs/CONTRATO.md §3), fechadas con
+ * la hora simulada `tsSec` y en el escenario `sim`.
+ */
+export function dataLines(snap: Snapshot, tsSec: number): string[] {
   const out: string[] = [];
   const m = snap.meter;
   if (m) {
     out.push(
       line(
         'medidor',
-        {},
+        SIM,
         {
           p_total_kw: m.pTotal,
           p_critica_kw: m.pCritical,
@@ -146,10 +152,6 @@ export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockStat
           gen_combustible_pct: m.genFuelPct,
           gen_autonomia_h: m.genAutonomyH,
           p_fv_recortada_kw: m.pPvCurtailed,
-          // reloj de la simulación (el panel y «Tiempo real» lo usan para saber qué día y hora se simula)
-          t_sim_ms: Math.round(snap.time),
-          velocidad: clock.playing ? clock.speed : 0,
-          dia_simulado: local(snap.time).slice(0, 10),
         },
         tsSec
       )
@@ -163,7 +165,7 @@ export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockStat
     out.push(
       line(
         'zona',
-        { zona: z.id, nombre: z.name, tipo: z.type, critica: z.critical ? 'si' : 'no' },
+        { ...SIM, zona: z.id, nombre: z.name, tipo: z.type, critica: z.critical ? 'si' : 'no' },
         {
           temp_c: s.temp,
           setpoint_c: s.setpoint,
@@ -196,7 +198,7 @@ export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockStat
     out.push(
       line(
         'unidad',
-        { unidad: u.id, tipo: u.id.startsWith('PTAC') ? 'ptac' : 'vrf' },
+        { ...SIM, unidad: u.id, tipo: u.id.startsWith('PTAC') ? 'ptac' : 'vrf' },
         {
           p_kw: st.pKw,
           q_frio_kw: st.qKw,
@@ -221,14 +223,26 @@ export function snapshotLines(snap: Snapshot, opts: SimOptions, clock: ClockStat
     out.push(
       line(
         'ems',
-        { modo: e.mode },
+        { ...SIM, modo: e.mode },
         { dr_activo: e.drActive, dr_etapa: e.drStage, limite_kw: e.limitKw, n_alarmas: e.nAlarms, latencia_ms: e.latencyMs },
         tsSec
       )
     );
   }
-  out.push(...selectionLines(snap.time, opts, clock, tsSec));
   return out.filter(Boolean);
+}
+
+/**
+ * Reloj de la simulación (escenario live, hora real): qué día, hora y velocidad se simulan. Los dashboards lo leen
+ * para saber qué día mostrar.
+ */
+export function clockLine(tSim: number, clock: ClockState, wallSec: number): string {
+  return line(
+    'reloj',
+    {},
+    { t_sim_ms: Math.round(tSim), velocidad: clock.playing ? clock.speed : 0, dia_simulado: local(tSim).slice(0, 10) },
+    wallSec
+  );
 }
 
 /** Lo que eligió el operador y sigue vigente (medida `simulacion`, la tabla de «Tiempo real»). */
@@ -330,7 +344,7 @@ export function alarmLines(alarms: EmsAlarm[], seen: Set<string>, tsSec: number)
     now.add(k);
     if (!seen.has(k)) {
       out.push(
-        line('alarma', { nivel: a.level, codigo: a.code, zona: a.zone }, { mensaje: a.message, valor: a.value ?? 0 }, tsSec)
+        line('alarma', { ...SIM, nivel: a.level, codigo: a.code, zona: a.zone }, { mensaje: a.message, valor: a.value ?? 0 }, tsSec)
       );
     }
   }
@@ -354,6 +368,43 @@ async function write(lines: string[]) {
   }
 }
 
+/** Inicio del día (00:00 de Panamá) de un instante. */
+export function dayStart(t: number): number {
+  const off = 5 * 3_600_000; // Panamá = UTC−5, sin horario de verano
+  return Math.floor((t - off) / 86_400_000) * 86_400_000 + off;
+}
+
+/** El día simulado desde las 00:00 hasta `t`, cada 5 min (el simulador es determinista: mismo instante, mismo dato). */
+export function dayLines(t: number, opts: SimOptions): string[] {
+  const d0 = dayStart(t);
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let k = d0; k <= t; k += 5 * MIN) {
+    const snap = simulate(k, opts, true);
+    out.push(...dataLines(snap, Math.floor(k / 1000)), ...alarmLines(snap.alarms, seen, Math.floor(k / 1000)));
+  }
+  return out;
+}
+
+async function deleteSim(fromMs: number, toMs: number) {
+  if (!ENV.INFLUX_URL || toMs <= fromMs) {
+    return;
+  }
+  const url = `${ENV.INFLUX_URL}/api/v2/delete?org=${encodeURIComponent(ORG)}&bucket=${encodeURIComponent(BUCKET)}`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { Authorization: `Token ${ENV.INFLUX_TOKEN ?? ''}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      start: new Date(fromMs).toISOString(),
+      stop: new Date(toMs).toISOString(),
+      predicate: 'escenario="sim"',
+    }),
+  });
+  if (!res.ok) {
+    console.error('[demo] borrado', res.status, (await res.text()).slice(0, 200));
+  }
+}
+
 /** Cada cuánto se escribe (ms reales): ≈ 5 min simulados, entre 1 s y 60 s. */
 export function writeEveryMs(clock: ClockState): number {
   if (!clock.playing) {
@@ -366,18 +417,35 @@ export function writeEveryMs(clock: ClockState): number {
 export function main() {
   let state = load();
   const seen = new Set<string>();
-  let lastTs = 0;
+  let lastWall = 0;
+  let lastSim = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let rebuild = true;
 
   const tick = async () => {
     clearTimeout(timer);
     try {
       const t = simNow(state.clock, Date.now());
-      const snap = simulate(t, state.opts);
-      let ts = Math.floor(Date.now() / 1000);
-      ts = ts <= lastTs ? lastTs + 1 : ts;
-      lastTs = ts;
-      await write([...snapshotLines(snap, state.opts, state.clock, ts), ...alarmLines(snap.alarms, seen, ts)]);
+      let wall = Math.floor(Date.now() / 1000);
+      wall = wall <= lastWall ? lastWall + 1 : wall;
+      lastWall = wall;
+      const lines: string[] = [];
+      if (rebuild) {
+        // el operador cambió algo: se rehace el día simulado completo (hasta la hora simulada) y se borra lo que
+        // quedara de un estado anterior más adelante en ese día
+        rebuild = false;
+        await deleteSim(t + 1000, dayStart(t) + 86_400_000);
+        lines.push(...dayLines(t, state.opts));
+        seen.clear();
+      } else {
+        const snap = simulate(t, state.opts);
+        let ts = Math.floor(t / 1000);
+        ts = ts <= lastSim ? lastSim + 1 : ts;
+        lines.push(...dataLines(snap, ts), ...alarmLines(snap.alarms, seen, ts));
+      }
+      lastSim = Math.floor(t / 1000);
+      lines.push(clockLine(t, state.clock, wall), ...selectionLines(t, state.opts, state.clock, wall));
+      await write(lines.filter(Boolean));
     } catch (e) {
       console.error('[demo] paso fallido:', e);
     }
@@ -408,6 +476,7 @@ export function main() {
           const next = fromJson(body);
           state = { ...next, updatedAt: Date.now() };
           save(state);
+          rebuild = true;
           res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, updatedAt: state.updatedAt }));
           void tick(); // el cambio se escribe enseguida
         } catch (e) {
