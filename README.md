@@ -64,6 +64,10 @@ Seis dashboards con la misma barra de enlaces y pestañas: **Edificio 3D** (geme
 órdenes), **Reglas** (las 19 reglas del EMS, sus parámetros y cuándo actúa cada una) y **Resultados** (con la
 pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo de caja a 10 años).
 
+El **consumo** que muestran los tableros y el edificio 3D es el **consumo pagado**: la carga de los equipos menos
+lo que generan los paneles solares (lo que entra por la acometida y se factura). La carga bruta sólo aparece donde
+hace falta para el balance («Carga» en el diagrama de fuentes y «Balance energético de hoy»: carga − FV = red).
+
 ### Capturas
 
 | Tiempo real: consumo en escalones, las tres fuentes y las 3 líneas | Respaldo: planta, combustible, UPS y ficha de diseño |
@@ -88,7 +92,8 @@ pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo 
 |---|---|
 | ![Panel EMS 3D](grafana-ems-panel/docs/vista_estado_oscuro.png) | ![Corte de energía](grafana-ems-panel/docs/vista_corte_energia.png) |
 
-El panel dibuja el edificio de 5 plantas con sus 26 zonas, la azotea con los VRF y los paneles, y la planta de
+El panel (dashboard «Edificio 3D (en vivo)») lee los datos en tiempo real del gemelo desde InfluxDB y dibuja el
+edificio de 5 plantas con sus 26 zonas, la azotea con los VRF y los paneles, y la planta de
 respaldo junto a la fachada (grupo electrógeno, tanque de diésel y tablero de transferencia).
 
 Ver [`grafana-ems-panel/README.md`](grafana-ems-panel/README.md) (compilar con `npm ci && npm run build`).

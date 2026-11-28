@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.5
+
+- **Consumo pagado**: el edificio 3D, el título «Edificio», la curva del día, la energía de hoy y el medidor muestran
+  la carga menos lo que dan los paneles (lo que se paga a la red), no la carga bruta. La carga de los equipos
+  sigue en el diagrama de flujo («Carga») y en el detalle del medidor.
+- El dashboard «Edificio 3D (en vivo)» sale del modo demostración: el edificio muestra los datos en tiempo real
+  del gemelo (InfluxDB).
+
 ## 1.7.4
 
 - **Las 3 líneas (L1, L2, L3) en el panel**: tarjeta «Las 3 líneas» en la pestaña Resumen, con

@@ -195,6 +195,17 @@ export interface MeterState {
   ePv?: number;
 }
 
+/**
+ * Consumo pagado del edificio (kW): la carga menos lo que aportan los paneles. Es lo que factura la red (o lo
+ * que da la planta en un corte); nunca negativo (lo que sobra de los paneles se inyecta y se valora aparte).
+ */
+export function netKw(m?: Pick<MeterState, 'pTotal' | 'pPv'>): number {
+  if (!m) {
+    return 0;
+  }
+  return Math.max(0, m.pTotal - (m.pPv ?? 0));
+}
+
 export interface EmsState {
   mode: string;
   drActive: boolean;

@@ -69,7 +69,28 @@ def flux_ahora(campos: list[str]) -> str:
             '  |> keep(columns: ["_time", "_value", "_field"])')
 
 
+def flux_neto(rango: str, agg: str, nombre: str) -> str:
+    """Consumo pagado del edificio: carga menos fotovoltaica (nunca negativo; sin FV, la carga)."""
+    return (f'from(bucket: "ems")\n  |> {rango}\n'
+            '  |> filter(fn: (r) => r._measurement == "medidor" and r.escenario == "live" and '
+            '(r._field == "p_total_kw" or r._field == "p_fv_kw"))\n'
+            f'  |> {agg}\n'
+            '  |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")\n'
+            f'  |> map(fn: (r) => ({{_time: r._time, _field: "{nombre}", _value: if exists r.p_fv_kw then '
+            '(if r.p_total_kw - r.p_fv_kw > 0.0 then r.p_total_kw - r.p_fv_kw else 0.0) else r.p_total_kw}))\n'
+            '  |> group(columns: ["_field"])')
+
+
 def flux_medidor(campos: dict[str, str], fn: str = "mean", ultimo: bool = False) -> str:
+    """Campos del medidor; `p_neto_kw` es el consumo pagado (carga − FV), calculado en la consulta."""
+    if "p_neto_kw" in campos:
+        resto = {c: n for c, n in campos.items() if c != "p_neto_kw"}
+        rango = "range(start: -1h)" if ultimo else "range(start: v.timeRangeStart, stop: v.timeRangeStop)"
+        agg = "last()" if ultimo else f"aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: {fn}, createEmpty: false)"
+        neto = flux_neto(rango, agg, campos["p_neto_kw"])
+        if not resto:
+            return neto
+        return f"neto = {neto}\notros = {flux_medidor(resto, fn, ultimo)}\nunion(tables: [neto, otros])"
     nombres = " else ".join(f'if r._field == "{c}" then "{n}"' for c, n in campos.items()) + " else r._field"
     filtro = " or ".join(f'r._field == "{c}"' for c in campos)
     rango = "range(start: -1h)" if ultimo else "range(start: v.timeRangeStart, stop: v.timeRangeStop)"
@@ -315,8 +336,8 @@ def dashboard(cfg: dict) -> dict:
     t_ext = T.stat("Exterior", "Temperatura exterior (clima de Panamá).",
                    flux_medidor({"t_ext_c": "Exterior"}, ultimo=True), unidad="celsius", decimales=1,
                    modo_color="value", color="#8AB8FF")
-    pot = T.stat("Consumo", f"Potencia del edificio frente al límite de {lim:g} kW.",
-                 flux_medidor({"p_total_kw": "Consumo"}, ultimo=True), unidad="kwatt", decimales=0, modo_color="value",
+    pot = T.stat("Consumo", f"Consumo pagado del edificio (carga menos paneles solares) frente al límite de {lim:g} kW.",
+                 flux_medidor({"p_neto_kw": "Consumo"}, ultimo=True), unidad="kwatt", decimales=0, modo_color="value",
                  pasos=[{"color": "#73BF69", "value": None}, {"color": "#FF9830", "value": lim * 0.85}, {"color": "#F2495C", "value": lim}])
     todas = ["r_ocupadas", "r_vacancia", "r_setback", "r_apagadas", "r_rampa_setpoint", "r_arranque_espera",
              "r_luz_natural", "r_standby", "r_rotacion_compresores", "r_proteccion_alta", "r_proteccion_baja",
@@ -371,7 +392,7 @@ def dashboard(cfg: dict) -> dict:
         por("secuencia"), inicio["secuencia"]))
     arranque = T.serie("Arranque de la mañana: la potencia sube en rampa",
                        "Línea: consumo del edificio. Barras: terminales que arrancan en cada paso y los que esperan turno.",
-                       [flux_medidor({"p_total_kw": "Consumo del edificio"}), flux_serie(["r_arranques", "r_arranque_espera"])],
+                       [flux_medidor({"p_neto_kw": "Consumo del edificio"}), flux_serie(["r_arranques", "r_arranque_espera"])],
                        [color("Consumo del edificio", "#5794F2", [{"id": "unit", "value": "kwatt"}, {"id": "custom.lineInterpolation", "value": "stepAfter"}]),
                         color(CAMPOS["r_arranques"][0], CAMPOS["r_arranques"][1],
                               [{"id": "custom.drawStyle", "value": "bars"}, {"id": "custom.axisPlacement", "value": "right"},
@@ -415,7 +436,7 @@ def dashboard(cfg: dict) -> dict:
     txt = T.texto("Reglas de demanda", tarjetas_md(
         "Demanda máxima", f"Mantienen el edificio por debajo de {lim:g} kW.", por("demanda"), inicio["demanda"]))
     dem = T.serie(f"Consumo frente al límite de {lim:g} kW", "Demanda del edificio (kW) y límite contratado (línea roja).",
-                  [flux_medidor({"demanda_15min_kw": "Demanda de 15 min", "p_total_kw": "Consumo"})],
+                  [flux_medidor({"demanda_15min_kw": "Demanda de 15 min", "p_neto_kw": "Consumo"})],
                   [color("Demanda de 15 min", "#5794F2"), color("Consumo", "#8AB8FF", [{"id": "custom.lineWidth", "value": 1}])],
                   unidad="kwatt", extra={"min": 0, "thresholds": {"mode": "absolute", "steps": [
                       {"color": "transparent", "value": None}, {"color": "red", "value": lim}]}}, umbral="dashed")

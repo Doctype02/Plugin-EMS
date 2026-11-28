@@ -44,6 +44,13 @@ una prueba compara los parámetros térmicos del panel con los de `ems/config.py
 | -------------------------------------------------------- | --------------------------------------- |
 | ![Las 3 líneas](docs/vista_tres_lineas.png)              | ![Noche](docs/vista_exterior_noche.png) |
 
+| En vivo: datos en tiempo real del gemelo (sábado, paneles cubriendo la carga) |
+| ----------------------------------------------------------------------------- |
+| ![En vivo](docs/vista_en_vivo.png)                                            |
+
+En el dashboard «Edificio 3D (en vivo)» el panel lee InfluxDB (modo demostración desactivado). El consumo que
+muestran el edificio, el título y la curva del día es el **consumo pagado**: carga menos paneles solares.
+
 La tarjeta «Las 3 líneas» de la pestaña Resumen muestra la corriente, la tensión línea-neutro y la potencia de
 L1, L2 y L3, el desbalance y la corriente por línea a lo largo del día (en escalones; al pasar el cursor se lee
 el valor de cada línea). En vivo salen del medidor (`i_l1_a`…`i_l3_a`, `v_l*_v`, `p_l*_kw`, `desbalance_pct`); en

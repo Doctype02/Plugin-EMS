@@ -33,7 +33,15 @@ export const EnergyFlow: React.FC<Props> = ({ meter: m, pv }) => {
   const kw = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} kW`;
   const fuel = Math.max(0, Math.min(100, m.genFuelPct ?? 100));
 
-  const node = (x: number, y: number, label: string, value: string, color: string, on: boolean, extra?: React.ReactNode) => (
+  const node = (
+    x: number,
+    y: number,
+    label: string,
+    value: string,
+    color: string,
+    on: boolean,
+    extra?: React.ReactNode
+  ) => (
     <g transform={`translate(${x} ${y})`}>
       <rect width={86} height={40} rx={6} fill={bg} stroke={on ? color : off} strokeWidth={on ? 1.6 : 1} />
       <circle cx={10} cy={12} r={3.5} fill={on ? color : off} />
@@ -47,11 +55,23 @@ export const EnergyFlow: React.FC<Props> = ({ meter: m, pv }) => {
     </g>
   );
   const wire = (d: string, color: string, on: boolean) => (
-    <path d={d} fill="none" stroke={on ? color : off} strokeWidth={on ? 2.2 : 1.2} strokeDasharray={on ? undefined : '3 3'} />
+    <path
+      d={d}
+      fill="none"
+      stroke={on ? color : off}
+      strokeWidth={on ? 2.2 : 1.2}
+      strokeDasharray={on ? undefined : '3 3'}
+    />
   );
 
   return (
-    <svg viewBox="0 0 300 168" width="100%" role="img" aria-label="Flujo de energía del edificio" data-testid="ems-energy-flow">
+    <svg
+      viewBox="0 0 300 168"
+      width="100%"
+      role="img"
+      aria-label="Flujo de energía del edificio"
+      data-testid="ems-energy-flow"
+    >
       {/* fuentes → transferencia / tablero */}
       {wire('M92,24 H128 V70 H150', C.grid, gridKw > 0.05)}
       {wire('M92,84 H150', C.gen, genKw > 0.05)}
@@ -70,14 +90,28 @@ export const EnergyFlow: React.FC<Props> = ({ meter: m, pv }) => {
         // nivel de diésel
         <g transform="translate(72 8)">
           <rect width={8} height={24} rx={2} fill="none" stroke={off} />
-          <rect x={1} y={1 + (22 * (100 - fuel)) / 100} width={6} height={(22 * fuel) / 100} rx={1} fill={fuel < 20 ? '#F2495C' : '#C9A227'} />
+          <rect
+            x={1}
+            y={1 + (22 * (100 - fuel)) / 100}
+            width={6}
+            height={(22 * fuel) / 100}
+            rx={1}
+            fill={fuel < 20 ? '#F2495C' : '#C9A227'}
+          />
         </g>
       )}
       {pv && node(6, 124, 'Paneles', kw(pvKw), C.pv, pvKw > 0.05)}
 
       {/* transferencia automática */}
       <g transform="translate(150 62)">
-        <rect width={40} height={44} rx={6} fill={bg} stroke={mode === 'generador' ? C.gen : mode === 'red' ? C.grid : off} strokeWidth={1.4} />
+        <rect
+          width={40}
+          height={44}
+          rx={6}
+          fill={bg}
+          stroke={mode === 'generador' ? C.gen : mode === 'red' ? C.grid : off}
+          strokeWidth={1.4}
+        />
         <text x={20} y={19} fontSize={9} textAnchor="middle" fill={ink2}>
           Transf.
         </text>
@@ -86,7 +120,7 @@ export const EnergyFlow: React.FC<Props> = ({ meter: m, pv }) => {
         </text>
       </g>
 
-      {node(212, 64, 'Edificio', dark ? '0 kW' : kw(m.pTotal), C.load, !dark && m.pTotal > 0.05)}
+      {node(212, 64, 'Carga', dark ? '0 kW' : kw(m.pTotal), C.load, !dark && m.pTotal > 0.05)}
       {node(
         212,
         122,

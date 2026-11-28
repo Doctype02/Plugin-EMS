@@ -18,6 +18,7 @@ import {
   Status,
   snapshotFromFrames,
   zoneStatuses,
+  netKw,
 } from 'building/telemetry';
 import {
   Command,
@@ -131,6 +132,15 @@ function useSimClock(demo: boolean, initialSpeed: number) {
     togglePlay: () => setClock((c) => togglePlay(c, Date.now())),
     goLive: () => setClock(goLive(Date.now())),
   };
+}
+
+/** Consumo pagado a lo largo del tiempo: carga menos paneles en cada instante (nunca negativo). */
+function netCurve(load: Array<[number, number]>, pv?: Array<[number, number]>): Array<[number, number]> {
+  if (!pv?.length) {
+    return load;
+  }
+  const byT = new Map(pv);
+  return load.map(([t, v]) => [t, Math.max(0, v - (byT.get(t) ?? 0))]);
 }
 
 function useSnapshot(
@@ -610,7 +620,8 @@ export const EmsPanel: React.FC<Props> = (props) => {
     if (!options.demoMode) {
       const e = liveHistory?.EDIF;
       return {
-        dayCurve: (e?.pTotal ?? []) as Array<[number, number]>,
+        // consumo pagado: lo que entra por la red (con FV, importación neta; sin FV, la carga)
+        dayCurve: netCurve(e?.pTotal ?? [], e?.pPv),
         pvCurve: e?.pPv as Array<[number, number]> | undefined,
         lineCurves: e?.iL1 ? ([e.iL1, e.iL2 ?? [], e.iL3 ?? []] as LineCurves) : undefined,
       };
@@ -620,7 +631,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
     const lines: LineCurves = [[], [], []];
     for (let t = dayStart; t <= dayStart + 86_400_000; t += 900_000) {
       const k = instant(t, sim);
-      out.push([t, k.pTotal]);
+      out.push([t, Math.max(0, k.pTotal - k.pPv)]);
       pvOut.push([t, k.pPv]);
       k.iLines.forEach((a, n) => lines[n].push([t, a]));
     }
@@ -917,7 +928,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
                         <span className={styles.titleMain}>Edificio</span>
                         {!tinyScene && (
                           <span className={styles.titleSub}>
-                            {FLOORS.length} plantas + azotea · {fmt(snapshot.meter?.pTotal, 1, 'kW')}
+                            {FLOORS.length} plantas + azotea · consumo {fmt(netKw(snapshot.meter), 1, 'kW')}
                           </span>
                         )}
                       </>

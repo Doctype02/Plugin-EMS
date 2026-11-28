@@ -121,7 +121,7 @@ export const OverviewPanel: React.FC<Props> = ({
 
       <section className={styles.card}>
         <div className={styles.cardHead}>
-          <span>Demanda del día</span>
+          <span>Consumo pagado del día</span>
           <span className={styles.muted}>
             pico {peak.toFixed(1)} kW · límite {limitKw} kW
           </span>
@@ -131,7 +131,11 @@ export const OverviewPanel: React.FC<Props> = ({
           area
           step
           series={[
-            { name: 'Medido', color: theme.visualization.getColorByName('blue'), points: past },
+            {
+              name: hasPv ? 'Consumo (red − FV)' : 'Consumo',
+              color: theme.visualization.getColorByName('blue'),
+              points: past,
+            },
             { name: 'Previsto', color: theme.colors.text.secondary, points: future, dashed: true },
             ...pvSeries,
           ]}
@@ -155,7 +159,10 @@ export const OverviewPanel: React.FC<Props> = ({
       )}
 
       <div className={styles.stats}>
-        <Stat label="Energía hoy" value={m ? `${m.eKwh.toFixed(0)} kWh` : '—'} />
+        <Stat
+          label={hasPv ? 'Energía pagada hoy' : 'Energía hoy'}
+          value={m ? `${Math.max(eNet, 0).toFixed(0)} kWh` : '—'}
+        />
         <Stat label="Costo hoy" value={m ? `${(Math.max(eNet, 0) * m.price).toFixed(0)} USD` : '—'} />
         <Stat label="CO₂ hoy" value={m ? `${((Math.max(eNet, 0) * CO2_KG_KWH) / 1000).toFixed(2)} t` : '—'} />
         <Stat
