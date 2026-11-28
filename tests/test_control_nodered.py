@@ -228,12 +228,17 @@ def test_cada_orden_deja_registro_de_auditoria(h):
     assert mal["auditoria"]["ok"] is False and mal["auditoria"]["codigo"] == 400 and mal["auditoria"]["usuario"] == "intruso"
 
 
-def test_endpoint_http_dia_simulado(h):
-    r = h("http", {"tipo": "dia", "fecha": "2026-04-13", "usuario": "operador"})
+def test_endpoint_http_reloj_de_la_simulacion(h):
+    r = h("http", {"tipo": "reloj", "fecha": "2026-04-13", "hora": "10:30", "velocidad": 60, "usuario": "operador"})
     assert r["status"] == 200 and r["mqtt"]["topic"] == "ems/edificio1/sim/control"
-    assert r["mqtt"]["payload"] == {"accion": "dia", "fecha": "2026-04-13", "usuario": "operador"}
+    assert r["mqtt"]["payload"] == {"accion": "reloj", "usuario": "operador", "fecha": "2026-04-13", "hora": "10:30",
+                                    "velocidad": 60}
+    assert h("http", {"tipo": "reloj", "ahora": True})["mqtt"]["payload"]["ahora"] is True
+    assert h("http", {"tipo": "reloj", "pausa": True})["mqtt"]["payload"]["pausa"] is True
     assert h("http", {"tipo": "dia", "fecha": "hoy"})["mqtt"]["payload"]["fecha"] == "hoy"
-    assert h("http", {"tipo": "dia", "fecha": "13/04/2026"})["status"] == 400
+    assert h("http", {"tipo": "reloj", "fecha": "13/04/2026"})["status"] == 400
+    assert h("http", {"tipo": "reloj", "hora": "25:00"})["status"] == 400
+    assert h("http", {"tipo": "reloj", "velocidad": 99999})["status"] == 400
 
 
 def test_reglas_usan_el_dia_simulado(h, paso):

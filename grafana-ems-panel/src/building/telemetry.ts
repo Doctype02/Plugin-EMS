@@ -196,6 +196,9 @@ export interface MeterState {
   /** Día que simula el gemelo en vivo (AAAA-MM-DD) y su desfase respecto de hoy (días). */
   simDay?: string;
   simOffsetDays?: number;
+  /** Hora simulada del dato (ms) y velocidad de la simulación del gemelo (1 = real). */
+  simTimeMs?: number;
+  simSpeed?: number;
   /** Energía pagada del día (kWh): lo importado de la red, sumando sólo los instantes con importación. */
   eGrid?: number;
 }
@@ -389,6 +392,8 @@ const METER_FIELDS: Record<string, keyof MeterState> = {
   p_l3_kw: 'pL3',
   desbalance_pct: 'unbalancePct',
   desfase_dias: 'simOffsetDays',
+  t_sim_ms: 'simTimeMs',
+  velocidad: 'simSpeed',
 };
 const POWER_MODES: Array<NonNullable<MeterState['powerMode']>> = ['sin_energia', 'red', 'generador', 'ups'];
 

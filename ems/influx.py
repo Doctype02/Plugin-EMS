@@ -25,7 +25,7 @@ CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", 
                   "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "gen_combustible_l", "gen_combustible_pct",
                   "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw",
                   # día simulado elegido en el panel (AAAA-MM-DD) y su desfase respecto de hoy
-                  "dia_simulado", "desfase_dias"]
+                  "dia_simulado", "desfase_dias", "t_sim_ms", "velocidad"]
 
 
 def _num(v):

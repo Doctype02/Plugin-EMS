@@ -61,10 +61,12 @@ potencia activa de la acometida (negativa = se inyecta). `p_total_kw` y los desg
 **carga** de los equipos, para el balance carga − FV = red. En un corte la acometida queda en 0 (sin tensión) y la
 planta se mide aparte (`p_gen_kw`, `i_gen_a`: corriente por línea que entrega la planta).
 
-**Día simulado.** `POST /ems/control` con `{"tipo": "dia", "fecha": "AAAA-MM-DD" | "hoy"}` → `sim/control`
-`{accion: "dia", fecha}`. El gemelo sigue en vivo (los datos se fechan con la hora real) pero usa el clima, el día
-de la semana, los horarios y la tarifa de esa fecha; el medidor publica `ts_sim` (las reglas de Node-RED la usan
-para horarios y fines de semana), `dia_simulado` y `desfase_dias`. La elección se guarda con el estado del gemelo.
+**Reloj de la simulación.** `POST /ems/control` con `{"tipo": "reloj", "fecha": "AAAA-MM-DD"|"hoy", "hora": "HH:MM",
+"velocidad": 1–3600, "pausa": bool, "ahora": bool}` (cualquier combinación; `"dia"` es un alias) → `sim/control`
+`{accion: "reloj", …}`. En modo continuo el gemelo lleva su propio reloj simulado: salta a la fecha y hora
+elegidas y da el siguiente paso enseguida, avanza `velocidad` veces el reloj real y escribe en InfluxDB con la hora
+real (a lo sumo una vez por segundo). El medidor publica `ts_sim` (las reglas de Node-RED la usan), `t_sim_ms`,
+`velocidad`, `dia_simulado` y `desfase_dias`; el reloj se guarda con el estado del gemelo.
 
 ### Endpoint HTTP de control (Node-RED, puerto 1880)
 

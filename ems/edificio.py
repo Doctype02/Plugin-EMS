@@ -207,10 +207,11 @@ class Edificio:
     def selecciones(self) -> list[dict]:
         """Selecciones activas del operador (para InfluxDB → dashboards): qué, sobre qué, cuánto queda y quién."""
         out = []
-        if self.desfase_dias:
+        reloj = getattr(self, "reloj_detalle", None)
+        if reloj or self.desfase_dias:
             out.append({"tipo": "dia", "id": "dia-simulado", "clase": "dia_simulado", "objetivo": "edificio",
                         "restante_min": None, "usuario": getattr(self, "dia_usuario", ""),
-                        "detalle": f"{self.desfase_dias:+d} días respecto de hoy (clima, calendario y tarifa de ese día)"})
+                        "detalle": reloj or f"{self.desfase_dias:+d} días respecto de hoy"})
         for ev in self.eventos.values():
             out.append({"tipo": "evento", "id": ev.id, "clase": ev.tipo, "objetivo": ev.zona or ev.unidad or "edificio",
                         "restante_min": round(ev.minutos - ev.transcurrido, 1), "transcurrido_min": round(ev.transcurrido, 1),

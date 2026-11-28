@@ -1,8 +1,17 @@
 # Changelog
 
+## 1.8.0
+
+- **La barra de la demostración es la estándar también en vivo**: reproducir/pausar, velocidad (Real, 1 min/s,
+  10 min/s, 1 h/s), días de la semana, calendario, hora del día y «Ahora». En vivo cada cambio mueve el reloj del
+  gemelo digital del servidor, que responde al instante: el 3D, «Tiempo real» y los demás dashboards muestran los
+  mismos datos, y lo elegido queda guardado. Mientras el gemelo aplica el cambio la barra dice «Aplicando…».
+- El reloj, el sol y la curva del día del 3D siguen la hora simulada; las curvas se dibujan en horas simuladas.
+- Sustituye al selector «Día simulado» de la 1.7.8.
+
 ## 1.7.8
 
-- **Día simulado**: en vivo, la barra de tiempo tiene un selector «Día simulado». El gemelo sigue en vivo (los
+- **Día simulado** (sustituido en la 1.8.0 por la barra completa): en vivo, la barra de tiempo tenía un selector «Día simulado». El gemelo sigue en vivo (los
   datos se fechan con la hora real y se ven en todos los dashboards) pero usa el clima, el día de la semana, los
   horarios, las reglas y la tarifa de la fecha elegida. El botón de historial vuelve a hoy. La elección queda
   guardada en el gemelo y aparece en «Tiempo real → Simulación elegida en el Edificio 3D».

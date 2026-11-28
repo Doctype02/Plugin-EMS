@@ -57,9 +57,10 @@ controles manuales) se envía al gemelo, que lo guarda: sigue vigente al recarga
 y tras reiniciar el servidor, y aparece en «Tiempo real» → «Simulación elegida en el Edificio 3D» con quién lo eligió
 y cuánto le queda.
 
-**Día simulado.** En vivo la barra de tiempo tiene el selector «Día simulado»: el gemelo sigue corriendo en vivo
-(los datos se ven en todos los dashboards con la hora real) pero con el clima, el día de la semana, los horarios,
-las reglas y la tarifa de la fecha elegida; el botón de historial vuelve a hoy.
+**Barra de tiempo (en vivo y en demostración).** Reproducir/pausar, velocidad (Real, 1 min/s, 10 min/s, 1 h/s),
+días de la semana, calendario, hora del día y «Ahora». En vivo cada cambio mueve el reloj del gemelo digital del
+servidor: el 3D, «Tiempo real» y los demás dashboards muestran los mismos datos (fechados con la hora real; la hora
+simulada va en `ts_sim`) y la elección queda guardada. Mientras el gemelo aplica el cambio la barra dice «Aplicando…».
 
 La tarjeta «Las 3 líneas» de la pestaña Resumen muestra la corriente, la tensión línea-neutro y la potencia de
 L1, L2 y L3, el desbalance y la corriente por línea a lo largo del día (en escalones; al pasar el cursor se lee

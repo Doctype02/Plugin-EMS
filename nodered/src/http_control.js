@@ -91,13 +91,27 @@ if (b.tipo === "evento") {
     for (const k of ["zona", "unidad", "intensidad"]) if (b[k] !== undefined && b[k] !== null) ev[k] = b[k];
     return [{ topic: `${base}/sim/control`, payload: ev }, null, responder(200, { ok: true, mensaje: "evento publicado", id: ev.id })];
 }
-// ---------------------------------------------------------------- día simulado (el gemelo sigue en vivo con el
-// clima, el calendario y la tarifa de esa fecha); fecha = AAAA-MM-DD o "hoy"
-if (b.tipo === "dia") {
-    const f = String(b.fecha || "hoy");
-    if (f !== "hoy" && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return [null, null, responder(400, { ok: false, mensaje: "Fecha inválida (AAAA-MM-DD u hoy)" })];
-    return [{ topic: `${base}/sim/control`, payload: { accion: "dia", fecha: f, usuario: b.usuario || "" } }, null,
-        responder(200, { ok: true, mensaje: f === "hoy" ? "simulando hoy" : `simulando el ${f}` })];
+// ---------------------------------------------------------------- reloj de la simulación (barra de tiempo del panel):
+// el gemelo sigue en vivo (datos con la hora real) pero simula la fecha y hora elegidas, a la velocidad elegida
+if (b.tipo === "reloj" || b.tipo === "dia") {
+    const p = { accion: "reloj", usuario: b.usuario || "" };
+    if (b.ahora) p.ahora = true;
+    if (b.fecha !== undefined) {
+        const f = String(b.fecha);
+        if (f !== "hoy" && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return [null, null, responder(400, { ok: false, mensaje: "Fecha inválida (AAAA-MM-DD u hoy)" })];
+        p.fecha = f;
+    }
+    if (b.hora !== undefined) {
+        if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(b.hora))) return [null, null, responder(400, { ok: false, mensaje: "Hora inválida (HH:MM)" })];
+        p.hora = String(b.hora);
+    }
+    if (b.velocidad !== undefined) {
+        const v = b.velocidad;
+        if (!(typeof v === "number" && isFinite(v) && v >= 1 && v <= 3600)) return [null, null, responder(400, { ok: false, mensaje: "Velocidad entre 1 y 3600" })];
+        p.velocidad = b.velocidad;
+    }
+    if (b.pausa !== undefined) p.pausa = !!b.pausa;
+    return [{ topic: `${base}/sim/control`, payload: p }, null, responder(200, { ok: true, mensaje: "reloj de la simulación actualizado" })];
 }
 // ---------------------------------------------------------------- controladores (ems/controladores.py)
 const enRango = (v, a, z) => typeof v === "number" && isFinite(v) && v >= a && v <= z;
@@ -174,7 +188,7 @@ if (b.tipo === "sensor") {
     if (b.confirmar === true) p.confirmar = true;
     return [{ topic: `${base}/sim/control`, payload: p }, null, responder(200, { ok: true, mensaje: "sensor forzado publicado" })];
 }
-return [null, null, responder(400, { ok: false, mensaje: "tipo debe ser override, liberar, parametros, evento, ocupacion, unidad, sensor o dia" })];
+return [null, null, responder(400, { ok: false, mensaje: "tipo debe ser override, liberar, parametros, evento, ocupacion, unidad, sensor o reloj" })];
 }
 const salida = procesar();
 // ---------------------------------------------------------------- auditoría: quién ordenó qué y con qué resultado

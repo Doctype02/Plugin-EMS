@@ -157,10 +157,12 @@ describe('secureControlUrl', () => {
   });
 });
 
-describe('día simulado del gemelo en vivo', () => {
-  it('valida la fecha y la envía a Node-RED', () => {
-    expect(validateCommand({ kind: 'day', date: '2026-04-13' })).toBeUndefined();
-    expect(validateCommand({ kind: 'day', date: 'hoy' })).toBeUndefined();
-    expect(validateCommand({ kind: 'day', date: '13/04/2026' })).toMatch(/Fecha inválida/);
+describe('reloj de la simulación del gemelo en vivo', () => {
+  it('valida fecha, hora y velocidad', () => {
+    expect(validateCommand({ kind: 'clock', date: '2026-04-13', time: '10:30', speed: 60 })).toBeUndefined();
+    expect(validateCommand({ kind: 'clock', now: true })).toBeUndefined();
+    expect(validateCommand({ kind: 'clock', date: '13/04/2026' })).toMatch(/Fecha inválida/);
+    expect(validateCommand({ kind: 'clock', time: '25:00' })).toMatch(/Hora inválida/);
+    expect(validateCommand({ kind: 'clock', speed: 0 })).toMatch(/Velocidad/);
   });
 });

@@ -31,24 +31,22 @@ interface Props {
    * minuto. Apagado (animaciones en pausa, movimiento reducido) muestra la hora de la última instantánea.
    */
   smooth?: boolean;
-  /** En vivo: día que simula el gemelo (AAAA-MM-DD; sin valor = hoy) y orden para cambiarlo. */
-  simDay?: string;
-  onDay?: (date: string) => void;
-  /** Hay una orden en curso (deshabilita el selector). */
-  busy?: boolean;
+  /** En vivo: hay un cambio del reloj enviado al gemelo que aún no se ve en los datos. */
+  pending?: boolean;
+  /** En vivo sin permiso de control: la barra sólo muestra la hora simulada. */
+  readOnly?: boolean;
 }
 
-/** Fecha local de Panamá (AAAA-MM-DD) de un instante, desplazada `days` días. */
-function localDate(t: number, days: number): string {
-  return new Date(t - 5 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10);
+/** Fecha local de Panamá (AAAA-MM-DD) de un instante. */
+function localIso(t: number): string {
+  return new Date(t - 5 * 3_600_000).toISOString().slice(0, 10);
 }
 
-const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-/** «lunes 13/04/2026» a partir de AAAA-MM-DD. */
-function longDate(d: string): string {
-  const [y, m, dd] = d.split('-').map(Number);
-  const dow = new Date(Date.UTC(y, m - 1, dd)).getUTCDay();
-  return `${DAYS[dow]} ${String(dd).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+/** El mismo instante del día en la fecha AAAA-MM-DD (hora de Panamá). */
+function atDate(t: number, iso: string): number {
+  const p = localParts(t);
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) + 5 * 3_600_000 + (t - p.dayStart);
 }
 
 /** Bandas del día en la escala de 24 h (noche, jornada, punta). */
@@ -74,14 +72,13 @@ export const TimeBar: React.FC<Props> = ({
   onTogglePlay,
   onLive,
   smooth = false,
-  simDay,
-  onDay,
-  busy,
+  pending = false,
+  readOnly = false,
 }) => {
   const styles = useStyles2(getStyles);
   const barRef = useRef<HTMLDivElement>(null);
   const onScreen = useOnScreen(barRef);
-  const ticking = smooth && onScreen && !live && !!clock?.playing && clock.speed > 1;
+  const ticking = smooth && onScreen && !!clock?.playing && clock.speed > 1;
   // sólo re-renderiza la barra cuando cambia el minuto mostrado
   const shown = useFrameValue(() => Math.floor(simNow(clock!, Date.now()) / 60_000) * 60_000, ticking, snapshotNow);
   const now = ticking ? shown : snapshotNow;
@@ -89,51 +86,6 @@ export const TimeBar: React.FC<Props> = ({
   const f = formatClock(now);
   const realTime =
     !!clock && clock.playing && clock.speed === 1 && Math.abs(clock.anchorSim - clock.anchorReal) < 90_000;
-
-  if (live) {
-    const today = localDate(snapshotNow, 0);
-    const day = simDay ?? today;
-    const simulating = day !== today;
-    return (
-      <div className={cx(styles.bar, compact && styles.wrap)} data-testid="ems-timebar">
-        <span className={cx(styles.dot, styles.dotLive)} />
-        <span className={styles.liveText}>
-          En vivo · gemelo digital{simulating ? ` · simulando el ${longDate(day)}` : ' · hoy'}
-        </span>
-        {onDay && (
-          <span className={styles.group} data-testid="ems-sim-day">
-            <Tooltip content="Día que simula el gemelo: clima, día de la semana, horarios y tarifa de esa fecha, a la hora actual. Los datos siguen en vivo.">
-              <label className={styles.dayLabel} htmlFor="ems-sim-day-input">
-                Día simulado
-              </label>
-            </Tooltip>
-            <input
-              id="ems-sim-day-input"
-              type="date"
-              className={styles.dateInput}
-              value={day}
-              disabled={busy}
-              onChange={(e) => e.currentTarget.value && e.currentTarget.value !== day && onDay(e.currentTarget.value)}
-              data-testid="ems-sim-day-input"
-            />
-            {simulating && (
-              <IconButton
-                name="history"
-                tooltip="Volver a simular el día de hoy"
-                disabled={busy}
-                onClick={() => onDay('hoy')}
-                data-testid="ems-sim-day-today"
-              />
-            )}
-          </span>
-        )}
-        <span className={styles.clock}>
-          {f.time}
-          <span className={styles.day}>{simulating ? longDate(day) : `${f.day} ${f.date}`}</span>
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div
@@ -147,6 +99,7 @@ export const TimeBar: React.FC<Props> = ({
           size="lg"
           tooltip={clock?.playing ? 'Pausar el tiempo' : 'Reanudar el tiempo'}
           onClick={onTogglePlay}
+          disabled={readOnly}
           data-testid="ems-time-play"
         />
         <span className={styles.clock} data-testid="ems-time-label">
@@ -155,6 +108,14 @@ export const TimeBar: React.FC<Props> = ({
             {f.day} {f.date}
           </span>
         </span>
+        {live && (
+          <Tooltip content="La simulación corre en el gemelo digital del servidor: lo que elijas aquí (día, hora, velocidad) lo ven también «Tiempo real» y los demás dashboards, y queda guardado.">
+            <span className={cx(styles.liveBadge, pending && styles.liveBadgePending)} data-testid="ems-live-badge">
+              <span className={cx(styles.dot, !pending && styles.dotLive)} />
+              {pending ? 'Aplicando…' : 'Gemelo en vivo'}
+            </span>
+          </Tooltip>
+        )}
       </div>
 
       {!dense && (
@@ -163,9 +124,29 @@ export const TimeBar: React.FC<Props> = ({
             size="sm"
             value={clock?.speed}
             onChange={onSpeed}
+            disabled={readOnly}
             options={SPEEDS.map((s) => ({ value: s.value, label: s.label, description: s.hint }))}
           />
         </div>
+      )}
+
+      {!dense && (
+        <Tooltip content="Elegir cualquier fecha: la simulación usa su clima, su día de la semana, sus horarios y su tarifa">
+          <input
+            type="date"
+            className={styles.dateInput}
+            value={localIso(now)}
+            disabled={readOnly}
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              if (v && v !== localIso(now)) {
+                onTime(atDate(now, v));
+              }
+            }}
+            aria-label="Fecha simulada"
+            data-testid="ems-sim-day-input"
+          />
+        </Tooltip>
       )}
 
       {!dense && (
@@ -176,6 +157,7 @@ export const TimeBar: React.FC<Props> = ({
               type="button"
               className={cx(styles.chip, i === parts.dow && styles.chipOn, i >= 5 && styles.chipWeekend)}
               onClick={() => onTime(atWeekday(now, i))}
+              disabled={readOnly}
               aria-pressed={i === parts.dow}
             >
               {d}
@@ -207,6 +189,7 @@ export const TimeBar: React.FC<Props> = ({
           step={1}
           value={Math.round(parts.hour * 60)}
           onChange={(e) => onTime(atHour(now, Number(e.currentTarget.value) / 60))}
+          disabled={readOnly}
           aria-label="Hora del día"
           data-testid="ems-time-slider"
         />
@@ -219,7 +202,13 @@ export const TimeBar: React.FC<Props> = ({
       )}
 
       <Tooltip content="Volver a la hora real de Panamá">
-        <button type="button" className={cx(styles.now, realTime && styles.nowOn)} onClick={onLive}>
+        <button
+          type="button"
+          className={cx(styles.now, realTime && styles.nowOn)}
+          onClick={onLive}
+          disabled={readOnly}
+          data-testid="ems-time-now"
+        >
           <span className={cx(styles.dot, realTime && styles.dotLive)} />
           Ahora
         </button>
@@ -419,6 +408,21 @@ const getStyles = (theme: GrafanaTheme2) => {
     dotLive: css`
       background: ${theme.colors.success.main};
       box-shadow: 0 0 0 3px ${colorManipulator.alpha(theme.colors.success.main, 0.25)};
+    `,
+    liveBadge: css`
+      display: inline-flex;
+      align-items: center;
+      gap: ${theme.spacing(0.75)};
+      padding: ${theme.spacing(0.25, 1)};
+      border-radius: 999px;
+      background: ${colorManipulator.alpha(theme.colors.success.main, 0.12)};
+      color: ${theme.colors.success.text};
+      font-size: ${theme.typography.bodySmall.fontSize};
+      white-space: nowrap;
+    `,
+    liveBadgePending: css`
+      background: ${colorManipulator.alpha(theme.colors.warning.main, 0.15)};
+      color: ${theme.colors.warning.text};
     `,
     liveText: css`
       color: ${theme.colors.success.text};
