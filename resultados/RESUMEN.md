@@ -36,13 +36,13 @@
 | escenario | energia_kwh | demanda_max_15min_kw | confort_pct | ahorro_pct | energia_ahorrada_kwh | pico_evitado_kw | ahorro_total_usd_anio | vpn_usd | payback_anios | roi_pct | costo_kwh_evitado_usd | co2_evitado_t_anio |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | baseline | 43,631.85 | 131.58 | 100.00 | nan | nan | nan | nan | nan | nan | nan | nan | nan |
-| reglas | 23,068.59 | 132.54 | 97.48 | 47.13 | 20,563.27 | -0.95 | 41,837.99 | 223,014.74 | 1.50 | 623.24 | 0.04 | 83.10 |
-| reglas_dr | 23,068.59 | 132.54 | 97.48 | 47.13 | 20,563.27 | -0.95 | 41,837.99 | 223,014.74 | 1.50 | 623.24 | 0.04 | 83.10 |
-| mpc | 22,959.93 | 144.01 | 98.01 | 47.38 | 20,671.92 | -12.43 | 39,990.70 | 209,610.51 | 1.58 | 588.84 | 0.04 | 83.54 |
+| reglas | 23,224.18 | 107.90 | 98.49 | 46.77 | 20,407.68 | 23.69 | 45,964.08 | 252,954.33 | 1.36 | 700.08 | 0.04 | 82.47 |
+| reglas_dr | 23,224.13 | 107.90 | 98.49 | 46.77 | 20,407.73 | 23.69 | 45,964.18 | 252,955.04 | 1.36 | 700.08 | 0.04 | 82.47 |
+| mpc | 23,073.28 | 112.13 | 98.67 | 47.12 | 20,558.58 | 19.45 | 45,507.81 | 249,643.57 | 1.38 | 691.58 | 0.04 | 83.08 |
 | baseline_fv | 36,322.61 | 112.16 | 100.00 | nan | nan | nan | nan | nan | nan | nan | nan | nan |
-| reglas_fv | 17,412.00 | 114.55 | 97.48 | 52.06 | 18,910.61 | -2.39 | 40,356.76 | 212,266.74 | 1.56 | 595.66 | 0.05 | 76.42 |
-| reglas_dr_fv | 17,412.00 | 114.55 | 97.48 | 52.06 | 18,910.61 | -2.39 | 40,356.76 | 212,266.74 | 1.56 | 595.66 | 0.05 | 76.42 |
-| mpc_fv | 17,304.23 | 130.87 | 98.01 | 52.36 | 19,018.38 | -18.71 | 37,634.57 | 192,514.07 | 1.68 | 544.96 | 0.05 | 76.85 |
+| reglas_fv | 17,567.59 | 93.00 | 98.49 | 51.63 | 18,755.02 | 19.16 | 43,925.06 | 238,158.88 | 1.43 | 662.11 | 0.05 | 75.79 |
+| reglas_dr_fv | 17,567.54 | 93.00 | 98.49 | 51.63 | 18,755.07 | 19.16 | 43,925.16 | 238,159.60 | 1.43 | 662.11 | 0.05 | 75.79 |
+| mpc_fv | 17,417.58 | 97.02 | 98.67 | 52.05 | 18,905.03 | 15.14 | 43,508.96 | 235,139.60 | 1.44 | 654.36 | 0.05 | 76.40 |
 
 ## Pronóstico día siguiente
 
@@ -51,24 +51,24 @@
 | EnergyPlus (año 2006, 4 semanas de validación) | regresion | 2.29 | 3.02 | 3.71 | -2.37 | 0.99 |
 | EnergyPlus (año 2006, 4 semanas de validación) | persistencia | 3.31 | 4.49 | 5.41 | 0.00 | 0.98 |
 | EnergyPlus (año 2006, 4 semanas de validación) | sarimax | 2.87 | 6.20 | 5.02 | 2.08 | 0.96 |
-| Gemelo digital (reglas_dr, 1 semana de validación) | regresion | 2.58 | 5.39 | 6.34 | 33.02 | 0.98 |
-| Gemelo digital (reglas_dr, 1 semana de validación) | persistencia | 2.85 | 6.09 | 4.92 | 36.32 | 0.97 |
-| Gemelo digital (reglas_dr, 1 semana de validación) | sarimax | 13.92 | 29.02 | 131.32 | -16.68 | 0.36 |
+| Gemelo digital (reglas_dr, 1 semana de validación) | regresion | 2.65 | 4.98 | 7.39 | 15.22 | 0.98 |
+| Gemelo digital (reglas_dr, 1 semana de validación) | persistencia | 2.93 | 5.70 | 5.46 | 17.78 | 0.97 |
+| Gemelo digital (reglas_dr, 1 semana de validación) | sarimax | 12.57 | 25.40 | 120.91 | -4.07 | 0.48 |
 
 ## Pruebas normales y anómalas
 
 | id | prueba | superada | confort_pct | demanda_max_kw | detalle_checks |
 |---|---|---|---|---|---|
-| P01 | Perfil normal (semana) | True | 99.32 | 102.10 | confort=OK;demanda_max=OK;estabilidad=OK;disponibilidad=OK |
-| P02 | Ola de calor +4 °C | False | 96.74 | 127.90 | confort=OK;confort_vs_baseline=FALLA;energia_menor_baseline=OK;estabilidad=OK;disponibilidad=OK |
-| P03 | Ocupación fuera de horario (evento nocturno en la sala de conferencias Z03) | True | 99.44 | 101.50 | recuperacion=OK;estabilidad=OK;disponibilidad=OK |
-| P04 | Sensor congelado en cubículos Z02 (4 h) | True | 99.43 | 101.50 | alarma_SENSOR_CONGELADO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
-| P05 | Sensor fuera de rango en Oficina 2 P1 Z08 (85 °C) | True | 99.43 | 101.50 | alarma_SENSOR_FUERA_RANGO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
-| P06 | Sensor ruidoso en Oficina 1 P1 Z07 (σ = 2 °C) | True | 99.43 | 101.50 | alarma_SENSOR_FUERA_RANGO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
-| P07 | Falla del terminal VRF de la Oficina 1 P2 Z12 (10–14 h) | True | 99.10 | 101.50 | alarma_TEMP_ALTA=OK;estabilidad=OK;disponibilidad=OK |
-| P08 | Pico de carga +25 kW en Oficina 2 P2 Z13 (13–15 h) con límite de 100 kW | True | 99.23 | 102.50 | alarma_DR_ACTIVO=OK;respuesta_dr=OK;estabilidad=OK;disponibilidad=OK |
-| P09 | Pérdida del 30 % de comandos | True | 99.43 | 101.50 | confort=OK;demanda_max=OK;estabilidad=OK;disponibilidad=OK |
-| P10 | Sobrecalentamiento del cuarto de servidores (falla del VRF-SRV, 2 h) | True | 99.43 | 101.50 | alarma_SERVIDOR_TEMP=OK;estabilidad=OK;disponibilidad=OK |
+| P01 | Perfil normal (semana) | True | 99.76 | 93.10 | confort=OK;demanda_max=OK;estabilidad=OK;disponibilidad=OK |
+| P02 | Ola de calor +4 °C | False | 98.26 | 108.00 | confort=OK;confort_vs_baseline=FALLA;energia_menor_baseline=OK;estabilidad=OK;disponibilidad=OK |
+| P03 | Ocupación fuera de horario (evento nocturno en la sala de conferencias Z03) | True | 99.80 | 92.10 | recuperacion=OK;estabilidad=OK;disponibilidad=OK |
+| P04 | Sensor congelado en cubículos Z02 (4 h) | True | 99.79 | 92.10 | alarma_SENSOR_CONGELADO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
+| P05 | Sensor fuera de rango en Oficina 2 P1 Z08 (85 °C) | True | 99.79 | 92.10 | alarma_SENSOR_FUERA_RANGO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
+| P06 | Sensor ruidoso en Oficina 1 P1 Z07 (σ = 2 °C) | True | 99.79 | 92.10 | alarma_SENSOR_FUERA_RANGO=OK;temp_real_acotada=OK;estabilidad=OK;disponibilidad=OK |
+| P07 | Falla del terminal VRF de la Oficina 1 P2 Z12 (10–14 h) | True | 99.46 | 92.10 | alarma_TEMP_ALTA=OK;estabilidad=OK;disponibilidad=OK |
+| P08 | Pico de carga +25 kW en Oficina 2 P2 Z13 (13–15 h) con límite de 100 kW | True | 99.60 | 102.40 | alarma_DR_ACTIVO=OK;respuesta_dr=OK;estabilidad=OK;disponibilidad=OK |
+| P09 | Pérdida del 30 % de comandos | True | 99.79 | 92.10 | confort=OK;demanda_max=OK;estabilidad=OK;disponibilidad=OK |
+| P10 | Sobrecalentamiento del cuarto de servidores (falla del VRF-SRV, 2 h) | True | 99.79 | 92.10 | alarma_SERVIDOR_TEMP=OK;estabilidad=OK;disponibilidad=OK |
 
 ## Confiabilidad, disponibilidad y latencia
 
@@ -76,42 +76,42 @@
 - **pruebas_total**: 10
 - **confiabilidad_logica_pct**: 97.368
 - **disponibilidad_pct**: 100.000
-- **latencia_media_ms**: 1.300
-- **latencia_p99_ms**: 2.692
+- **latencia_media_ms**: 2.544
+- **latencia_p99_ms**: 3.897
 
 ## Paridad Python ⇄ Node-RED
 
 - **pasos**: 2016
 - **pasos_distintos**: 0
 - **max_dif_kw**: 0.000
-- **alarmas_python**: 17
-- **alarmas_nodered**: 17
-- **latencia_media_nodered_ms**: 1.632
+- **alarmas_python**: 8
+- **alarmas_nodered**: 8
+- **latencia_media_nodered_ms**: 2.261
 
 ## Escalamiento en Panamá (mejor escenario por VPN)
 
 | adopcion_pct | area_m2 | edificios_equivalentes | energia_ahorrada_gwh_anio | demanda_evitada_mw | ahorro_musd_anio | inversion_musd | co2_evitado_kt_anio |
 |---|---|---|---|---|---|---|---|
-| 5.00 | 300,000.00 | 151.52 | 40.61 | -0.14 | 6.34 | 8.91 | 12.59 |
-| 15.00 | 900,000.00 | 454.55 | 121.84 | -0.43 | 19.02 | 26.73 | 37.77 |
-| 30.00 | 1,800,000.00 | 909.09 | 243.69 | -0.87 | 38.03 | 53.45 | 75.54 |
+| 5.00 | 300,000.00 | 151.52 | 40.31 | 3.59 | 6.96 | 8.91 | 12.50 |
+| 15.00 | 900,000.00 | 454.55 | 120.92 | 10.77 | 20.89 | 26.73 | 37.49 |
+| 30.00 | 1,800,000.00 | 909.09 | 241.84 | 21.53 | 41.79 | 53.45 | 74.97 |
 
 ## Sensibilidad
 
 | parametro | valor | ahorro_pct | energia_ahorrada_anual_kwh | pico_evitado_kw | ahorro_total_usd_anio | vpn_usd | payback_anios | roi_pct | costo_kwh_evitado_usd | confort_pct |
 |---|---|---|---|---|---|---|---|---|---|---|
-| referencia | - | 52.09 | 245,901.25 | -2.39 | 40,308.05 | 211,913.27 | 1.56 | 594.75 | 0.05 | nan |
-| tarifa | 70% | 52.09 | 245,901.25 | -2.39 | 28,215.64 | 124,168.74 | 2.30 | 369.56 | 0.05 | nan |
-| capex | 70% | 52.09 | 245,901.25 | -2.39 | 40,308.05 | 229,553.27 | 1.10 | 892.50 | 0.04 | nan |
-| tarifa | 130% | 52.09 | 245,901.25 | -2.39 | 52,400.47 | 299,657.79 | 1.19 | 819.93 | 0.05 | nan |
-| capex | 130% | 52.09 | 245,901.25 | -2.39 | 40,308.05 | 194,273.27 | 2.03 | 434.42 | 0.06 | nan |
-| ems.setpoint_ocupado_c | 23.00 | 48.56 | 229,228.35 | -14.38 | 35,557.66 | 177,443.67 | 1.79 | 506.29 | 0.05 | 97.32 |
-| ems.setpoint_ocupado_c | 25.00 | 55.66 | 262,776.24 | 12.77 | 45,669.67 | 250,818.07 | 1.37 | 694.59 | 0.04 | 93.34 |
-| ems.limite_demanda_kw | 153 | 52.09 | 245,901.25 | -2.39 | 40,308.05 | 211,913.27 | 1.56 | 594.75 | 0.05 | 97.05 |
-| ems.limite_demanda_kw | 187 | 52.09 | 245,901.25 | -2.39 | 40,308.05 | 211,913.27 | 1.56 | 594.75 | 0.05 | 97.05 |
-| ems.luces_desocupado_ems | 0.10 | 50.08 | 236,434.20 | -4.56 | 38,248.69 | 196,970.21 | 1.66 | 556.40 | 0.05 | 96.75 |
-| ems.luces_desocupado_ems | 0.30 | 46.02 | 217,263.17 | -8.07 | 34,264.42 | 168,059.68 | 1.86 | 482.21 | 0.05 | 96.18 |
-| edificio.t_suelo_c | 24.00 | 52.36 | 239,823.75 | 1.02 | 39,976.01 | 209,503.95 | 1.58 | 588.57 | 0.05 | 98.01 |
-| edificio.t_suelo_c | 30.00 | 51.86 | 252,087.35 | -7.16 | 40,399.29 | 212,575.29 | 1.56 | 596.45 | 0.05 | 93.96 |
-| ocupacion | 80% | 54.05 | 253,595.73 | 1.10 | 42,142.68 | 225,225.60 | 1.49 | 628.91 | 0.05 | 98.05 |
-| ocupacion | 120% | 51.18 | 242,841.60 | -2.92 | 39,733.40 | 207,743.51 | 1.59 | 584.05 | 0.05 | 96.89 |
+| referencia | - | 51.66 | 243,867.74 | 24.89 | 44,910.06 | 245,306.19 | 1.40 | 680.45 | 0.05 | nan |
+| tarifa | 70% | 51.66 | 243,867.74 | 24.89 | 31,437.04 | 147,543.78 | 2.05 | 429.55 | 0.05 | nan |
+| capex | 70% | 51.66 | 243,867.74 | 24.89 | 44,910.06 | 262,946.19 | 0.98 | 1,014.93 | 0.04 | nan |
+| tarifa | 130% | 51.66 | 243,867.74 | 24.89 | 58,383.08 | 343,068.59 | 1.06 | 931.34 | 0.05 | nan |
+| capex | 130% | 51.66 | 243,867.74 | 24.89 | 44,910.06 | 227,666.19 | 1.81 | 500.34 | 0.06 | nan |
+| ems.setpoint_ocupado_c | 23.00 | 48.10 | 227,087.68 | 3.13 | 38,380.10 | 197,923.71 | 1.65 | 558.85 | 0.05 | 98.45 |
+| ems.setpoint_ocupado_c | 25.00 | 55.25 | 260,826.28 | 28.93 | 48,278.39 | 269,747.37 | 1.29 | 743.17 | 0.05 | 94.70 |
+| ems.limite_demanda_kw | 153 | 51.66 | 243,867.74 | 24.89 | 44,910.06 | 245,306.19 | 1.40 | 680.45 | 0.05 | 98.19 |
+| ems.limite_demanda_kw | 187 | 51.66 | 243,867.74 | 24.89 | 44,910.06 | 245,306.19 | 1.40 | 680.45 | 0.05 | 98.19 |
+| ems.luces_desocupado_ems | 0.10 | 49.65 | 234,365.80 | 22.95 | 42,886.41 | 230,622.29 | 1.46 | 642.76 | 0.05 | 98.04 |
+| ems.luces_desocupado_ems | 0.30 | 45.57 | 215,132.87 | 18.98 | 38,810.44 | 201,046.36 | 1.63 | 566.86 | 0.05 | 97.69 |
+| edificio.t_suelo_c | 24.00 | 51.95 | 237,941.65 | 25.43 | 44,083.70 | 239,309.99 | 1.42 | 665.06 | 0.05 | 98.97 |
+| edificio.t_suelo_c | 30.00 | 51.41 | 249,895.44 | 23.69 | 45,620.84 | 250,463.72 | 1.37 | 693.68 | 0.05 | 95.24 |
+| ocupacion | 80% | 53.63 | 251,627.80 | 25.40 | 46,217.07 | 254,790.06 | 1.35 | 704.79 | 0.05 | 99.11 |
+| ocupacion | 120% | 50.75 | 240,786.81 | 24.04 | 44,273.22 | 240,685.16 | 1.42 | 668.59 | 0.05 | 98.09 |

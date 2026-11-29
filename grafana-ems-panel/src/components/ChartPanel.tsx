@@ -111,8 +111,8 @@ export function readSeries(frames: DataFrame[]): {
   const labels = new Map(
     all.filter((s) => s.name.endsWith(' [etiqueta]')).map((s) => [s.name.replace(' [etiqueta]', ''), s])
   );
-  // la línea base siempre primero (izquierda en las barras), después el EMS y lo demás en su orden
-  const isBase = (s: Series) => (/base/i.test(s.name.split(' · ')[0]) ? 0 : 1);
+  // la línea base siempre primero (izquierda en las barras), después el EMS y lo demás; lo evitado al final
+  const isBase = (s: Series) => (/base/i.test(s.name.split(' · ')[0]) ? 0 : /evitad/i.test(s.name) ? 2 : 1);
   const series = all.filter((s) => !s.name.endsWith(' [etiqueta]')).sort((a, b) => isBase(a) - isBase(b));
   const ordered = [...xs.keys()];
   if (time) {
