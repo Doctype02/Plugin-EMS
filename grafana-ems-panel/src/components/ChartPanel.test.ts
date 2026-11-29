@@ -20,3 +20,13 @@ describe('gráficas del EMS', () => {
     expect(series[1].points.has(t0)).toBe(false);
   });
 });
+
+describe('marcas del eje de tiempo', () => {
+  it('cada 3 h en un día y cada mes en un año (hora de Panamá)', () => {
+    const d0 = Date.UTC(2026, 10, 26, 5); // 26/11 00:00 en Panamá
+    const { timeTicks } = jest.requireActual('./ChartPanel');
+    expect(timeTicks(d0, d0 + 86_400_000 - 1)).toHaveLength(8);
+    const y = timeTicks(Date.UTC(2026, 0, 1, 5), Date.UTC(2026, 11, 31, 5));
+    expect(y).toHaveLength(11);
+  });
+});

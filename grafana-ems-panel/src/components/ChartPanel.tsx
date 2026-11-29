@@ -109,6 +109,33 @@ function timeLabel(t: number, span: number): string {
   return MESES[l.getUTCMonth()];
 }
 
+/** Marcas del eje de tiempo repartidas por tiempo (no por puntos): cada 3 h en un día, semanas o meses. */
+export function timeTicks(t0: number, t1: number): number[] {
+  const span = t1 - t0;
+  const out: number[] = [];
+  if (span <= 2.5 * 86_400_000) {
+    const h3 = 3 * 3_600_000;
+    for (let t = Math.ceil((t0 - OFF) / h3) * h3 + OFF; t <= t1; t += h3) {
+      out.push(t);
+    }
+  } else if (span <= 70 * 86_400_000) {
+    const w = 7 * 86_400_000;
+    for (let t = Math.ceil((t0 - OFF) / 86_400_000) * 86_400_000 + OFF; t <= t1; t += w) {
+      out.push(t);
+    }
+  } else {
+    const d = new Date(t0 - OFF);
+    for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; ; m++) {
+      const t = Date.UTC(y, m, 1) + OFF;
+      if (t > t1) {
+        break;
+      }
+      out.push(t);
+    }
+  }
+  return out;
+}
+
 interface Props {
   frames: DataFrame[];
   width: number;
@@ -209,13 +236,26 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options }) 
         <text x={4} y={pad.t + 8} fontSize={11} fill={ink2}>
           {unit}
         </text>
-        {xs.map((_, i) =>
-          i % every === 0 ? (
-            <text key={i} x={sx(i)} y={H - 8} textAnchor="middle" fontSize={11} fill={ink2}>
-              {xLabel(i)}
-            </text>
-          ) : null
-        )}
+        {kind === 'lineas' && time
+          ? timeTicks(tMin, tMax).map((t) => (
+              <text
+                key={t}
+                x={pad.l + ((t - tMin) / span) * iw}
+                y={H - 8}
+                textAnchor="middle"
+                fontSize={11}
+                fill={ink2}
+              >
+                {timeLabel(t, span)}
+              </text>
+            ))
+          : xs.map((_, i) =>
+              i % every === 0 ? (
+                <text key={i} x={sx(i)} y={H - 8} textAnchor="middle" fontSize={11} fill={ink2}>
+                  {xLabel(i)}
+                </text>
+              ) : null
+            )}
 
         {kind === 'barras' &&
           xs.map((x, i) => {

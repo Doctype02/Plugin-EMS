@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.2
+
+- Gráficas: marcas del eje de tiempo cada 3 h (día) o cada mes (año), sin etiquetas repetidas.
+
 ## 1.11.1
 
 - La franja «Qué se está simulando» de Tiempo real, Zonas y Alarmas tiene los días de la semana y la hora del día:
