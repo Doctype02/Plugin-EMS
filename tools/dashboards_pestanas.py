@@ -82,8 +82,9 @@ def a_pestanas(layout: dict) -> dict:
             tabs.append({"kind": "TabsLayoutTab", "spec": {"title": titulo, "layout": s["layout"]}})
         else:
             visibles.append(s["layout"])
-    resumen = {"kind": "TabsLayoutTab", "spec": {"title": "Resumen", "layout": apilar(visibles)}}
-    return {"kind": "TabsLayout", "spec": {"tabs": [resumen] + tabs}}
+    # sin filas visibles (p. ej. Resultados) no hay pestaña «Resumen»
+    resumen = [{"kind": "TabsLayoutTab", "spec": {"title": "Resumen", "layout": apilar(visibles)}}] if visibles else []
+    return {"kind": "TabsLayout", "spec": {"tabs": resumen + tabs}}
 
 
 def main():

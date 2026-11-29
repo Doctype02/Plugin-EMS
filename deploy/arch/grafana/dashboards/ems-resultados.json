@@ -3806,18 +3806,6 @@
           {
             "kind": "TabsLayoutTab",
             "spec": {
-              "title": "Resumen",
-              "layout": {
-                "kind": "GridLayout",
-                "spec": {
-                  "items": []
-                }
-              }
-            }
-          },
-          {
-            "kind": "TabsLayoutTab",
-            "spec": {
               "title": "Año 2026",
               "layout": {
                 "kind": "GridLayout",
