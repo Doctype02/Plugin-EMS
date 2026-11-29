@@ -78,6 +78,7 @@ def exportar(tabla: pd.DataFrame, escritor) -> None:
         for ts, fila in h.drop(columns="escenario").iterrows():
             escritor._p("anual", ts, {"escenario": esc},
                         {k: float(v) for k, v in fila.items() if pd.notna(v) and np.isfinite(v)})
+            escritor.flush()   # en tandas de 500 (un servidor pequeño no acepta 8 760 horas de una vez)
         escritor.flush(forzar=True)
     print(f"[anual] exportado a InfluxDB (medida anual, {len(tabla)} horas)")
 
