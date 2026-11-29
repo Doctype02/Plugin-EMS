@@ -13,20 +13,20 @@ solares (7,3 MWh en las 4 semanas), que es lo que se compra a la red.
 
 | Indicador (4 semanas tipo del año) | Sin EMS | Con EMS (reglas) | Diferencia |
 |---|---|---|---|
-| Consumo pagado (carga − paneles) | 36 323 kWh | 17 412 kWh | **−52,1 %** |
-| Demanda máxima de 15 min (red) | 112,2 kW | 114,6 kW | +2,4 kW |
-| Costo de la energía | 5 692 USD | 2 564 USD | −55 % |
-| Tiempo en confort (21–26 °C con ocupación) | 100,0 % | 97,7 % | −2,3 puntos |
+| Consumo pagado (carga − paneles) | 36 323 kWh | 17 568 kWh | **−51,6 %** |
+| Demanda máxima de 15 min (red) | 112,2 kW | 93,0 kW | **−19,2 kW** |
+| Costo de la energía | 5 692 USD | 2 588 USD | −55 % |
+| Tiempo en confort (21–26 °C con ocupación) | 100,0 % | 98,5 % | −1,5 puntos |
 
-Ahorro anual estimado: **40 357 USD**. Inversión: 58 800 USD. Recuperación: **1,6 años**. Valor presente neto a
-10 años: 212 000 USD (tasa del 8 %). Tasa interna de retorno: 65 %. CO₂ evitado: 76 t al año. Los enchufes no se
+Ahorro anual estimado: **43 925 USD**. Inversión: 58 800 USD. Recuperación: **1,4 años**. Valor presente neto a
+10 años: 238 000 USD (tasa del 8 %). Tasa interna de retorno: 71 %. CO₂ evitado: 76 t al año. Los enchufes no se
 regulan (no aportan ahorro; sólo se cortan en contingencia). Los paneles están
 en los dos casos, por eso no entran en la inversión.
 
-Sin restar los paneles, la carga del edificio baja de 43 632 a 23 069 kWh (−47,1 %).
+Sin restar los paneles, la carga del edificio baja de 43 632 a 23 224 kWh (−46,8 %).
 
-El EMS ahorra más de la mitad de la energía pagada, pero con el encendido escalonado por planta de las 7:00 casi no reduce el
-pico: el lunes el edificio arranca caliente (sección 4).
+El EMS ahorra más de la mitad de la energía pagada y baja el pico 19 kW. Los lunes, tras el fin de semana con el aire
+apagado, el encendido escalonado empieza a las 3:00 para que el arranque no forme un pico (sección 4).
 
 Estas cifras son de simulación con datos de sensores simulados y con tarifas e inversión supuestas (sección 9).
 
@@ -93,26 +93,28 @@ Prioridad: protección y seguridad → control manual del operador → límite d
 ocupación e iluminación. El dashboard «Reglas» muestra las 19 reglas con sus parámetros y cuántas zonas maneja
 cada una en cada momento.
 
-### El encendido de la mañana y el problema del lunes
+### El encendido de la mañana y el lunes
 
 El EMS enciende el VRF de una planta cada 15 minutos: PB a las 7:00, P1 a las 7:15, P2 a las 7:30, P3 a las 7:45
 y P4 a las 8:00, sin pasillos ni baños y con consigna de 24 °C. De 6:00 a 8:00 las reglas que dependen de la
 temperatura quedan desactivadas: sólo manda ese horario. Dentro de cada planta los terminales entran de 2 en 2 y
 la consigna baja en rampa, así que la potencia sube en escalones.
 
-De martes a viernes el resultado es bueno: pico de 80–97 kW y oficinas a 24 °C a la entrada. El lunes no: apagar
-el aire el fin de semana es lo que más energía ahorra, pero el edificio amanece a 28–30 °C y una hora de
-enfriamiento no alcanza. La recuperación se junta con la llegada del personal, el pico sube a ≈ 141 kW y las
-oficinas reciben a la gente a 26–27 °C.
+El lunes es distinto: apagar el aire el fin de semana es lo que más energía ahorra, pero el edificio amanece a
+28–30 °C. Con el encendido de las 7:00 la recuperación se juntaba con la llegada del personal: a las 9:00 el aire
+llegaba a 115 kW, el pico a ≈ 141 kW y la demanda máxima de cada mes quedaba por encima de la de no tener EMS. Por
+eso, tras un día sin actividad, el encendido empieza a las 3:00 y va una planta por hora (PB 3:00, P1 4:00,
+P2 5:00, P3 6:00, P4 7:00), sin pasar de 90 kW mientras el edificio está cerrado.
 
-| Encendido de la mañana | Pico del lunes | Pico de las 4 semanas | Confort | Carga (sin restar paneles) |
-|---|---|---|---|---|
-| Por planta desde las 7:00 (desplegado) | ≈ 141 kW | 129,7 kW | 97,7 % | 21 740 kWh |
-| Arranque óptimo (alternativa implementada) | 89 kW | 106,0 kW | 99,9 % | 22 110 kWh |
+| Encendido del lunes (4 primeras semanas de enero) | Pico | Confort | Energía |
+|---|---|---|---|
+| Por planta desde las 7:00 | 124 kW | 94,4 % | 17 849 kWh |
+| Por planta desde las 4:00, cada 45 min | 110 kW | 95,9 % | 17 974 kWh |
+| Por planta desde las 3:00, cada hora (desplegado) | 99 kW | 96,0 % | 18 012 kWh |
 
-El arranque óptimo hace que cada zona empiece antes cuanto más caliente está (hasta 7 horas antes de la entrada),
-por turnos y sin pasar de 90 kW mientras el edificio está cerrado. Cuesta un 1,7 % más de energía y evita 24 kW
-de pico. Se activa quitando el bloque `ems.arranque_por_planta` de la configuración.
+En el año 2026 la demanda máxima con EMS queda por debajo de la línea base los 12 meses (110 frente a 116 kW).
+La alternativa del arranque óptimo (cada zona empieza antes cuanto más caliente está, hasta 7 horas antes de la
+entrada) sigue implementada y se activa quitando el bloque `ems.arranque_por_planta` de la configuración.
 
 Un detalle aprendido en el camino: con un tope de potencia, rotar los compresores en cada paso es
 contraproducente, porque todos quedan siempre arrancando en rampa y ninguno entrega su capacidad. El limitador da
@@ -129,26 +131,26 @@ contra el edificio sin EMS con los mismos paneles.
 | Escenario | Consumo pagado (kWh) | Demanda máx. de red (kW) | Confort (%) | Ahorro (%) | Ahorro anual (USD) | Recuperación (años) |
 |---|---|---|---|---|---|---|
 | Sin EMS | 36 323 | 112,2 | 100,0 | — | — | — |
-| Reglas | 17 412 | 114,6 | 97,5 | 52,1 | 40 357 | 1,6 |
-| Reglas + respuesta a la demanda | 17 412 | 114,6 | 97,5 | 52,1 | 40 357 | 1,6 |
-| Control predictivo (MPC) | 17 304 | 130,9 | 98,0 | 52,4 | 37 635 | 1,7 |
+| Reglas | 17 568 | 93,0 | 98,5 | 51,6 | 43 925 | 1,4 |
+| Reglas + respuesta a la demanda | 17 568 | 93,0 | 98,5 | 51,6 | 43 925 | 1,4 |
+| Control predictivo (MPC) | 17 418 | 97,0 | 98,7 | 52,1 | 43 509 | 1,4 |
 
-Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 069 kWh con Reglas
-(−47,1 %) y 22 960 kWh con MPC; demanda de 131,6, 132,5 y 144,0 kW.
+Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 224 kWh con Reglas
+(−46,8 %) y 23 073 kWh con MPC; demanda de 131,6, 107,9 y 112,1 kW.
 
 Lectura:
 
 - Las tres estrategias ahorran casi lo mismo en energía. El ahorro viene de dejar de climatizar un edificio
   vacío, no de la sofisticación del algoritmo.
-- El pico casi no baja, y con el control predictivo sube: todas comparten el encendido de las 7:00 y el
-  problema del lunes.
+- El pico baja 19 kW con Reglas y 15 kW con el control predictivo, gracias al encendido escalonado (los lunes
+  desde las 3:00).
 - Con el límite de 170 kW, la respuesta a la demanda no llega a actuar. Su funcionamiento se comprueba aparte
   con un límite de 100 kW (prueba P08).
 
 Otras comprobaciones: 9 de 10 pruebas de aceptación (operación normal, sensores congelados o fuera de rango,
 falla de un terminal, pico de carga, pérdida del 30 % de las órdenes y sobrecalentamiento de servidores). Falla
-la de ola de calor: con el encendido a las 7:00 el confort queda 2,8 puntos por debajo del de la línea base; con
-el arranque óptimo pasaban las 10. Latencia de decisión de unos 4 ms (percentil 99); pronóstico de demanda del
+la de ola de calor: el confort con EMS (98,3 %) queda por debajo del de la línea base, que el criterio exige no
+empeorar. Latencia de decisión de unos 4 ms (percentil 99); pronóstico de demanda del
 día siguiente con un error medio de 2,6 kW.
 
 ## 6. Planta de respaldo

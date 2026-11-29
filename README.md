@@ -185,15 +185,15 @@ contra el mismo edificio sin EMS y con los mismos paneles, así que la inversió
 | Escenario | Consumo pagado 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
 |---|---|---|---|---|---|---|---|
 | Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
-| Reglas | 17 412 | 114.5 | 97.5 | 52.1 | −2.4 | 40 357 | 1.6 |
-| Reglas + DR (límite 170 kW) | 17 412 | 114.5 | 97.5 | 52.1 | −2.4 | 40 357 | 1.6 |
-| MPC | 17 304 | 130.9 | 98.0 | 52.4 | −18.7 | 37 635 | 1.7 |
+| Reglas | 17 568 | 93.0 | 98.5 | 51.6 | 19.2 | 43 925 | 1.4 |
+| Reglas + DR (límite 170 kW) | 17 568 | 93.0 | 98.5 | 51.6 | 19.2 | 43 925 | 1.4 |
+| MPC | 17 418 | 97.0 | 98.7 | 52.1 | 15.1 | 43 509 | 1.4 |
 
-Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 212 000 USD, TIR 65 %, 76 t de CO₂
+Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 238 000 USD, TIR 71 %, 76 t de CO₂
 evitadas al año. Los enchufes no se regulan, así que no aportan ahorro (sólo se cortan en contingencia).
 
-Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 069 kWh con Reglas (−47,1 %),
-demanda de 131,6 y 132,5 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
+Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 224 kWh con Reglas (−46,8 %),
+demanda de 131,6 y 107,9 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
 los ventiladores encendidos), del setpoint de 24 °C con ocupación, y del apagado de luces. Los enchufes no se regulan (siguen su horario de uso con y sin EMS; sólo se cortan en
@@ -201,17 +201,18 @@ contingencia, con la planta de respaldo).
 
 **Encendido de la mañana.** El EMS enciende el VRF de una planta cada 15 minutos (PB 7:00, P1 7:15, P2 7:30,
 P3 7:45, P4 8:00), sin pasillos ni baños, y de 6:00 a 8:00 no actúan las reglas de temperatura
-(`ems.arranque_por_planta`). De martes a viernes funciona bien: el pico queda en 80–97 kW y las oficinas están a
-24 °C a las 8:00. **El lunes es el punto débil**: tras el fin de semana apagado el edificio amanece a 28–30 °C y
-una hora no basta, así que el pico sube a ≈ 141 kW (casi el de no tener EMS) y las oficinas reciben a la gente a
-26–27 °C. Por eso el pico evitado es de sólo 1,9 kW y el confort baja al 97,7 %. La alternativa ya implementada
-es el arranque óptimo (cada zona empieza antes cuanto más caliente está, hasta 7 h antes, sin pasar de 90 kW):
-deja el pico del lunes en 89 kW, el de las 4 semanas en 106 kW y el confort en 99,9 %, con un 1,4 % más de
-energía. Se activa quitando el bloque `ems.arranque_por_planta` de `config/edificio.yaml`.
+(`ems.arranque_por_planta`). **Los lunes**, tras el fin de semana con el aire apagado, el edificio amanece a
+28–30 °C: el encendido empieza a las 3:00 y va una planta por hora (PB 3:00, P1 4:00, P2 5:00, P3 6:00, P4 7:00),
+sin pasar de 90 kW antes de abrir (`tras_descanso`). Con el encendido de las 7:00 también los lunes, la
+recuperación se juntaba con la llegada del personal y el pico llegaba a ≈ 141 kW, por encima del de no tener EMS;
+con el arranque del lunes la demanda máxima con EMS queda por debajo de la línea base todos los meses de 2026
+(110 frente a 116 kW en el año) y el confort sube al 98,5 %, con un 0,9 % más de energía. La alternativa del
+arranque óptimo (cada zona empieza antes cuanto más caliente está) sigue implementada: se activa quitando el
+bloque `ems.arranque_por_planta` de `config/edificio.yaml`.
 
 Pronóstico día siguiente (regresión ridge): sobre el año de EnergyPlus MAE 2.3 kW, RMSE 3.0 kW; sobre el gemelo
 con ocupación estocástica MAE 2.6 kW, RMSE 5.5 kW (persistencia semanal 2.9 / 6.2 kW). Pruebas: 9/10 superadas:
-falla la de ola de calor (P02), porque con el encendido a las 7:00 el confort queda 2,8 puntos por debajo del de
+falla la de ola de calor (P02), porque el confort con EMS (98,3 %) queda por debajo del de
 la línea base; con el arranque óptimo pasaban las 10. Latencia de decisión ≈ 4 ms (p99); paridad exacta
 Python ⇄ Node-RED en 2016 pasos. Detalle en `resultados/RESUMEN.md`.
 
