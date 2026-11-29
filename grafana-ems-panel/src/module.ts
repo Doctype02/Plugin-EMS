@@ -41,6 +41,12 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
       defaultValue: 'kWh',
       showIf: (c) => c.mode === 'grafica',
     })
+    .addBooleanSwitch({
+      path: 'monthlyMax',
+      name: 'Rotular el máximo de cada mes',
+      defaultValue: false,
+      showIf: (c) => c.mode === 'grafica' && c.chartKind === 'lineas',
+    })
     .addRadio({
       path: 'defaultView',
       name: 'Vista inicial',

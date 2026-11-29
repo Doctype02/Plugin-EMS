@@ -163,8 +163,8 @@
         {
           "id": 201,
           "type": "doctype02-ems-panel",
-          "title": "Consumo del edificio en el año",
-          "description": "Promedio diario (kW) de la línea base y del EMS, con lo que da la red y los paneles, y la demanda máxima de cada mes (EMS).",
+          "title": "Consumo del edificio en el año (media semanal)",
+          "description": "Potencia media de cada semana (kW): línea base y con EMS, lo que da la red y lo que dan los paneles; en rojo, la demanda máxima de cada mes con EMS. Al pasar el cursor se ven los valores de esa semana.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -182,7 +182,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Con EMS\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Demanda máx (EMS, por mes)\", cada: 1mo, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: 1w, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Con EMS\", cada: 1w, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: 1w, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: 1w, f: mean),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Demanda máx (EMS, por mes)\", cada: 1mo, f: max),\n])\n  // la última semana del año queda incompleta (1 día): se omite para no falsear la media\n  |> filter(fn: (r) => r._time < 2026-12-31T05:00:00Z)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
             }
           ],
           "options": {
@@ -190,7 +190,8 @@
             "chartKind": "lineas",
             "yUnit": "kW",
             "decimals": 0,
-            "labelUnit": "kWh"
+            "labelUnit": "kWh",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -227,7 +228,8 @@
             "chartKind": "barras",
             "yUnit": "USD",
             "decimals": 0,
-            "labelUnit": "kWh"
+            "labelUnit": "kWh",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -264,7 +266,8 @@
             "chartKind": "barras",
             "yUnit": "kWh",
             "decimals": 0,
-            "labelUnit": "kWh"
+            "labelUnit": "kWh",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -274,8 +277,8 @@
         {
           "id": 204,
           "type": "doctype02-ems-panel",
-          "title": "Demanda máxima por día",
-          "description": "Demanda máxima de 15 min de cada día (kW). Al pasar el cursor se ve el valor de cada línea.",
+          "title": "Demanda máxima de cada mes",
+          "description": "Pico de potencia de 15 min de cada mes (kW), que es lo que se cobra como cargo por demanda. Dentro de la barra, el valor. Al pasar el cursor se ven los dos.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -293,15 +296,16 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"dem15_kw\", nombre: \"Línea base\", cada: 1d, f: max),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Con EMS\", cada: 1d, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ndem = (esc, nombre) => {\n    d = serie(esc: esc, campo: \"dem15_kw\", nombre: \"d\", cada: 1mo, f: max)\n    v = d |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r._value}))\n    l = d |> map(fn: (r) => ({_time: r._time, _field: nombre + \" [etiqueta]\", _value: r._value}))\n    return union(tables: [v, l])\n}\nunion(tables: [dem(esc: \"base\", nombre: \"Línea base\"), dem(esc: \"ems\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
             }
           ],
           "options": {
             "mode": "grafica",
-            "chartKind": "lineas",
+            "chartKind": "barras",
             "yUnit": "kW",
             "decimals": 0,
-            "labelUnit": "kWh"
+            "labelUnit": "kW",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -338,7 +342,8 @@
             "chartKind": "barras",
             "yUnit": "t CO₂",
             "decimals": 1,
-            "labelUnit": "kWh"
+            "labelUnit": "kWh",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -349,7 +354,7 @@
           "id": 206,
           "type": "doctype02-ems-panel",
           "title": "Irradiación solar por día",
-          "description": "Irradiación media de cada día (W/m²), del archivo meteorológico de Ciudad de Panamá.",
+          "description": "Irradiación media de cada día (W/m²) del archivo meteorológico de Ciudad de Panamá, y su tendencia (media de 30 días): la temporada seca (enero–abril) tiene más sol que la lluviosa.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -367,7 +372,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nserie(esc: \"base\", campo: \"irr_wm2\", nombre: \"Irradiación media del día\", cada: 1d, f: mean)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ndia = serie(esc: \"base\", campo: \"irr_wm2\", nombre: \"Irradiación media del día\", cada: 1d, f: mean)\nmedia = dia\n  |> timedMovingAverage(every: 1d, period: 30d)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: \"Tendencia (media de 30 días)\"}))\n  |> filter(fn: (r) => r._time <= 2026-12-31T05:00:00Z)\nunion(tables: [dia, media])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
             }
           ],
           "options": {
@@ -375,7 +380,8 @@
             "chartKind": "lineas",
             "yUnit": "W/m²",
             "decimals": 0,
-            "labelUnit": "kWh"
+            "labelUnit": "kWh",
+            "monthlyMax": false
           },
           "fieldConfig": {
             "defaults": {},
@@ -390,7 +396,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 40,
         "w": 24,
         "h": 1
       },
@@ -416,7 +422,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -484,7 +490,7 @@
           ],
           "gridPos": {
             "x": 4,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -552,7 +558,7 @@
           ],
           "gridPos": {
             "x": 8,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -620,7 +626,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -688,7 +694,7 @@
           ],
           "gridPos": {
             "x": 16,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -756,7 +762,7 @@
           ],
           "gridPos": {
             "x": 20,
-            "y": 37,
+            "y": 41,
             "w": 4,
             "h": 5
           },
@@ -824,7 +830,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 42,
+            "y": 46,
             "w": 14,
             "h": 11
           },
@@ -909,7 +915,7 @@
           "title": "Cómo leer estas cifras",
           "gridPos": {
             "x": 14,
-            "y": 42,
+            "y": 46,
             "w": 10,
             "h": 11
           },
@@ -927,7 +933,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 41,
         "w": 24,
         "h": 1
       },
@@ -943,7 +949,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 37,
+            "y": 41,
             "w": 24,
             "h": 7
           },
@@ -1474,7 +1480,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 44,
+            "y": 48,
             "w": 8,
             "h": 9
           },
@@ -1649,7 +1655,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 44,
+            "y": 48,
             "w": 8,
             "h": 9
           },
@@ -1827,7 +1833,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 44,
+            "y": 48,
             "w": 8,
             "h": 9
           },
@@ -2001,7 +2007,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 53,
+            "y": 57,
             "w": 8,
             "h": 9
           },
@@ -2112,7 +2118,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 53,
+            "y": 57,
             "w": 8,
             "h": 9
           },
@@ -2278,7 +2284,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 53,
+            "y": 57,
             "w": 8,
             "h": 9
           },
@@ -2406,7 +2412,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 42,
         "w": 24,
         "h": 1
       },
@@ -2422,7 +2428,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 38,
+            "y": 42,
             "w": 24,
             "h": 9
           },
@@ -2713,7 +2719,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 47,
+            "y": 51,
             "w": 12,
             "h": 9
           },
@@ -3004,7 +3010,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 47,
+            "y": 51,
             "w": 12,
             "h": 9
           },
@@ -3300,7 +3306,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 56,
+            "y": 60,
             "w": 12,
             "h": 8
           },
@@ -3389,7 +3395,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 56,
+            "y": 60,
             "w": 12,
             "h": 8
           },

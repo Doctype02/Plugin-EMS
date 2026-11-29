@@ -9,6 +9,8 @@ export interface EmsOptions {
   yUnit?: string;
   decimals?: number;
   labelUnit?: string;
+  /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
+  monthlyMax?: boolean;
   demoMode: boolean;
   /** Guarda la demostración en el servidor (servicio ems-demo) para que la vean «Tiempo real» y los demás. */
   syncDemo?: boolean;

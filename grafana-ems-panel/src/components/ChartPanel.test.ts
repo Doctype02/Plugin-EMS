@@ -39,3 +39,18 @@ describe('eje y con marcas redondas', () => {
     expect(niceTicks(524)).toEqual([0, 200, 400, 600]);
   });
 });
+
+describe('máximo de cada mes', () => {
+  it('elige el día de mayor valor de cada mes', () => {
+    const { monthlyMaxima } = jest.requireActual('./ChartPanel');
+    const d = (m: number, day: number) => Date.UTC(2026, m, day, 5);
+    const xs = [d(0, 5), d(0, 6), d(1, 2), d(1, 3)];
+    const pts = new Map<number, number>([
+      [xs[0], 90],
+      [xs[1], 110],
+      [xs[2], 120],
+      [xs[3], 100],
+    ]);
+    expect(monthlyMaxima(xs, pts)).toEqual([1, 2]);
+  });
+});

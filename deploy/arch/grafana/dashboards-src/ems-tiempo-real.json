@@ -736,7 +736,8 @@
         "chartKind": "lineas",
         "yUnit": "kW",
         "decimals": 0,
-        "labelUnit": "kWh"
+        "labelUnit": "kWh",
+        "monthlyMax": false
       },
       "fieldConfig": {
         "defaults": {},
@@ -773,7 +774,8 @@
         "chartKind": "barras",
         "yUnit": "USD",
         "decimals": 2,
-        "labelUnit": "kWh"
+        "labelUnit": "kWh",
+        "monthlyMax": false
       },
       "fieldConfig": {
         "defaults": {},
@@ -810,7 +812,8 @@
         "chartKind": "barras",
         "yUnit": "kWh",
         "decimals": 1,
-        "labelUnit": "kWh"
+        "labelUnit": "kWh",
+        "monthlyMax": false
       },
       "fieldConfig": {
         "defaults": {},
@@ -847,7 +850,8 @@
         "chartKind": "lineas",
         "yUnit": "kg CO₂",
         "decimals": 1,
-        "labelUnit": "kWh"
+        "labelUnit": "kWh",
+        "monthlyMax": false
       },
       "fieldConfig": {
         "defaults": {},
@@ -884,7 +888,8 @@
         "chartKind": "lineas",
         "yUnit": "W/m²",
         "decimals": 0,
-        "labelUnit": "kWh"
+        "labelUnit": "kWh",
+        "monthlyMax": false
       },
       "fieldConfig": {
         "defaults": {},
@@ -1011,7 +1016,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 70,
+        "y": 138,
         "w": 9,
         "h": 9
       },
@@ -1164,7 +1169,7 @@
       ],
       "gridPos": {
         "x": 9,
-        "y": 70,
+        "y": 138,
         "w": 6,
         "h": 9
       },
@@ -1245,7 +1250,7 @@
       ],
       "gridPos": {
         "x": 15,
-        "y": 70,
+        "y": 138,
         "w": 9,
         "h": 9
       },
@@ -1315,7 +1320,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 147,
         "w": 14,
         "h": 8
       },
@@ -1469,7 +1474,7 @@
       ],
       "gridPos": {
         "x": 14,
-        "y": 79,
+        "y": 147,
         "w": 10,
         "h": 8
       },
@@ -1622,7 +1627,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 87,
+        "y": 155,
         "w": 12,
         "h": 7
       },
@@ -1796,7 +1801,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 87,
+        "y": 155,
         "w": 12,
         "h": 7
       },
@@ -1842,7 +1847,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 94,
+        "y": 162,
         "w": 24,
         "h": 1
       },
@@ -1944,7 +1949,7 @@
           "id": 16,
           "gridPos": {
             "x": 0,
-            "y": 95,
+            "y": 163,
             "w": 5,
             "h": 3
           }
@@ -2030,7 +2035,7 @@
           "id": 17,
           "gridPos": {
             "x": 5,
-            "y": 95,
+            "y": 163,
             "w": 5,
             "h": 3
           }
@@ -2098,7 +2103,7 @@
           "id": 18,
           "gridPos": {
             "x": 10,
-            "y": 95,
+            "y": 163,
             "w": 5,
             "h": 3
           }
@@ -2173,7 +2178,7 @@
           "id": 19,
           "gridPos": {
             "x": 15,
-            "y": 95,
+            "y": 163,
             "w": 5,
             "h": 3
           }
@@ -2241,7 +2246,7 @@
           "id": 20,
           "gridPos": {
             "x": 20,
-            "y": 95,
+            "y": 163,
             "w": 4,
             "h": 3
           }
@@ -2257,7 +2262,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 98,
+            "y": 166,
             "w": 12,
             "h": 9
           },
@@ -2533,7 +2538,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 98,
+            "y": 166,
             "w": 12,
             "h": 9
           },
@@ -2831,7 +2836,7 @@
           "id": 23,
           "gridPos": {
             "x": 0,
-            "y": 107,
+            "y": 175,
             "w": 6,
             "h": 8
           }
@@ -2856,7 +2861,7 @@
           ],
           "gridPos": {
             "x": 6,
-            "y": 107,
+            "y": 175,
             "w": 6,
             "h": 8
           },
@@ -2970,7 +2975,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 107,
+            "y": 175,
             "w": 6,
             "h": 8
           },
@@ -3084,7 +3089,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 107,
+            "y": 175,
             "w": 6,
             "h": 8
           },
@@ -3198,7 +3203,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 115,
+            "y": 183,
             "w": 8,
             "h": 8
           },
@@ -3313,7 +3318,7 @@
           ],
           "gridPos": {
             "x": 8,
-            "y": 115,
+            "y": 183,
             "w": 8,
             "h": 8
           },
@@ -3426,7 +3431,7 @@
           ],
           "gridPos": {
             "x": 16,
-            "y": 115,
+            "y": 183,
             "w": 8,
             "h": 8
           },

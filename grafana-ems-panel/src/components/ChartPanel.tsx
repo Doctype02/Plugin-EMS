@@ -22,6 +22,26 @@ export interface ChartOptions {
   decimals?: number;
   /** Unidad del texto dentro de las barras (por defecto kWh). */
   labelUnit?: string;
+  /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
+  monthlyMax?: boolean;
+}
+
+/** Índice del máximo de cada mes (hora de Panamá) de una serie. */
+export function monthlyMaxima(xs: Array<string | number>, s: Map<string | number, number>): number[] {
+  const best = new Map<number, number>();
+  xs.forEach((x, i) => {
+    const v = s.get(x);
+    if (v === undefined) {
+      return;
+    }
+    const d = new Date(Number(x) - OFF);
+    const m = d.getUTCFullYear() * 12 + d.getUTCMonth();
+    const b = best.get(m);
+    if (b === undefined || v > (s.get(xs[b]) ?? -Infinity)) {
+      best.set(m, i);
+    }
+  });
+  return [...best.values()];
 }
 
 interface Series {
@@ -34,6 +54,7 @@ const OFF = 5 * 3_600_000; // Panamá
 
 // colores por significado: red morada, paneles ámbar, EMS azul, base gris, evitado verde
 const COLORS: Array<[RegExp, string]> = [
+  [/tendencia/i, '#FADE2A'],
   [/demanda/i, '#F2495C'],
   [/evitad/i, '#73BF69'],
   [/base/i, '#9AA0A6'],
@@ -90,7 +111,9 @@ export function readSeries(frames: DataFrame[]): {
   const labels = new Map(
     all.filter((s) => s.name.endsWith(' [etiqueta]')).map((s) => [s.name.replace(' [etiqueta]', ''), s])
   );
-  const series = all.filter((s) => !s.name.endsWith(' [etiqueta]'));
+  // la línea base siempre primero (izquierda en las barras), después el EMS y lo demás en su orden
+  const isBase = (s: Series) => (/base/i.test(s.name.split(' · ')[0]) ? 0 : 1);
+  const series = all.filter((s) => !s.name.endsWith(' [etiqueta]')).sort((a, b) => isBase(a) - isBase(b));
   const ordered = [...xs.keys()];
   if (time) {
     ordered.sort((a, b) => Number(a) - Number(b));
@@ -247,7 +270,7 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
         ? pad.l + ((Number(xs[i]) - tMin) / span) * iw
         : pad.l + (i / Math.max(n - 1, 1)) * iw;
   const sxT = (t: number) => pad.l + ((t - tMin) / span) * iw;
-  const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / 60))));
+  const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / (bars ? 34 : 60)))));
   const xLabel = (i: number) => (time ? timeLabel(Number(xs[i]), span) : String(xs[i]));
 
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -294,7 +317,7 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
           );
         }
         const lbl = labels.get(g.name)?.points.get(x);
-        if (lbl !== undefined) {
+        if (lbl !== undefined && (options.labelUnit ?? 'kWh') !== unit) {
           tipRows.push({ name: '   energía consumida', color: 'transparent', value: lbl, energy: true });
         }
       }
@@ -405,7 +428,7 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               }
               const ref = /^demanda m/i.test(s.name);
               const dashed = ref || /pron|base/i.test(s.name);
-              const fill = /real|paneles|irrad/i.test(s.name);
+              const fill = /real|paneles|irrad/i.test(s.name) && !/tendencia/i.test(s.name);
               const c = colorFor(s.name, si);
               const d = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
               const last = pts[pts.length - 1];
@@ -422,7 +445,8 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                     d={d}
                     fill="none"
                     stroke={c}
-                    strokeWidth={ref ? 1.5 : 2}
+                    strokeWidth={ref ? 1.5 : options.monthlyMax ? 1.2 : 2}
+                    strokeOpacity={options.monthlyMax && !ref ? 0.6 : 1}
                     strokeDasharray={ref ? '8 5' : dashed ? '6 4' : undefined}
                     strokeLinejoin="round"
                   />
@@ -431,6 +455,60 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                       {fmt(s.points.values().next().value ?? 0, dec)} {unit}
                     </text>
                   )}
+                </g>
+              );
+            })}
+
+          {!bars &&
+            time &&
+            options.monthlyMax &&
+            series.map((s, si) => {
+              if (/^demanda m/i.test(s.name)) {
+                return null;
+              }
+              const c = colorFor(s.name, si);
+              const others = series.filter((o) => o !== s && !/^demanda m/i.test(o.name));
+              return (
+                <g key={`max-${s.name}`}>
+                  {monthlyMaxima(xs, s.points).map((i) => {
+                    const v = s.points.get(xs[i])!;
+                    const x = sx(i);
+                    const y = sy(v);
+                    // en cada mes, la serie con el máximo mayor rotula encima y las demás debajo
+                    const d = new Date(Number(xs[i]) - OFF);
+                    const below = others.some((o) => {
+                      const j = monthlyMaxima(xs, o.points).find((k) => {
+                        const e = new Date(Number(xs[k]) - OFF);
+                        return e.getUTCMonth() === d.getUTCMonth() && e.getUTCFullYear() === d.getUTCFullYear();
+                      });
+                      return j !== undefined && (o.points.get(xs[j]) ?? 0) > v;
+                    });
+                    return (
+                      <g key={i}>
+                        <circle
+                          cx={x}
+                          cy={y}
+                          r={3.5}
+                          fill={c}
+                          stroke={theme.colors.background.primary}
+                          strokeWidth={1.5}
+                        />
+                        <text
+                          x={x}
+                          y={below ? y + 15 : y - 7}
+                          textAnchor="middle"
+                          fontSize={11}
+                          fontWeight={500}
+                          fill={c}
+                          paintOrder="stroke"
+                          stroke={theme.colors.background.primary}
+                          strokeWidth={3}
+                        >
+                          {fmt(v, dec)}
+                        </text>
+                      </g>
+                    );
+                  })}
                 </g>
               );
             })}

@@ -30,12 +30,14 @@ serie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)
 Q_ANUAL = {
     "consumo": ANUAL + '''
 union(tables: [
-    serie(esc: "base", campo: "p_total_kw", nombre: "Línea base", cada: 1d, f: mean),
-    serie(esc: "ems", campo: "p_total_kw", nombre: "Con EMS", cada: 1d, f: mean),
-    serie(esc: "ems", campo: "p_red_kw", nombre: "Red", cada: 1d, f: mean),
-    serie(esc: "ems", campo: "p_fv_kw", nombre: "Paneles solares", cada: 1d, f: mean),
+    serie(esc: "base", campo: "p_total_kw", nombre: "Línea base", cada: 1w, f: mean),
+    serie(esc: "ems", campo: "p_total_kw", nombre: "Con EMS", cada: 1w, f: mean),
+    serie(esc: "ems", campo: "p_red_kw", nombre: "Red", cada: 1w, f: mean),
+    serie(esc: "ems", campo: "p_fv_kw", nombre: "Paneles solares", cada: 1w, f: mean),
     serie(esc: "ems", campo: "dem15_kw", nombre: "Demanda máx (EMS, por mes)", cada: 1mo, f: max),
 ])
+  // la última semana del año queda incompleta (1 día): se omite para no falsear la media
+  |> filter(fn: (r) => r._time < 2026-12-31T05:00:00Z)
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")''',
     "costo": ANUAL + '''
 cargo_kw = 15.03
@@ -52,13 +54,21 @@ mes = (esc, nombre) => {
 union(tables: [mes(esc: "base", nombre: "Línea base"), mes(esc: "ems", nombre: "Con EMS")])
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")''',
     "demanda": ANUAL + '''
-union(tables: [
-    serie(esc: "base", campo: "dem15_kw", nombre: "Línea base", cada: 1d, f: max),
-    serie(esc: "ems", campo: "dem15_kw", nombre: "Con EMS", cada: 1d, f: max),
-])
+dem = (esc, nombre) => {
+    d = serie(esc: esc, campo: "dem15_kw", nombre: "d", cada: 1mo, f: max)
+    v = d |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r._value}))
+    l = d |> map(fn: (r) => ({_time: r._time, _field: nombre + " [etiqueta]", _value: r._value}))
+    return union(tables: [v, l])
+}
+union(tables: [dem(esc: "base", nombre: "Línea base"), dem(esc: "ems", nombre: "Con EMS")])
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")''',
     "irradiacion": ANUAL + '''
-serie(esc: "base", campo: "irr_wm2", nombre: "Irradiación media del día", cada: 1d, f: mean)
+dia = serie(esc: "base", campo: "irr_wm2", nombre: "Irradiación media del día", cada: 1d, f: mean)
+media = dia
+  |> timedMovingAverage(every: 1d, period: 30d)
+  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: "Tendencia (media de 30 días)"}))
+  |> filter(fn: (r) => r._time <= 2026-12-31T05:00:00Z)
+union(tables: [dia, media])
   |> pivot(rowKey: ["_time"], columnKey: ["_field"], valueColumn: "_value")''',
     "co2": ANUAL + '''
 b = serie(esc: "base", campo: "co2_kg", nombre: "b", cada: 1mo, f: sum)
@@ -154,7 +164,13 @@ union(tables: [
 Q_DIA["consumo"] = Q_DIA["consumo"].replace('import "date"', 'import "array"\nimport "date"', 1)
 
 
-def grafica(pid, titulo, desc, q, kind, unit, x, y, w, h, dec=0, label="kWh"):
+def grafica(pid, titulo, desc, q, kind, unit, x, y, w, h, dec=0, label="kWh", max_mes=False):
+    g = _grafica(pid, titulo, desc, q, kind, unit, x, y, w, h, dec, label)
+    g["options"]["monthlyMax"] = max_mes
+    return g
+
+
+def _grafica(pid, titulo, desc, q, kind, unit, x, y, w, h, dec=0, label="kWh"):
     return {"id": pid, "type": "doctype02-ems-panel", "title": titulo, "description": desc, "datasource": DS,
             "gridPos": {"x": x, "y": y, "w": w, "h": h},
             "targets": [{"refId": "A", "datasource": DS, "query": q}],
@@ -169,12 +185,12 @@ def resultados():
     y0 = -1000  # la fila «Año» va después del Resumen y antes de «Negocio»
     fila = {"id": 200, "type": "row", "title": "Año 2026", "collapsed": True,
             "gridPos": {"x": 0, "y": y0, "w": 24, "h": 1}, "panels": [
-                grafica(201, "Consumo del edificio en el año", "Promedio diario (kW) de la línea base y del EMS, con lo que da la red y los paneles, y la demanda máxima de cada mes (EMS).", Q_ANUAL["consumo"], "lineas", "kW", 0, y0 + 1, 24, 10),
+                grafica(201, "Consumo del edificio en el año (media semanal)", "Potencia media de cada semana (kW): línea base y con EMS, lo que da la red y lo que dan los paneles; en rojo, la demanda máxima de cada mes con EMS. Al pasar el cursor se ven los valores de esa semana.", Q_ANUAL["consumo"], "lineas", "kW", 0, y0 + 1, 24, 10),
                 grafica(202, "Costo de operación por mes", "Factura de cada mes: energía comprada (los excedentes se acreditan) + cargo por demanda máxima + cargo fijo. Dentro de la barra, la energía consumida (kWh).", Q_ANUAL["costo"], "barras", "USD", 0, y0 + 11, 12, 10),
                 grafica(203, "Consumo por tipo y mes", "Energía de cada mes por tipo: HVAC, iluminación y cargas de equipos (estas no se regulan). Izquierda: línea base; derecha: con EMS.", Q_ANUAL["tipos"], "barras", "kWh", 12, y0 + 11, 12, 10),
-                grafica(204, "Demanda máxima por día", "Demanda máxima de 15 min de cada día (kW). Al pasar el cursor se ve el valor de cada línea.", Q_ANUAL["demanda"], "lineas", "kW", 0, y0 + 21, 12, 9),
+                grafica(204, "Demanda máxima de cada mes", "Pico de potencia de 15 min de cada mes (kW), que es lo que se cobra como cargo por demanda. Dentro de la barra, el valor. Al pasar el cursor se ven los dos.", Q_ANUAL["demanda"], "barras", "kW", 0, y0 + 21, 12, 9, label="kW"),
                 grafica(205, "CO₂ por mes", "CO₂ de la energía comprada a la red (factor 0,31 kg/kWh) y el evitado por el EMS, en toneladas.", Q_ANUAL["co2"], "barras", "t CO₂", 12, y0 + 21, 12, 9, dec=1),
-                grafica(206, "Irradiación solar por día", "Irradiación media de cada día (W/m²), del archivo meteorológico de Ciudad de Panamá.", Q_ANUAL["irradiacion"], "lineas", "W/m²", 0, y0 + 30, 24, 8),
+                grafica(206, "Irradiación solar por día", "Irradiación media de cada día (W/m²) del archivo meteorológico de Ciudad de Panamá, y su tendencia (media de 30 días): la temporada seca (enero–abril) tiene más sol que la lluviosa.", Q_ANUAL["irradiacion"], "lineas", "W/m²", 0, y0 + 30, 24, 8),
             ]}
     # primera pestaña del dashboard (antes de «Negocio»)
     pos = 0

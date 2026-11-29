@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.3
+
+- «Año 2026» más legible: consumo en medias semanales, demanda máxima por mes en barras con el kW dentro, todos
+  los meses en el eje de las barras, la línea base siempre a la izquierda y tendencia de 30 días en la irradiación.
+- Opción «Rotular el máximo de cada mes» en las gráficas de líneas.
+
 ## 1.12.0
 
 - Gráficas más claras: eje y con valores redondos y la unidad encima; marca «ahora» con el pronóstico sombreado

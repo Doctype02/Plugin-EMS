@@ -1655,6 +1655,7 @@
                 "decimals": 2,
                 "labelUnit": "kWh",
                 "mode": "grafica",
+                "monthlyMax": false,
                 "yUnit": "USD"
               },
               "fieldConfig": {
@@ -1709,6 +1710,7 @@
                 "decimals": 1,
                 "labelUnit": "kWh",
                 "mode": "grafica",
+                "monthlyMax": false,
                 "yUnit": "kWh"
               },
               "fieldConfig": {
@@ -1763,6 +1765,7 @@
                 "decimals": 1,
                 "labelUnit": "kWh",
                 "mode": "grafica",
+                "monthlyMax": false,
                 "yUnit": "kg CO₂"
               },
               "fieldConfig": {
@@ -1817,6 +1820,7 @@
                 "decimals": 0,
                 "labelUnit": "kWh",
                 "mode": "grafica",
+                "monthlyMax": false,
                 "yUnit": "W/m²"
               },
               "fieldConfig": {
@@ -3950,6 +3954,7 @@
                 "decimals": 0,
                 "labelUnit": "kWh",
                 "mode": "grafica",
+                "monthlyMax": false,
                 "yUnit": "kW"
               },
               "fieldConfig": {
@@ -4178,7 +4183,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 68,
+                        "y": 136,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -4191,7 +4196,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 9,
-                        "y": 68,
+                        "y": 136,
                         "width": 6,
                         "height": 9,
                         "element": {
@@ -4204,7 +4209,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 15,
-                        "y": 68,
+                        "y": 136,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -4217,7 +4222,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 77,
+                        "y": 145,
                         "width": 14,
                         "height": 8,
                         "element": {
@@ -4230,7 +4235,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 14,
-                        "y": 77,
+                        "y": 145,
                         "width": 10,
                         "height": 8,
                         "element": {
@@ -4243,7 +4248,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 85,
+                        "y": 153,
                         "width": 12,
                         "height": 7,
                         "element": {
@@ -4256,7 +4261,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 85,
+                        "y": 153,
                         "width": 12,
                         "height": 7,
                         "element": {
