@@ -102,7 +102,40 @@
     }
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "query",
+        "name": "dia0",
+        "label": "dia0",
+        "hide": 2,
+        "refresh": 2,
+        "datasource": {
+          "type": "influxdb",
+          "uid": "ems-influx"
+        },
+        "query": "import \"array\"\nimport \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nr = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\nt = if length(arr: r) > 0 then time(v: int(v: r[0]) * 1000000) else now()\narray.from(rows: [{_value: string(v: date.truncate(t: t, unit: 1d))}])",
+        "definition": "",
+        "skipUrlSync": true,
+        "current": {},
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "ahora",
+        "label": "ahora",
+        "hide": 2,
+        "refresh": 2,
+        "datasource": {
+          "type": "influxdb",
+          "uid": "ems-influx"
+        },
+        "query": "import \"array\"\nimport \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nr = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\nt = if length(arr: r) > 0 then time(v: int(v: r[0]) * 1000000) else now()\narray.from(rows: [{_value: string(v: date.add(d: 1s, to: t))}])",
+        "definition": "",
+        "skipUrlSync": true,
+        "current": {},
+        "options": []
+      }
+    ]
   },
   "annotations": {
     "list": [
@@ -217,7 +250,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"n_alarmas\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"n_alarmas\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
         }
       ],
       "gridPos": {
@@ -303,7 +336,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"crit\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"crit\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
@@ -373,7 +406,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"warn\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"warn\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
@@ -443,7 +476,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"info\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\" and r.nivel == \"info\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "gridPos": {
@@ -523,7 +556,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"mensaje\")\n  |> timeShift(duration: off)\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 500)\n  |> keep(columns: [\"_time\", \"nivel\", \"zona\", \"_value\"])"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"mensaje\")\n  |> timeShift(duration: off)\n  |> group()\n  |> sort(columns: [\"_time\"], desc: true)\n  |> limit(n: 500)\n  |> keep(columns: [\"_time\", \"nivel\", \"zona\", \"_value\"])"
         }
       ],
       "gridPos": {
@@ -706,7 +739,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nnombre = (c) => if c == \"PICO_DEMANDA\" then \"Pico de demanda\" else if c == \"FALLA_VRF\" then \"Falla de un equipo de clima\"\n    else if c == \"TEMP_ALTA\" then \"Zona demasiado caliente\" else if c == \"TEMP_BAJA\" then \"Zona demasiado fría\"\n    else if c == \"HVAC_ON_SIN_OCUPACION\" then \"Clima encendido sin gente\" else if c == \"DR_ACTIVO\" then \"Respuesta a la demanda\"\n    else c\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"codigo\"])\n  |> count()\n  |> group()\n  |> map(fn: (r) => ({tipo: nombre(c: r.codigo), _value: r._value}))\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 5)"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nnombre = (c) => if c == \"PICO_DEMANDA\" then \"Pico de demanda\" else if c == \"FALLA_VRF\" then \"Falla de un equipo de clima\"\n    else if c == \"TEMP_ALTA\" then \"Zona demasiado caliente\" else if c == \"TEMP_BAJA\" then \"Zona demasiado fría\"\n    else if c == \"HVAC_ON_SIN_OCUPACION\" then \"Clima encendido sin gente\" else if c == \"DR_ACTIVO\" then \"Respuesta a la demanda\"\n    else c\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"codigo\"])\n  |> count()\n  |> group()\n  |> map(fn: (r) => ({tipo: nombre(c: r.codigo), _value: r._value}))\n  |> sort(columns: [\"_value\"], desc: true)\n  |> limit(n: 5)"
         }
       ],
       "gridPos": {
@@ -775,7 +808,7 @@
             "type": "influxdb",
             "uid": "ems-influx"
           },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group()\n  |> map(fn: (r) => ({_time: r._time, _value: 1, _field: if r.nivel == \"crit\" then \"Críticas\" else if r.nivel == \"warn\" then \"Avisos\" else \"Informativas\"}))\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 1h) then v.windowPeriod else 1h, fn: count, createEmpty: false)"
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group()\n  |> map(fn: (r) => ({_time: r._time, _value: 1, _field: if r.nivel == \"crit\" then \"Críticas\" else if r.nivel == \"warn\" then \"Avisos\" else \"Informativas\"}))\n  |> group(columns: [\"_field\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 1h) then v.windowPeriod else 1h, fn: count, createEmpty: false)"
         }
       ],
       "gridPos": {
@@ -926,7 +959,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group()\n  |> count()\n  |> keep(columns: [\"_value\"])"
             }
           ],
           "fieldConfig": {
@@ -1004,7 +1037,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"latencia_ms\")\n  |> aggregateWindow(every: 5m, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"latencia_ms\")\n  |> aggregateWindow(every: 5m, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])"
             }
           ],
           "fieldConfig": {
@@ -1086,7 +1119,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"nivel\"])\n  |> count()\n  |> keep(columns: [\"nivel\", \"_value\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"nivel\"])\n  |> count()\n  |> keep(columns: [\"nivel\", \"_value\"])"
             }
           ],
           "fieldConfig": {
@@ -1205,7 +1238,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"limite_kw\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: r.modo}))"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"limite_kw\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: r.modo}))"
             },
             {
               "refId": "B",
@@ -1213,7 +1246,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"dr_activo\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: 10.0 + float(v: r._value)}))"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"dr_activo\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: 10.0 + float(v: r._value)}))"
             },
             {
               "refId": "C",
@@ -1221,7 +1254,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"red_ok\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: 20.0 + float(v: r._value)}))"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"red_ok\")\n  |> timeShift(duration: off)\n  |> map(fn: (r) => ({_time: r._time, _value: 20.0 + float(v: r._value)}))"
             }
           ],
           "fieldConfig": {
@@ -1374,7 +1407,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"demanda_15min_kw\", _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_field\"])"
+              "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"demanda_15min_kw\", _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_field\"])"
             },
             {
               "refId": "B",
@@ -1382,7 +1415,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"limite_kw\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"limite_kw\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
             }
           ],
           "fieldConfig": {
@@ -1541,7 +1574,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"latencia_ms\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"latencia_ms\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
             }
           ],
           "fieldConfig": {
@@ -1667,7 +1700,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"n_alarmas\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"ems\" and r.escenario == \"sim\" and r._field == \"n_alarmas\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
             }
           ],
           "fieldConfig": {
@@ -1838,7 +1871,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"ups_kw\" or r._field == \"ups_min\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"ups_kw\" or r._field == \"ups_min\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
             }
           ],
           "fieldConfig": {
@@ -2001,7 +2034,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy\nreloj = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\ntsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()\ndia0 = date.truncate(t: tsim, unit: 1d)\ndia1 = date.add(d: 1d, to: dia0)\nahora = date.add(d: 1s, to: tsim)\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"codigo\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 1h) then v.windowPeriod else 1h, fn: count, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"codigo\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario == \"sim\" and r._field == \"valor\")\n  |> timeShift(duration: off)\n  |> group(columns: [\"codigo\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 1h) then v.windowPeriod else 1h, fn: count, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"codigo\"])"
             }
           ],
           "fieldConfig": {

@@ -16,21 +16,45 @@ MARCA = "// día que se está simulando en el Edificio 3D"
 
 PRE = f'''option location = timezone.location(name: "America/Panama")
 
-{MARCA} (medida reloj): sus datos se dibujan sobre el eje de hoy
-reloj = from(bucket: "ems")
+{MARCA} (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj
+// de la simulación): sus datos se dibujan sobre el eje de hoy
+dia0 = time(v: "${{dia0}}")
+dia1 = date.add(d: 1d, to: dia0)
+ahora = time(v: "${{ahora}}")
+off = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))
+'''
+
+VAR_Q = """import "array"
+import "date"
+import "timezone"
+
+option location = timezone.location(name: "America/Panama")
+
+r = from(bucket: "ems")
   |> range(start: -15m)
   |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
   |> last()
   |> findColumn(fn: (key) => true, column: "_value")
-tsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()
-dia0 = date.truncate(t: tsim, unit: 1d)
-dia1 = date.add(d: 1d, to: dia0)
-ahora = date.add(d: 1s, to: tsim)
-off = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))
-'''
+t = if length(arr: r) > 0 then time(v: int(v: r[0]) * 1000000) else now()
+array.from(rows: [{_value: string(v: %s)}])"""
+
+
+def variables():
+    """Variables ocultas con el día simulado: se consultan una vez por refresco (no en cada panel)."""
+    def var(nombre, expr):
+        return {"type": "query", "name": nombre, "label": nombre, "hide": 2, "refresh": 2,
+                "datasource": {"type": "influxdb", "uid": "ems-influx"}, "query": VAR_Q % expr,
+                "definition": "", "skipUrlSync": True, "current": {}, "options": []}
+    return [var("dia0", "date.truncate(t: t, unit: 1d)"), var("ahora", "date.add(d: 1s, to: t)")]
+
+
+PRE_ANTERIOR = re.compile(r"option location = .*?\n\n// día que se está simulando en el Edificio 3D.*?\noff = duration\(.*?\)\n", re.S)
 
 
 def transformar(q: str) -> str:
+    if MARCA in q and "${dia0}" not in q:
+        # versión anterior (buscaba el reloj en cada consulta): se cambia por las variables del dashboard
+        return PRE_ANTERIOR.sub(lambda m: PRE, q, count=1)
     if MARCA in q or "from(bucket" not in q:
         return q
     if any(m in q for m in ('"simulacion"', '"reloj"', '"auditoria"', '"kpi"', '"pronostico"')):
@@ -71,6 +95,8 @@ def main():
         recorrer(d.get("panels", []), n)
         # el eje de las gráficas es el día de hoy (00:00–24:00), sobre el que se dibuja el día simulado
         d["time"] = {"from": "now/d", "to": "now/d"}
+        lista = [v for v in d.setdefault("templating", {}).setdefault("list", []) if v.get("name") not in ("dia0", "ahora")]
+        d["templating"]["list"] = variables() + lista
         f.write_text(json.dumps(d, ensure_ascii=False, indent=2) + "\n")
         print(f"{nombre}: {n[0]} consultas al día simulado")
 
