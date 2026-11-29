@@ -263,14 +263,14 @@ def reglas(cfg: dict) -> list[dict]:
           f"{h.get('transicion_min', 0)} min", "Luces y equipos se encienden a medida que llega la gente"),
         R("iluminacion", "Luz natural", "Zona ocupada con luz del sol",
           f"Atenúa las luces para mantener {e['lux_objetivo']} lux", f"{e['lux_objetivo']} lux", "Aprovechar la fachada de vidrio"),
-        R("iluminacion", "Corte de standby", "Zona vacía",
-          f"Enchufes al {e['equipos_desocupado_ems'] * 100:g} %, luces al {e['luces_desocupado_ems'] * 100:g} %",
-          f"{e['equipos_desocupado_ems'] * 100:g} %", "Eliminar el consumo fantasma"),
+        R("iluminacion", "Luces apagadas en zonas vacías", "Zona vacía",
+          f"Luces al {e['luces_desocupado_ems'] * 100:g} %; los enchufes no se regulan (siguen su horario de uso)",
+          f"{e['luces_desocupado_ems'] * 100:g} %", "No iluminar oficinas vacías"),
         R("demanda", "Rotación de compresores", f"La demanda se acerca a {e['limite_demanda_kw']:g} kW",
           "Reparte la capacidad: primero las zonas con gente cerca del límite de confort, luego los equipos ya en marcha y después por urgencia",
           f"Límite {e['limite_demanda_kw']:g} kW", "Recortar el pico sin perder confort"),
         R("demanda", "Deslastre (DR)", f"La demanda de 15 min supera {e['limite_demanda_kw']:g} kW",
-          f"Luces al {e['dr_luces_nivel'] * 100:g} %, enchufes al {e['dr_equipos_nivel'] * 100:g} %; sale con "
+          f"Luces al {e['dr_luces_nivel'] * 100:g} % (los enchufes no se regulan); sale con "
           f"{e['dr_histeresis_kw']:g} kW de margen", f"{e['dr_histeresis_kw']:g} kW", "Evitar el cargo por demanda máxima"),
         R("proteccion", "Protección por calor", f"Fuera de horario la zona pasa de {e['t_proteccion_max_c']:g} °C",
           f"Enfría hasta {e['t_proteccion_retorno_c']:g} °C y vuelve a apagar",

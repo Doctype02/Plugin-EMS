@@ -29,7 +29,7 @@ if (b.tipo === "override") {
     if (!zonaValida(b.zona) || CRITICAS.includes(b.zona)) {
         return [null, null, responder(400, { ok: false, mensaje: `Zona ${b.zona} no admite control manual` })];
     }
-    const campos = ["setpoint_c", "hvac_enable", "luces_nivel", "equipos_nivel"].filter((k) => b[k] !== undefined);
+    const campos = ["setpoint_c", "hvac_enable", "luces_nivel"].filter((k) => b[k] !== undefined);   // los enchufes no se regulan
     if (!campos.length) return [null, null, responder(400, { ok: false, mensaje: "Sin cambios" })];
     const out = { zona: b.zona, duracion_min: b.duracion_min || 60, usuario: b.usuario || "" };
     for (const k of campos) out[k] = b[k];

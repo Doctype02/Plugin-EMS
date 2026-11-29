@@ -1,12 +1,25 @@
 import { PanelPlugin } from '@grafana/data';
 import { EmsOptions } from './types';
-import { EmsPanel } from './components/EmsPanel';
+import { EmsRoot } from './components/EmsRoot';
 import { VIEW_LABELS, ViewMode } from './building/views';
 import { SPEEDS } from './building/clock';
 import { FLOORS, LIMIT_KW, LIMIT_RANGE } from './building/model';
 
-export const plugin = new PanelPlugin<EmsOptions>(EmsPanel).setPanelOptions((builder) =>
+export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((builder) =>
   builder
+    .addRadio({
+      path: 'mode',
+      name: 'Modo',
+      description:
+        'Edificio 3D, o franja de sincronización: mantiene el dashboard donde se coloca en el día y hora simulados del Edificio 3D',
+      defaultValue: 'edificio',
+      settings: {
+        options: [
+          { value: 'edificio', label: 'Edificio 3D' },
+          { value: 'sincronizacion', label: 'Sincronización' },
+        ],
+      },
+    })
     .addRadio({
       path: 'defaultView',
       name: 'Vista inicial',

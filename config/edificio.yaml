@@ -128,7 +128,6 @@ economia:
     sensores_ocupacion_temp_lux: 6800   # 26 zonas: PIR, T/HR, lux
     controladores_vrf_bacnet: 9000      # pasarela BACnet/Modbus para 6 VRF + 21 terminales + 5 PTAC
     control_iluminacion: 24000          # drivers dimerizables ≈ 12 USD/m2
-    enchufes_inteligentes_pdu: 5000
     medicion_electrica: 4000            # medidor de red + submedición por planta y FV
     gateway_servidor_red: 3000
     software_integracion: 8000
@@ -166,7 +165,8 @@ ems:
   t_proteccion_max_c: 32.0         # fuera de horario el aire está apagado salvo que la zona pase de 32 °C…
   t_proteccion_retorno_c: 30.0     # …y entonces enfría sólo hasta 30 °C
   lux_objetivo: 500
-  equipos_desocupado_ems: 0.10
+  # los enchufes NO se regulan (ni por vacancia ni por demanda): siguen su horario de uso con y sin EMS; sólo
+  # se cortan en contingencia (con la planta de respaldo los tomacorrientes de oficina quedan fuera del tablero)
   retardo_vacancia_min: 15
   luces_desocupado_ems: 0.0
   limite_demanda_kw: 170           # potencia máxima del edificio (kW)
@@ -174,7 +174,6 @@ ems:
   dr_margen_confort_c: 0.75
   dr_setpoint_extra_c: 1.5
   dr_luces_nivel: 0.70
-  dr_equipos_nivel: 0.85
   confort_max_c: 26.0
   confort_min_c: 21.0
   alarma_servidor_c: 27.0

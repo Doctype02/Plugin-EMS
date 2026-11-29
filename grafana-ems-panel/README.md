@@ -153,7 +153,7 @@ energía» muestra por dónde circula la potencia: red, planta, paneles y UPS de
 Requiere rol **Editor** o **Admin** en Grafana y la opción _Permitir control del edificio_.
 
 - **Por zona** (en el detalle): HVAC auto/encender/apagar, setpoint fijo (20–28 °C), nivel de luces,
-  corte de standby de enchufes y cantidad de personas, durante 5 min, 15 min, 30 min, 1 h o 4 h (tiempo simulado en demostración). El control manual tiene prioridad sobre las reglas
+  y cantidad de personas (los enchufes no se regulan), durante 5 min, 15 min, 30 min, 1 h o 4 h (tiempo simulado en demostración). El control manual tiene prioridad sobre las reglas
   del EMS y el limitador de demanda hasta que vence; _Volver a automático_ lo libera. Las zonas en manual
   muestran una insignia **M**. La zona crítica (Z06, cuarto de servidores) no se puede controlar.
 - **Del edificio** (pestaña _Control_): plano de las 5 plantas (clic para controlar una zona), límite de
@@ -228,7 +228,7 @@ En **modo en vivo** el evento se envía a Node-RED (`POST /ems/control {tipo: "e
 
 Activado por defecto. Simula el edificio en el navegador con la misma lógica que el EMS en Python
 (`ems/control.py`): ocupación de 8 a 18 h (baños y pasillos con su propio horario), setpoints por ocupación
-(24/27 °C), pre-enfriamiento de 60 min, termostato con histéresis, luz natural, corte de standby y limitador
+(24/27 °C), pre-enfriamiento de 60 min, termostato con histéresis, luz natural, luces apagadas en zonas vacías y limitador
 de demanda (170 kW, sobre la importación neta si hay FV). Incluye las cargas fijas del modelo (ascensor
 14.86 kW × horario `elevador`, extractores de los baños) y, con FV, la generación
 `Σárea × 0.6 × 0.24 × 0.96 × G/1000` (≈ 55 kW a 1000 W/m²). La opción _Control simulado_ → _Línea base E+_

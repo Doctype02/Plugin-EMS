@@ -84,7 +84,7 @@ que ambas dan exactamente el mismo resultado (0 diferencias en 2 016 pasos, tamb
 |---|---|
 | Horario y confort | horario laboral; encendido escalonado por planta; aire apagado fuera de horario; consigna de 24 °C con ocupación; retardo de vacancia de 15 min; espera a 27 °C sin ocupación |
 | Secuencia | rampa de consigna (3 °C/h); arranque escalonado (2 terminales cada 5 min); arranque suave del compresor; llegada gradual |
-| Iluminación y enchufes | atenuación por luz natural (500 lux); corte de standby |
+| Iluminación | atenuación por luz natural (500 lux); luces apagadas en zonas vacías. Los enchufes no se regulan (sólo se cortan en contingencia) |
 | Demanda | rotación de compresores; deslastre de luces y enchufes |
 | Protección y seguridad | protección por calor (32 °C) y por frío; validación de sensores y modo seguro; modo emergencia con la planta; zonas críticas intocables |
 

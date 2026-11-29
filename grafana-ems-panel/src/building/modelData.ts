@@ -968,7 +968,6 @@ export const EMS_RULES = {
   serverAlarm: 27,
   drMarginC: 0.75,
   drHysteresisKw: 5,
-  plugsUnoccupied: 0.1,
   absenteeism: 0.08,
   noise: 0.1,
 };

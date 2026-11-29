@@ -12,8 +12,8 @@ const P = Object.assign({
     // arranque óptimo (cada zona empieza antes cuanto más caliente está) y tope de potencia antes de abrir
     precool_margen: 1.5, precool_min_grado: 70, precool_max_min: 420, limite_precool_kw: 90,
     lux_objetivo: 500, lux_artificial: 500,
-    luces_desocupado: 0.0, equipos_desocupado: 0.1, retardo_vacancia_min: 15,
-    limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_equipos: 0.85, dr_margen_confort: 0.75,
+    luces_desocupado: 0.0, retardo_vacancia_min: 15,
+    limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_margen_confort: 0.75,
     confort_max: 26.0, confort_min: 21.0, alarma_servidor: 27.0,
     plr_min: 0.15, banda_prop: 2.0,
     // planta de respaldo (modo emergencia): límite = gen_kw × gen_carga_max
@@ -131,7 +131,7 @@ for (const zid of Object.keys(zonas)) {
             const luxDia = Math.max(z.lux - P.lux_artificial * z.luces_nivel, 0);
             lz = Math.min(Math.max((P.lux_objetivo - luxDia) / P.lux_artificial, 0.1), 1.0);
             lz = Math.round(Math.round(lz / 0.05) * 0.05 * 100) / 100; ez = 1.0;
-        } else { lz = P.luces_desocupado; ez = P.equipos_desocupado; R.standby++; }
+        } else { lz = P.luces_desocupado; ez = 1.0; R.standby++; }   // los enchufes no se regulan
         cmds[zid] = { hvac_enable: ap[0], setpoint_c: ap[1], ventilacion: "dcv", luces_nivel: lz, equipos_nivel: ez, hvac_mod: null };
         continue;
     }
@@ -160,7 +160,7 @@ for (const zid of Object.keys(zonas)) {
         luces = Math.round(Math.round(luces / 0.05) * 0.05 * 100) / 100;
         equipos = 1.0;
         if (luces < 1.0) R.luz_natural++;
-    } else { luces = P.luces_desocupado; equipos = P.equipos_desocupado; R.standby++; }
+    } else { luces = P.luces_desocupado; equipos = 1.0; R.standby++; }   // los enchufes no se regulan
     let vent = "dcv";
     // protección por baja temperatura (losa al terreno a 18 °C en el modelo E+): ventilador con aire exterior
     if (z.temp_c < P.confort_min + 1.0) { en = true; vent = "fija"; R.proteccion_baja++; }
@@ -227,7 +227,6 @@ for (const zid of Object.keys(ovs)) {
     if (o.setpoint_c !== undefined) { cmds[zid].setpoint_c = emergencia ? Math.max(o.setpoint_c, P.sp_emergencia_min) : o.setpoint_c; cmds[zid].hvac_enable = true; }
     if (o.hvac_enable !== undefined) cmds[zid].hvac_enable = o.hvac_enable;
     if (o.luces_nivel !== undefined) cmds[zid].luces_nivel = o.luces_nivel;
-    if (o.equipos_nivel !== undefined) cmds[zid].equipos_nivel = o.equipos_nivel;
 }
 flow.set("overrides", ovs);
 
@@ -274,7 +273,6 @@ if (st.drEtapa >= 2) {
     for (const zid of Object.keys(cmds)) {
         if (manual[zid]) continue;
         cmds[zid].luces_nivel = Math.round(cmds[zid].luces_nivel * P.dr_luces * 1000) / 1000;
-        cmds[zid].equipos_nivel = Math.min(cmds[zid].equipos_nivel, P.dr_equipos);
     }
 }
 const drActivo = st.drEtapa > 0;

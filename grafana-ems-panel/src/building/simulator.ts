@@ -6,7 +6,7 @@
  * proyecto (ocupación, iluminación y equipos por horario; terminales VRF con COP estacional) y
  * reproduce de forma simplificada la lógica del EMS en Python (ems/control.py, clase ReglasDR):
  * setpoints por ocupación, pre-enfriamiento, terminal VRF modulante con histéresis, luz natural,
- * corte de standby y limitador de demanda. Inyecta un incidente diario para que se vean las alarmas.
+ * apagado de luces en zonas vacías y limitador de demanda (los enchufes no se regulan). Inyecta un incidente diario para que se vean las alarmas.
  * Con `controller: 'baseline'` reproduce la operación del modelo E+ (setpoint de horario 24 h, luces por
  * horario, sin limitador). Incluye las cargas fijas (ascensor, extractores) y, con `pv`, la fotovoltaica
  * de la azotea (la demanda de 15 min es la importación neta, como en ems/edificio.py).
@@ -455,9 +455,7 @@ function driftStep(z: Zone, temp: number, ta: number, tb: number): number {
   const c = clock(mid);
   const w = baseWeather(mid);
   const th = thermal(z);
-  const plugs =
-    ((z.epd * z.area) / 1000) * scheduleValue(z.schedules.equipment, c.dow, c.h) * EMS_RULES.plugsUnoccupied +
-    (z.itKw ?? 0);
+  const plugs = ((z.epd * z.area) / 1000) * scheduleValue(z.schedules.equipment, c.dow, c.h) + (z.itKw ?? 0);
   const opaque = Object.entries(th.solarOpaque).reduce((a, [o, k]) => a + (k ?? 0) * w.irr * (o === 'h' ? 1 : 0.4), 0);
   const solar = (th.glass * ENVELOPE.shgc * ENVELOPE.solarFactor * w.irr * 0.4) / 1000 + opaque;
   // las plantas vecinas también están apagadas: el acople por las losas no cambia la deriva
@@ -612,7 +610,8 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   if (emergency) {
     lights = Math.min(lights, BACKUP.lights);
   }
-  const plugs = z.critical || baseline ? 1 : (ov?.plugs ?? (occupied ? 1 : EMS_RULES.plugsUnoccupied));
+  // los enchufes no se regulan: siguen su horario de uso con y sin EMS (sólo se cortan en contingencia)
+  const plugs = 1;
   const fEq = scheduleValue(z.schedules.equipment, c.dow, c.h);
   let pPlugs =
     ((z.epd * z.area) / 1000) * fEq * Math.max(plugs, 0.1) +

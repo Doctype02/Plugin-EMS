@@ -21,7 +21,6 @@ export interface ZoneCommand {
   setpoint?: number;
   hvac?: 'on' | 'off';
   lights?: number;
-  plugs?: number;
   durationMin: number;
 }
 
@@ -364,15 +363,10 @@ export function validate(cmd: ZoneCommand): string | undefined {
   if (cmd.setpoint !== undefined && (cmd.setpoint < SP_RANGE[0] || cmd.setpoint > SP_RANGE[1])) {
     return `El setpoint debe estar entre ${SP_RANGE[0]} y ${SP_RANGE[1]} °C`;
   }
-  for (const [k, v] of [
-    ['iluminación', cmd.lights],
-    ['enchufes', cmd.plugs],
-  ] as const) {
-    if (v !== undefined && (v < 0 || v > 1)) {
-      return `Nivel de ${k} fuera de rango`;
-    }
+  if (cmd.lights !== undefined && (cmd.lights < 0 || cmd.lights > 1)) {
+    return 'Nivel de iluminación fuera de rango';
   }
-  if (cmd.setpoint === undefined && !cmd.hvac && cmd.lights === undefined && cmd.plugs === undefined) {
+  if (cmd.setpoint === undefined && !cmd.hvac && cmd.lights === undefined) {
     return 'No hay cambios que aplicar';
   }
   if (!(cmd.durationMin > 0 && cmd.durationMin <= 24 * 60)) {
@@ -398,7 +392,6 @@ export function applyLocal(overrides: Overrides, command: Command, now: number, 
     setpoint: c.setpoint,
     hvac: c.hvac,
     lights: c.lights,
-    plugs: c.plugs,
     since: now,
     until: now + c.durationMin * 60_000,
     user,
@@ -436,9 +429,6 @@ export function toPayload(command: Command, user?: string): Record<string, unkno
       }
       if (c.lights !== undefined) {
         body.luces_nivel = c.lights;
-      }
-      if (c.plugs !== undefined) {
-        body.equipos_nivel = c.plugs;
       }
       return body;
     }
@@ -573,7 +563,6 @@ export function describe(command: Command): string {
         c.setpoint !== undefined ? `setpoint ${c.setpoint.toFixed(1)} °C` : undefined,
         c.hvac ? `HVAC ${c.hvac === 'on' ? 'encendido' : 'apagado'}` : undefined,
         c.lights !== undefined ? `luces ${Math.round(c.lights * 100)} %` : undefined,
-        c.plugs !== undefined ? `enchufes ${Math.round(c.plugs * 100)} %` : undefined,
       ].filter(Boolean);
       return `${c.zone}: ${parts.join(', ')} por ${c.durationMin} min`;
     }

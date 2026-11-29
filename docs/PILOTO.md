@@ -25,7 +25,7 @@ publican esos mismos mensajes desde los equipos.
 |---|---|---|---|
 | VRF (unidades exteriores e interiores) | BACnet/IP o Modbus a través de la pasarela del fabricante | temperatura de retorno, estado, alarmas, consumo | consigna, marcha/paro, modo, límite de capacidad |
 | Iluminación | DALI-2 o 0–10 V con controlador por zona | nivel, presencia, luz natural | nivel de atenuación |
-| Tomacorrientes | regletas o contactores inteligentes (Modbus/MQTT) | consumo | corte de standby |
+| Tomacorrientes | submedición por planta (Modbus) | consumo | — (no se regulan; en contingencia quedan fuera del tablero de emergencia) |
 | Medición eléctrica | medidor trifásico clase 0,5S (Modbus TCP) | P, Q, S, FP, V e I por línea, demanda de 15 min | — |
 | Fotovoltaica | inversor (SunSpec/Modbus) | potencia, energía, estado | límite de potencia (operación con la planta) |
 | Planta y transferencia | controlador del grupo y del ATS (Modbus) | red presente, planta en marcha, carga, combustible | — (la transferencia es autónoma) |
@@ -56,12 +56,11 @@ cotizarse localmente):
 | Sensores de ocupación, temperatura y luz | 6 800 |
 | Pasarelas BACnet/Modbus para VRF | 9 000 |
 | Control de iluminación | 24 000 |
-| Enchufes inteligentes | 5 000 |
 | Medición eléctrica | 4 000 |
 | Servidor y red | 3 000 |
 | Software e integración | 8 000 |
 | Puesta en marcha y capacitación | 4 000 |
-| **Total** | **63 800** |
+| **Total** | **58 800** |
 
 Operación y mantenimiento: 3 000 USD al año. La planta de respaldo (grupo de 110 kW, transferencia, tanque y UPS)
 es una inversión aparte, que el edificio suele tener ya; el EMS sólo necesita leer su estado.

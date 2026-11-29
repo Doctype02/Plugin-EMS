@@ -251,7 +251,7 @@ def generar(cfg: dict) -> tuple[str, dict]:
                        if (ap := m.get("arranque_por_planta")) else None), "entry": num(o["hora_entrada"]), "exit": num(o["hora_salida"]),
         "luxTarget": num(m["lux_objetivo"]), "comfortMax": num(m["confort_max_c"]), "comfortMin": num(m["confort_min_c"]),
         "serverAlarm": num(m["alarma_servidor_c"]), "drMarginC": num(m["dr_margen_confort_c"]),
-        "drHysteresisKw": num(m["dr_histeresis_kw"]), "plugsUnoccupied": num(m["equipos_desocupado_ems"]),
+        "drHysteresisKw": num(m["dr_histeresis_kw"]),
         "absenteeism": num(o.get("ausentismo", 0.08)), "noise": num(o.get("ruido", 0.1)),
     }
     tariff = {

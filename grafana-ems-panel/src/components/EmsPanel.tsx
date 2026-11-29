@@ -73,7 +73,8 @@ import {
   togglePlay,
 } from 'building/clock';
 import { SimEvent } from 'building/events';
-import { DemoState, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
+import { DemoState, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
+import { DEMO_CHANNEL } from './SimSyncBar';
 import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
 import { useStatusColors } from './useStatusColors';
 import { useElementSize } from './useElementSize';
@@ -454,6 +455,8 @@ export const EmsPanel: React.FC<Props> = (props) => {
   const syncLoaded = useRef(false);
   const syncSkip = useRef(false);
   const syncLast = useRef(0);
+  // mientras se guarda un cambio del operador no se aplica lo que se lee del servidor (traería el estado anterior)
+  const syncBusyUntil = useRef(0);
   const applyRemote = useRef<(s: DemoState) => void>(() => undefined);
   const applyRemoteNow = (s: DemoState) => {
     syncSkip.current = true;
@@ -481,7 +484,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           if (!alive) {
             return;
           }
-          if (s && s.updatedAt > syncLast.current) {
+          if (s && s.updatedAt > syncLast.current && wallNow() > syncBusyUntil.current) {
             applyRemote.current(s);
           }
           syncLoaded.current = true;
@@ -511,13 +514,27 @@ export const EmsPanel: React.FC<Props> = (props) => {
       return;
     }
     const timer = setTimeout(() => {
-      pushDemo(syncUrl, { clock: clockState, opts: sim, user: config?.bootData?.user?.login })
+      const st = { clock: clockState, opts: sim, user: config?.bootData?.user?.login };
+      syncBusyUntil.current = wallNow() + 15_000;
+      pushDemo(syncUrl, st, 15_000)
         .then((at) => {
-          syncLast.current = at;
+          syncLast.current = Math.max(syncLast.current, at);
+          syncBusyUntil.current = wallNow() + 1000;
           setSyncState('ok');
+          // aviso inmediato a Tiempo real, Zonas y Alarmas abiertos en otras pestañas
+          try {
+            const ch = new BroadcastChannel(DEMO_CHANNEL);
+            ch.postMessage(demoToJson({ ...st, updatedAt: at }));
+            ch.close();
+          } catch {
+            /* sin BroadcastChannel: lo recogen por sondeo */
+          }
         })
-        .catch(() => setSyncState('error'));
-    }, 600);
+        .catch(() => {
+          syncBusyUntil.current = 0;
+          setSyncState('error');
+        });
+    }, 250);
     return () => clearTimeout(timer);
   }, [syncUrl, clockState, sim]);
   // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro

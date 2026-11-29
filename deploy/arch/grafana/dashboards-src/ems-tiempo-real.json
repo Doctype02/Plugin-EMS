@@ -115,7 +115,8 @@
         },
         "query": "import \"array\"\nimport \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nr = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\nt = if length(arr: r) > 0 then time(v: int(v: r[0]) * 1000000) else now()\narray.from(rows: [{_value: string(v: date.truncate(t: t, unit: 1d))}])",
         "definition": "",
-        "skipUrlSync": true,
+        "skipUrlSync": false,
+        "allowCustomValue": true,
         "current": {},
         "options": []
       },
@@ -131,7 +132,8 @@
         },
         "query": "import \"array\"\nimport \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nr = from(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and r._field == \"t_sim_ms\")\n  |> last()\n  |> findColumn(fn: (key) => true, column: \"_value\")\nt = if length(arr: r) > 0 then time(v: int(v: r[0]) * 1000000) else now()\narray.from(rows: [{_value: string(v: date.add(d: 1s, to: t))}])",
         "definition": "",
-        "skipUrlSync": true,
+        "skipUrlSync": false,
+        "allowCustomValue": true,
         "current": {},
         "options": []
       }
@@ -183,57 +185,24 @@
     },
     {
       "id": 90,
-      "type": "stat",
-      "title": "Qué se está simulando",
-      "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Todos los datos de este dashboard son los de esa simulación: si cambias el día o la hora en el 3D, aquí cambian también.",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
+      "type": "doctype02-ems-panel",
+      "title": "",
+      "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Mantiene este dashboard sincronizado: al cambiar el día o la hora en el 3D, todas las gráficas se actualizan al momento.",
       "gridPos": {
         "x": 0,
         "y": 1,
         "w": 24,
         "h": 3
       },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\ndias = [\"domingo\", \"lunes\", \"martes\", \"miércoles\", \"jueves\", \"viernes\", \"sábado\"]\np2 = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\n\nfrom(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and (r._field == \"t_sim_ms\" or r._field == \"velocidad\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      t = time(v: int(v: r.t_sim_ms) * 1000000)\n      vel = if r.velocidad == 1.0 then \"velocidad real\" else if r.velocidad == 0.0 then \"en pausa\" else if r.velocidad == 60.0 then \"1 min/s\" else if r.velocidad == 600.0 then \"10 min/s\" else if r.velocidad == 3600.0 then \"1 h/s\" else \"×\" + string(v: int(v: r.velocidad))\n      return {_time: r._time, \"Simulación del Edificio 3D\": dias[date.weekDay(t: t)] + \" \" + p2(n: date.monthDay(t: t)) + \"/\" + p2(n: date.month(t: t)) + \"/\" + string(v: date.year(t: t)) + \" · \" + p2(n: date.hour(t: t)) + \":\" + p2(n: date.minute(t: t)) + \" · \" + vel}\n  })\n"
-        }
-      ],
+      "options": {
+        "mode": "sincronizacion",
+        "controlUrl": "http://{host}:1880/ems/control"
+      },
       "fieldConfig": {
-        "defaults": {
-          "noValue": "Sin datos de la simulación",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#73BF69"
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "/^Simulación/",
-          "values": false
-        },
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "textMode": "value",
-        "orientation": "auto",
-        "wideLayout": true,
-        "text": {
-          "valueSize": 28
-        }
-      }
+      "targets": []
     },
     {
       "type": "gauge",

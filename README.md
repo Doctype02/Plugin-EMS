@@ -12,7 +12,7 @@ Qué incluye:
 - **Gemelo digital** del edificio validado contra EnergyPlus (ASHRAE Guideline 14): modelo térmico de aire y
   masa por zona, compresores inverter con rampa y pico de arranque, medidor trifásico con las tres líneas.
 - **EMS por reglas** (19 reglas, idénticas en Python y Node-RED): horario y ocupación, encendido escalonado por
-  planta, rampa de consigna, luz natural, corte de standby, límite de demanda, protecciones y modo emergencia.
+  planta, rampa de consigna, luz natural, apagado de luces en zonas vacías, límite de demanda, protecciones y modo emergencia.
 - **Planta de respaldo**: generador diésel de 110 kW con transferencia automática, UPS de los servidores y
   paneles solares en paralelo durante un corte, con toma de carga escalonada.
 - **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): seis dashboards con pestañas y un panel 3D propio.
@@ -195,7 +195,8 @@ Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 21 7
 demanda de 131,6 y 129,7 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
-los ventiladores encendidos), del setpoint de 24 °C con ocupación, del apagado de luces y del corte de standby.
+los ventiladores encendidos), del setpoint de 24 °C con ocupación, y del apagado de luces. Los enchufes no se regulan (siguen su horario de uso con y sin EMS; sólo se cortan en
+contingencia, con la planta de respaldo).
 
 **Encendido de la mañana.** El EMS enciende el VRF de una planta cada 15 minutos (PB 7:00, P1 7:15, P2 7:30,
 P3 7:45, P4 8:00), sin pasillos ni baños, y de 6:00 a 8:00 no actúan las reglas de temperatura

@@ -2467,67 +2467,28 @@
         "kind": "Panel",
         "spec": {
           "id": 90,
-          "title": "Qué se está simulando",
-          "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Todos los datos de este dashboard son los de esa simulación: si cambias el día o la hora en el 3D, aquí cambian también.",
+          "title": "",
+          "description": "Día, hora y velocidad de la simulación elegida en el Edificio 3D. Mantiene este dashboard sincronizado: al cambiar el día o la hora en el 3D, todas las gráficas se actualizan al momento.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
             "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\ndias = [\"domingo\", \"lunes\", \"martes\", \"miércoles\", \"jueves\", \"viernes\", \"sábado\"]\np2 = (n) => if n < 10 then \"0\" + string(v: n) else string(v: n)\n\nfrom(bucket: \"ems\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"reloj\" and r.escenario == \"live\" and (r._field == \"t_sim_ms\" or r._field == \"velocidad\"))\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      t = time(v: int(v: r.t_sim_ms) * 1000000)\n      vel = if r.velocidad == 1.0 then \"velocidad real\" else if r.velocidad == 0.0 then \"en pausa\" else if r.velocidad == 60.0 then \"1 min/s\" else if r.velocidad == 600.0 then \"10 min/s\" else if r.velocidad == 3600.0 then \"1 h/s\" else \"×\" + string(v: int(v: r.velocidad))\n      return {_time: r._time, \"Simulación del Edificio 3D\": dias[date.weekDay(t: t)] + \" \" + p2(n: date.monthDay(t: t)) + \"/\" + p2(n: date.month(t: t)) + \"/\" + string(v: date.year(t: t)) + \" · \" + p2(n: date.hour(t: t)) + \":\" + p2(n: date.minute(t: t)) + \" · \" + vel}\n  })\n"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
+              "queries": [],
               "transformations": [],
               "queryOptions": {}
             }
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "stat",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "/^Simulación/",
-                  "values": false
-                },
-                "text": {
-                  "valueSize": 28
-                },
-                "textMode": "value",
-                "wideLayout": true
+                "controlUrl": "http://{host}:1880/ems/control",
+                "mode": "sincronizacion"
               },
               "fieldConfig": {
-                "defaults": {
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos de la simulación"
-                },
+                "defaults": {},
                 "overrides": []
               }
             }
@@ -2935,7 +2896,7 @@
           "label": "dia0",
           "hide": "hideVariable",
           "refresh": "onTimeRangeChanged",
-          "skipUrlSync": true,
+          "skipUrlSync": false,
           "query": {
             "kind": "DataQuery",
             "group": "influxdb",
@@ -2967,7 +2928,7 @@
           "label": "ahora",
           "hide": "hideVariable",
           "refresh": "onTimeRangeChanged",
-          "skipUrlSync": true,
+          "skipUrlSync": false,
           "query": {
             "kind": "DataQuery",
             "group": "influxdb",

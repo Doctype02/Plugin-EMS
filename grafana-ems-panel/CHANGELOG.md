@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0
+
+- **Tiempo real, Zonas y Alarmas siempre sincronizados con el Edificio 3D**: modo «Sincronización» del panel (la
+  franja «Qué se está simulando»). El 3D avisa al instante a las demás pestañas del navegador (BroadcastChannel) y
+  la franja consulta además el estado guardado cada 3 s; al cambiar el día o la hora fija las variables del
+  dashboard y todas las gráficas vuelven a consultar enseguida, aunque la pestaña esté en segundo plano.
+- **Los enchufes no se regulan**: sin corte por vacancia, sin recorte por demanda y sin control manual; siguen su
+  horario de uso con y sin EMS. Sólo se cortan en contingencia (tablero de emergencia con la planta).
+
 ## 1.9.1
 
 - La insignia dice «Conectando…» mientras el panel carga la simulación guardada (antes decía «Simulado»).

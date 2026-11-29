@@ -42,9 +42,10 @@ array.from(rows: [{_value: string(v: %s)}])"""
 def variables():
     """Variables ocultas con el día simulado: se consultan una vez por refresco (no en cada panel)."""
     def var(nombre, expr):
+        # skipUrlSync False + allowCustomValue: el panel de sincronización las fija por la URL al instante
         return {"type": "query", "name": nombre, "label": nombre, "hide": 2, "refresh": 2,
                 "datasource": {"type": "influxdb", "uid": "ems-influx"}, "query": VAR_Q % expr,
-                "definition": "", "skipUrlSync": True, "current": {}, "options": []}
+                "definition": "", "skipUrlSync": False, "allowCustomValue": True, "current": {}, "options": []}
     return [var("dia0", "date.truncate(t: t, unit: 1d)"), var("ahora", "date.add(d: 1s, to: t)")]
 
 

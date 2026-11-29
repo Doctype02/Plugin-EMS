@@ -270,8 +270,8 @@ class Controlador:
            capacidad a las zonas que piden frío en orden de urgencia (T − setpoint); las demás quedan
            forzadas a 0 este paso. Zonas a menos de `dr_margen_confort_c` del límite de confort siempre
            reciben frío (el confort tiene prioridad sobre el límite de demanda).
-        2. Si la demanda de 15 min aún supera el límite: deslastre de iluminación y enchufes no críticos
-           (con histéresis de salida de `dr_histeresis_kw` durante 3 pasos).
+        2. Si la demanda de 15 min aún supera el límite: deslastre de iluminación no crítica (con histéresis de
+           salida de `dr_histeresis_kw` durante 3 pasos). Los enchufes no se regulan.
         """
         e_cfg = self.cfg["edificio"]
         banda = self.e["banda_histeresis_c"]
@@ -345,8 +345,6 @@ class Controlador:
                     continue
                 if "luces_nivel" in c:
                     c["luces_nivel"] = round(c["luces_nivel"] * self.e["dr_luces_nivel"], 3)
-                if "equipos_nivel" in c:
-                    c["equipos_nivel"] = min(c["equipos_nivel"], self.e["dr_equipos_nivel"])
 
 
 class Baseline(Controlador):
@@ -391,7 +389,7 @@ class Reglas(Controlador):
                 luces = float(np.clip((self.e["lux_objetivo"] - lux_dia) / LUX_ARTIFICIAL, 0.1, 1.0))
                 luces, equipos = round(round(luces / 0.05) * 0.05, 2), 1.0
             else:
-                luces, equipos = self.e["luces_desocupado_ems"], self.e["equipos_desocupado_ems"]
+                luces, equipos = self.e["luces_desocupado_ems"], 1.0   # los enchufes no se regulan
                 r["standby"] += 1
             return {"hvac_enable": en, "setpoint_c": sp, "ventilacion": "dcv", "luces_nivel": luces, "equipos_nivel": equipos}
         if z["ocupado"]:
@@ -430,7 +428,7 @@ class Reglas(Controlador):
                 r["luz_natural"] += 1
         else:
             luces = self.e["luces_desocupado_ems"]
-            equipos = self.e["equipos_desocupado_ems"]
+            equipos = 1.0   # los enchufes no se regulan (sólo se apagan las luces)
             r["standby"] += 1
         vent = "dcv"
         if z["temp_c"] < self.e["confort_min_c"] + 1.0:

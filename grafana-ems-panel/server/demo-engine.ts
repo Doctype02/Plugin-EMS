@@ -422,7 +422,10 @@ export function main() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let rebuild = true;
 
-  const tick = async () => {
+  // los pasos se ejecutan en cadena, de uno en uno: si llega un cambio mientras se escribe el anterior, se aplica
+  // después (si no, una escritura vieja podría terminar tras el borrado del cambio nuevo y dejar datos de más)
+  let chain: Promise<void> = Promise.resolve();
+  const step = async () => {
     clearTimeout(timer);
     try {
       const t = simNow(state.clock, Date.now());
@@ -434,8 +437,10 @@ export function main() {
         // el operador cambió algo: se rehace el día simulado completo (hasta la hora simulada) y se borra lo que
         // quedara de un estado anterior más adelante en ese día
         rebuild = false;
+        const t1 = Date.now();
         await deleteSim(t + 1000, dayStart(t) + 86_400_000);
         lines.push(...dayLines(t, state.opts));
+        console.log(`[demo] día rehecho hasta ${new Date(t - 5 * 3_600_000).toISOString().slice(0, 16)} (${lines.length} líneas, ${Date.now() - t1} ms)`);
         seen.clear();
       } else {
         const snap = simulate(t, state.opts);
@@ -449,8 +454,10 @@ export function main() {
     } catch (e) {
       console.error('[demo] paso fallido:', e);
     }
-    timer = setTimeout(tick, writeEveryMs(state.clock));
+    clearTimeout(timer);
+    timer = setTimeout(() => void tick(), writeEveryMs(state.clock));
   };
+  const tick = (): Promise<void> => (chain = chain.then(step, step));
 
   const server = http.createServer((req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -477,8 +484,12 @@ export function main() {
           state = { ...next, updatedAt: Date.now() };
           save(state);
           rebuild = true;
-          res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, updatedAt: state.updatedAt }));
-          void tick(); // el cambio se escribe enseguida
+          // se responde cuando el día simulado ya está escrito: el aviso del panel a «Tiempo real» llega con los
+          // datos listos
+          const at = state.updatedAt;
+          void tick().then(() =>
+            res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, updatedAt: at }))
+          );
         } catch (e) {
           res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: false, mensaje: String(e) }));
         }
