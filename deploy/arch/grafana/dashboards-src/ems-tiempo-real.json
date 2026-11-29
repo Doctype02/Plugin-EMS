@@ -1296,6 +1296,313 @@
       "id": 13
     },
     {
+      "type": "timeseries",
+      "title": "Las 3 líneas: corriente por fase (L1, L2, L3)",
+      "description": "Corriente de cada línea en el medidor general de la acometida (importación de red, 480 V). Los paneles solares restan por igual a las tres líneas; luces y enchufes son monofásicos y producen el desbalance. En un corte la acometida queda en 0 A.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"i_l1_a\" or r._field == \"i_l2_a\" or r._field == \"i_l3_a\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 14,
+        "h": 8
+      },
+      "id": 50,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "amp",
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": 1800000,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "barAlignment": 0,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineStyle": {
+              "fill": "solid"
+            }
+          },
+          "noValue": "Esperando datos (se registran cada 5 min)",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "i_l1_a"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 1 (L1)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "i_l2_a"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 2 (L2)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "i_l3_a"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 3 (L3)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "last"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Tensión de las 3 líneas (fase–neutro)",
+      "description": "Tensión de cada línea de la acometida respecto al neutro (nominal 277 V). Baja ligeramente al subir la importación; 0 V durante un corte.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"v_l1_v\" or r._field == \"v_l2_v\" or r._field == \"v_l3_v\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "gridPos": {
+        "x": 14,
+        "y": 79,
+        "w": 10,
+        "h": 8
+      },
+      "id": 51,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "decimals": 1,
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "pointSize": 4,
+            "spanNulls": 1800000,
+            "axisPlacement": "auto",
+            "axisLabel": "",
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "barAlignment": 0,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineStyle": {
+              "fill": "solid"
+            }
+          },
+          "noValue": "Esperando datos (se registran cada 5 min)",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "v_l1_v"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 1 (L1)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#3987e5"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "v_l2_v"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 2 (L2)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d95926"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "v_l3_v"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Línea 3 (L3)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#199e70"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": [
+            "last"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
       "type": "table",
       "title": "Últimas alarmas",
       "description": "Las alarmas más recientes del rango de tiempo, la primera es la última.",
@@ -1315,7 +1622,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 87,
         "w": 12,
         "h": 7
       },
@@ -1489,7 +1796,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 79,
+        "y": 87,
         "w": 12,
         "h": 7
       },
@@ -1535,7 +1842,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 86,
+        "y": 94,
         "w": 24,
         "h": 1
       },
@@ -1637,7 +1944,7 @@
           "id": 16,
           "gridPos": {
             "x": 0,
-            "y": 87,
+            "y": 95,
             "w": 5,
             "h": 3
           }
@@ -1723,7 +2030,7 @@
           "id": 17,
           "gridPos": {
             "x": 5,
-            "y": 87,
+            "y": 95,
             "w": 5,
             "h": 3
           }
@@ -1791,7 +2098,7 @@
           "id": 18,
           "gridPos": {
             "x": 10,
-            "y": 87,
+            "y": 95,
             "w": 5,
             "h": 3
           }
@@ -1866,7 +2173,7 @@
           "id": 19,
           "gridPos": {
             "x": 15,
-            "y": 87,
+            "y": 95,
             "w": 5,
             "h": 3
           }
@@ -1934,7 +2241,7 @@
           "id": 20,
           "gridPos": {
             "x": 20,
-            "y": 87,
+            "y": 95,
             "w": 4,
             "h": 3
           }
@@ -1950,7 +2257,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 90,
+            "y": 98,
             "w": 12,
             "h": 9
           },
@@ -2226,7 +2533,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 90,
+            "y": 98,
             "w": 12,
             "h": 9
           },
@@ -2524,7 +2831,7 @@
           "id": 23,
           "gridPos": {
             "x": 0,
-            "y": 99,
+            "y": 107,
             "w": 6,
             "h": 8
           }
@@ -2549,7 +2856,7 @@
           ],
           "gridPos": {
             "x": 6,
-            "y": 99,
+            "y": 107,
             "w": 6,
             "h": 8
           },
@@ -2663,7 +2970,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 99,
+            "y": 107,
             "w": 6,
             "h": 8
           },
@@ -2777,7 +3084,7 @@
           ],
           "gridPos": {
             "x": 18,
-            "y": 99,
+            "y": 107,
             "w": 6,
             "h": 8
           },
@@ -2891,7 +3198,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 107,
+            "y": 115,
             "w": 8,
             "h": 8
           },
@@ -3006,7 +3313,7 @@
           ],
           "gridPos": {
             "x": 8,
-            "y": 107,
+            "y": 115,
             "w": 8,
             "h": 8
           },
@@ -3119,7 +3426,7 @@
           ],
           "gridPos": {
             "x": 16,
-            "y": 107,
+            "y": 115,
             "w": 8,
             "h": 8
           },
