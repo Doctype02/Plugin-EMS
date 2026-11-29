@@ -23,6 +23,12 @@ const aviso = css`
   font-weight: 500;
 `;
 
+/** Hora simulada de la variable `ahora` del dashboard (sólo existe en los dashboards del día simulado). */
+function horaSimulada(v: string): number | undefined {
+  const t = v && !v.includes('$') ? Date.parse(v) : NaN;
+  return Number.isFinite(t) ? t : undefined;
+}
+
 /** Punto de entrada del panel: el edificio 3D, la franja de sincronización o una gráfica. */
 export const EmsRoot: React.FC<PanelProps<EmsOptions>> = (props) => {
   const nueva = useNewVersion();
@@ -30,7 +36,13 @@ export const EmsRoot: React.FC<PanelProps<EmsOptions>> = (props) => {
     props.options.mode === 'sincronizacion' ? (
       <SimSyncBar controlUrl={props.options.controlUrl} />
     ) : props.options.mode === 'grafica' ? (
-      <ChartPanel frames={props.data.series} width={props.width} height={props.height} options={props.options} />
+      <ChartPanel
+        frames={props.data.series}
+        width={props.width}
+        height={props.height}
+        options={props.options}
+        now={horaSimulada(props.replaceVariables('${ahora}'))}
+      />
     ) : (
       <EmsPanel {...props} />
     );

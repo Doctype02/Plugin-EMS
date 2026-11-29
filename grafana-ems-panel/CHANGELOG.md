@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.12.0
+
+- Gráficas más claras: eje y con valores redondos y la unidad encima; marca «ahora» con el pronóstico sombreado
+  en las gráficas del día; cuadro emergente con todos los valores al pasar el cursor; la línea base rayada en las
+  barras; relleno suave del consumo real, los paneles y la irradiación; leyenda más grande que oculta o muestra
+  cada serie al hacer clic.
+
 ## 1.11.2
 
 - Gráficas: marcas del eje de tiempo cada 3 h (día) o cada mes (año), sin etiquetas repetidas.

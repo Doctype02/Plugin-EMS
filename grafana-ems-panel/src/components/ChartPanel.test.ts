@@ -30,3 +30,12 @@ describe('marcas del eje de tiempo', () => {
     expect(y).toHaveLength(11);
   });
 });
+
+describe('eje y con marcas redondas', () => {
+  it('usa pasos de 1, 2, 2,5 o 5 × 10ⁿ', () => {
+    const { niceTicks } = jest.requireActual('./ChartPanel');
+    expect(niceTicks(138)).toEqual([0, 50, 100, 150]);
+    expect(niceTicks(17.4)).toEqual([0, 5, 10, 15, 20]);
+    expect(niceTicks(524)).toEqual([0, 200, 400, 600]);
+  });
+});

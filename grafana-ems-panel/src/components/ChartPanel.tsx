@@ -6,8 +6,9 @@
  * Datos (cualquier consulta): un campo de tiempo o de texto (eje x) y campos numéricos (series).
  *  - «Grupo · Parte»   → barras apiladas por grupo (p. ej. «Línea base · HVAC», «Con EMS · HVAC»).
  *  - «Serie [etiqueta]» → texto que se escribe dentro de la barra (o del grupo) «Serie».
- *  - En líneas, una serie cuyo nombre empieza por «Demanda máx» se dibuja como línea discontinua de referencia,
- *    y las que contienen «pronóstico» o «base» van discontinuas.
+ *  - En líneas, «Demanda máx…» es una línea de referencia discontinua, y las series con «pronóstico» o «base» van
+ *    discontinuas; «Consumo real», «Paneles» e «Irradiación» llevan relleno suave.
+ * Con `now` (hora simulada) se marca el instante y se sombrea lo que aún es pronóstico.
  */
 import React, { useMemo, useState } from 'react';
 import { DataFrame, FieldType, GrafanaTheme2 } from '@grafana/data';
@@ -31,16 +32,17 @@ interface Series {
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const OFF = 5 * 3_600_000; // Panamá
 
+// colores por significado: red morada, paneles ámbar, EMS azul, base gris, evitado verde
 const COLORS: Array<[RegExp, string]> = [
   [/demanda/i, '#F2495C'],
-  [/base/i, '#8E8E8E'],
+  [/evitad/i, '#73BF69'],
+  [/base/i, '#9AA0A6'],
   [/pron/i, '#8AB8FF'],
   [/paneles|solar|fv/i, '#E8B10C'],
-  [/red/i, '#A352CC'],
+  [/red/i, '#B877D9'],
   [/hvac|climat/i, '#36A2B5'],
-  [/ilumin|luces/i, '#D6B656'],
-  [/equipo|enchuf|carga/i, '#7C8AA5'],
-  [/co2|co₂/i, '#73BF69'],
+  [/ilumin|luces/i, '#F2CC0C'],
+  [/equipo|enchuf|carga/i, '#8E9AAF'],
   [/irrad/i, '#FF9830'],
   [/ems|real|consumo/i, '#5794F2'],
 ];
@@ -96,17 +98,48 @@ export function readSeries(frames: DataFrame[]): {
   return { xs: ordered, series, labels, time };
 }
 
+/** Marcas «redondas» del eje y (pasos de 1, 2, 2,5 o 5 × 10ⁿ) hasta cubrir `max`. */
+export function niceTicks(max: number, target = 4): number[] {
+  if (!(max > 0)) {
+    return [0, 1];
+  }
+  const raw = max / target;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = 0; v <= max + step * 0.999; v += step) {
+    out.push(Math.round(v * 1e6) / 1e6);
+  }
+  return out;
+}
+
 const fmt = (v: number, d = 0) => v.toLocaleString('es-PA', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function timeLabel(t: number, span: number): string {
   const l = new Date(t - OFF);
   if (span <= 2.5 * 86_400_000) {
-    return `${String(l.getUTCHours()).padStart(2, '0')}:00`;
+    return `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`;
   }
   if (span <= 70 * 86_400_000) {
     return `${l.getUTCDate()}/${l.getUTCMonth() + 1}`;
   }
   return MESES[l.getUTCMonth()];
+}
+
+function tooltipTitle(x: string | number, span: number, time: boolean, bars: boolean): string {
+  if (!time) {
+    return String(x);
+  }
+  const t = Number(x);
+  const l = new Date(t - OFF);
+  if (span <= 2.5 * 86_400_000) {
+    const h = l.getUTCHours();
+    return bars ? `${String(h).padStart(2, '0')}:00 – ${String(h + 1).padStart(2, '0')}:00` : timeLabel(t, span);
+  }
+  if (span > 70 * 86_400_000 && bars) {
+    return `${MESES[l.getUTCMonth()]} ${l.getUTCFullYear()}`;
+  }
+  return `${l.getUTCDate()} ${MESES[l.getUTCMonth()]}`;
 }
 
 /** Marcas del eje de tiempo repartidas por tiempo (no por puntos): cada 3 h en un día, semanas o meses. */
@@ -141,39 +174,51 @@ interface Props {
   width: number;
   height: number;
   options: ChartOptions;
+  /** Hora simulada (ms): se marca y se sombrea lo que aún es pronóstico. */
+  now?: number;
 }
 
-export const ChartPanel: React.FC<Props> = ({ frames, width, height, options }) => {
+export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, now }) => {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
-  const [hover, setHover] = useState<number | undefined>();
+  const [hover, setHover] = useState<{ i: number; px: number; py: number } | undefined>();
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
   const data = useMemo(() => readSeries(frames), [frames]);
   const kind = options.chartKind ?? 'lineas';
+  const bars = kind === 'barras';
   const unit = options.yUnit ?? '';
   const dec = options.decimals ?? 0;
-  const { xs, series, labels, time } = data;
-  if (!xs.length || !series.length) {
+  const { xs, labels, time } = data;
+  if (!xs.length || !data.series.length) {
     return <div className={styles.empty}>Sin datos</div>;
   }
-  const legendH = 22;
-  const pad = { l: 56, r: 12, t: 10, b: 26 };
-  const W = Math.max(width, 200);
-  const H = Math.max(height - legendH, 120);
-  const iw = W - pad.l - pad.r;
-  const ih = H - pad.t - pad.b;
+  const visible = (s: Series) => !hidden.has(s.name) && !hidden.has(s.name.split(' · ')[1] ?? '');
+  const series = data.series.filter(visible);
 
   // grupos de barras: «Grupo · Parte» se apila dentro del grupo
   const groups: Array<{ name: string; parts: Series[] }> = [];
   for (const s of series) {
     const [g, part] = s.name.includes(' · ') ? s.name.split(' · ') : [s.name, undefined];
-    const grp = groups.find((x) => x.name === g) ?? (groups.push({ name: g, parts: [] }), groups[groups.length - 1]);
+    let grp = groups.find((x) => x.name === g);
+    if (!grp) {
+      grp = { name: g, parts: [] };
+      groups.push(grp);
+    }
     grp.parts.push(part ? { ...s, name: part } : s);
   }
-  const partNames = [...new Set(groups.flatMap((g) => g.parts.map((p) => p.name)))];
-  const stacked = groups.some((g) => g.parts.length > 1);
+  const allParts = [...new Set(data.series.map((s) => s.name.split(' · ')[1]).filter(Boolean) as string[])];
+  const stacked = allParts.length > 0;
+  const groupNames = [...new Set(data.series.map((s) => s.name.split(' · ')[0]))];
+
+  const legendH = 26;
+  const pad = { l: 52, r: 14, t: 22, b: 24 };
+  const W = Math.max(width, 200);
+  const H = Math.max(height - legendH, 120);
+  const iw = W - pad.l - pad.r;
+  const ih = H - pad.t - pad.b;
 
   let yMax = 0;
-  if (kind === 'barras') {
+  if (bars) {
     for (const x of xs) {
       for (const g of groups) {
         yMax = Math.max(
@@ -187,22 +232,23 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options }) 
       s.points.forEach((v) => (yMax = Math.max(yMax, v)));
     }
   }
-  yMax = yMax > 0 ? yMax * 1.1 : 1;
-  const sy = (v: number) => pad.t + ih - (v / yMax) * ih;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((k) => k * yMax);
+  const ticks = niceTicks(yMax || 1);
+  const top = ticks[ticks.length - 1];
+  const sy = (v: number) => pad.t + ih - (v / top) * ih;
 
   const tMin = time ? Number(xs[0]) : 0;
   const tMax = time ? Number(xs[xs.length - 1]) : 0;
   const span = Math.max(tMax - tMin, 1);
   const n = xs.length;
   const sx = (i: number) =>
-    kind === 'barras'
+    bars
       ? pad.l + ((i + 0.5) / n) * iw
       : time
         ? pad.l + ((Number(xs[i]) - tMin) / span) * iw
         : pad.l + (i / Math.max(n - 1, 1)) * iw;
-  const xLabel = (i: number) => (time ? timeLabel(Number(xs[i]), span) : String(xs[i]));
+  const sxT = (t: number) => pad.l + ((t - tMin) / span) * iw;
   const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / 60))));
+  const xLabel = (i: number) => (time ? timeLabel(Number(xs[i]), span) : String(xs[i]));
 
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -216,162 +262,282 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options }) 
         best = i;
       }
     }
-    setHover(best);
+    setHover({ i: best, px: e.clientX - r.left, py: e.clientY - r.top });
   };
 
-  const legendItems = kind === 'barras' && stacked ? partNames : series.map((s) => s.name);
+  const ink = theme.colors.text.primary;
   const ink2 = theme.colors.text.secondary;
+  const grid = theme.colors.border.weak;
+  const nowX = now !== undefined && time && !bars && now > tMin && now < tMax ? sxT(now) : undefined;
+  const toggle = (name: string) =>
+    setHidden((h) => {
+      const s = new Set(h);
+      if (s.has(name)) {
+        s.delete(name);
+      } else {
+        s.add(name);
+      }
+      return s;
+    });
+
+  // filas del cuadro emergente
+  let tipRows: Array<{ name: string; color: string; value: number; energy?: boolean }> = [];
+  if (hover) {
+    const x = xs[hover.i];
+    if (bars) {
+      for (const g of groups) {
+        const total = g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0);
+        tipRows.push({ name: g.name, color: stacked ? 'transparent' : colorFor(g.name, 0), value: total });
+        if (g.parts.length > 1) {
+          g.parts.forEach((p, pi) =>
+            tipRows.push({ name: `   ${p.name}`, color: colorFor(p.name, pi), value: p.points.get(x) ?? 0 })
+          );
+        }
+        const lbl = labels.get(g.name)?.points.get(x);
+        if (lbl !== undefined) {
+          tipRows.push({ name: '   energía consumida', color: 'transparent', value: lbl, energy: true });
+        }
+      }
+    } else {
+      tipRows = series
+        .map((s, si) => ({ name: s.name, color: colorFor(s.name, si), value: s.points.get(x) ?? NaN }))
+        .filter((r) => Number.isFinite(r.value))
+        .sort((a, b) => b.value - a.value);
+    }
+  }
 
   return (
     <div className={styles.box}>
-      <svg width={W} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(undefined)} role="img">
-        {ticks.map((v) => (
-          <g key={v}>
-            <line x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} stroke={theme.colors.border.weak} />
-            <text x={pad.l - 6} y={sy(v) + 4} textAnchor="end" fontSize={11} fill={ink2}>
-              {fmt(v, v < 10 && yMax < 20 ? 1 : 0)}
-            </text>
-          </g>
-        ))}
-        <text x={4} y={pad.t + 8} fontSize={11} fill={ink2}>
-          {unit}
-        </text>
-        {kind === 'lineas' && time
-          ? timeTicks(tMin, tMax).map((t) => (
-              <text
-                key={t}
-                x={pad.l + ((t - tMin) / span) * iw}
-                y={H - 8}
-                textAnchor="middle"
-                fontSize={11}
-                fill={ink2}
-              >
-                {timeLabel(t, span)}
+      <div className={styles.plot}>
+        <svg width={W} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(undefined)} role="img">
+          <defs>
+            <pattern id="ems-rayado" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(0,0,0,0.38)" strokeWidth="2" />
+            </pattern>
+          </defs>
+          {/* unidad sobre el eje, sin tapar los números */}
+          <text x={pad.l - 6} y={12} textAnchor="end" fontSize={11} fill={ink2}>
+            {unit}
+          </text>
+          {ticks.map((v) => (
+            <g key={v}>
+              <line x1={pad.l} x2={W - pad.r} y1={sy(v)} y2={sy(v)} stroke={grid} />
+              <text x={pad.l - 6} y={sy(v) + 4} textAnchor="end" fontSize={11} fill={ink2}>
+                {fmt(v, top < 5 ? 1 : 0)}
               </text>
-            ))
-          : xs.map((_, i) =>
-              i % every === 0 ? (
-                <text key={i} x={sx(i)} y={H - 8} textAnchor="middle" fontSize={11} fill={ink2}>
-                  {xLabel(i)}
+            </g>
+          ))}
+          {nowX !== undefined && (
+            <rect x={nowX} y={pad.t} width={Math.max(0, W - pad.r - nowX)} height={ih} fill={ink} opacity={0.045} />
+          )}
+          {!bars && time
+            ? timeTicks(tMin, tMax).map((t) => (
+                <text key={t} x={sxT(t)} y={H - 7} textAnchor="middle" fontSize={11} fill={ink2}>
+                  {timeLabel(t, span)}
                 </text>
-              ) : null
-            )}
+              ))
+            : xs.map((_, i) =>
+                i % every === 0 ? (
+                  <text key={i} x={sx(i)} y={H - 7} textAnchor="middle" fontSize={11} fill={ink2}>
+                    {xLabel(i)}
+                  </text>
+                ) : null
+              )}
 
-        {kind === 'barras' &&
-          xs.map((x, i) => {
-            const slot = iw / n;
-            const gw = Math.max(2, (slot * 0.8) / groups.length);
-            return groups.map((g, gi) => {
-              const x0 = pad.l + i * slot + slot * 0.1 + gi * gw;
-              let acc = 0;
-              const total = g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0);
-              const lbl = labels.get(g.name)?.points.get(x);
-              const opacity = gi === 0 && groups.length > 1 ? 0.55 : 1;
+          {bars &&
+            xs.map((x, i) => {
+              const slot = iw / n;
+              const gw = Math.max(2, (slot * 0.82) / Math.max(groups.length, 1));
+              const active = hover?.i === i;
+              return groups.map((g, gi) => {
+                const x0 = pad.l + i * slot + slot * 0.09 + gi * gw;
+                let acc = 0;
+                const total = g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0);
+                const lbl = labels.get(g.name)?.points.get(x);
+                // la línea base va rayada para distinguirla del EMS
+                const base = groups.length > 1 && /base/i.test(g.name);
+                return (
+                  <g key={`${i}-${gi}`} opacity={hover && !active ? 0.7 : 1}>
+                    {g.parts.map((p, pi) => {
+                      const v = p.points.get(x) ?? 0;
+                      const y1 = sy(acc + v);
+                      const y0 = sy(acc);
+                      acc += v;
+                      const c = stacked ? colorFor(p.name, pi) : colorFor(g.name, gi);
+                      const h = Math.max(0, y0 - y1);
+                      const w = Math.max(1, gw - 1.5);
+                      return (
+                        <g key={pi}>
+                          <rect x={x0} y={y1} width={w} height={h} fill={c} />
+                          {base && <rect x={x0} y={y1} width={w} height={h} fill="url(#ems-rayado)" />}
+                        </g>
+                      );
+                    })}
+                    {lbl !== undefined && gw >= 10 && sy(0) - sy(total) > 34 && (
+                      <text
+                        x={x0 + gw / 2}
+                        y={sy(total) + 5}
+                        transform={`rotate(90 ${x0 + gw / 2} ${sy(total) + 5})`}
+                        fontSize={Math.min(10.5, gw - 3)}
+                        fill="#fff"
+                        fillOpacity={0.95}
+                        dominantBaseline="middle"
+                      >
+                        {fmt(lbl)} {options.labelUnit ?? 'kWh'}
+                      </text>
+                    )}
+                  </g>
+                );
+              });
+            })}
+
+          {!bars &&
+            series.map((s, si) => {
+              const pts: Array<[number, number]> = [];
+              xs.forEach((x, i) => {
+                const v = s.points.get(x);
+                if (v !== undefined) {
+                  pts.push([sx(i), sy(v)]);
+                }
+              });
+              if (!pts.length) {
+                return null;
+              }
+              const ref = /^demanda m/i.test(s.name);
+              const dashed = ref || /pron|base/i.test(s.name);
+              const fill = /real|paneles|irrad/i.test(s.name);
+              const c = colorFor(s.name, si);
+              const d = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+              const last = pts[pts.length - 1];
               return (
-                <g key={`${i}-${gi}`}>
-                  {g.parts.map((p, pi) => {
-                    const v = p.points.get(x) ?? 0;
-                    const y1 = sy(acc + v);
-                    const y0 = sy(acc);
-                    acc += v;
-                    const c = stacked ? colorFor(p.name, pi) : colorFor(g.name, gi);
-                    return (
-                      <rect
-                        key={pi}
-                        x={x0}
-                        y={y1}
-                        width={gw - 1}
-                        height={Math.max(0, y0 - y1)}
-                        fill={c}
-                        opacity={opacity}
-                      />
-                    );
-                  })}
-                  {lbl !== undefined && gw >= 9 && sy(0) - sy(total) > 30 && (
-                    <text
-                      x={x0 + gw / 2}
-                      y={sy(total) + 6}
-                      transform={`rotate(90 ${x0 + gw / 2} ${sy(total) + 6})`}
-                      fontSize={Math.min(11, gw - 2)}
-                      fill="#fff"
-                      dominantBaseline="middle"
-                    >
-                      {fmt(lbl)} {options.labelUnit ?? 'kWh'}
+                <g key={s.name}>
+                  {fill && (
+                    <path
+                      d={`${d}L${last[0].toFixed(1)},${sy(0)}L${pts[0][0].toFixed(1)},${sy(0)}Z`}
+                      fill={c}
+                      opacity={0.12}
+                    />
+                  )}
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke={c}
+                    strokeWidth={ref ? 1.5 : 2}
+                    strokeDasharray={ref ? '8 5' : dashed ? '6 4' : undefined}
+                    strokeLinejoin="round"
+                  />
+                  {ref && (
+                    <text x={W - pad.r - 2} y={last[1] - 4} textAnchor="end" fontSize={11} fill={c}>
+                      {fmt(s.points.values().next().value ?? 0, dec)} {unit}
                     </text>
                   )}
                 </g>
               );
-            });
-          })}
+            })}
 
-        {kind === 'lineas' &&
-          series.map((s, si) => {
-            const pts: string[] = [];
-            xs.forEach((x, i) => {
-              const v = s.points.get(x);
-              if (v !== undefined) {
-                pts.push(`${sx(i).toFixed(1)},${sy(v).toFixed(1)}`);
-              }
-            });
-            const ref = /^demanda m/i.test(s.name);
-            const dashed = ref || /pron|base/i.test(s.name);
-            return (
-              <polyline
-                key={s.name}
-                points={pts.join(' ')}
-                fill="none"
-                stroke={colorFor(s.name, si)}
-                strokeWidth={ref ? 1.5 : 2}
-                strokeDasharray={ref ? '8 5' : dashed ? '5 4' : undefined}
+          {nowX !== undefined && (
+            <g>
+              <line
+                x1={nowX}
+                x2={nowX}
+                y1={pad.t}
+                y2={pad.t + ih}
+                stroke={ink}
+                strokeOpacity={0.5}
+                strokeDasharray="3 3"
               />
-            );
-          })}
-
-        {hover !== undefined && (
-          <line x1={sx(hover)} x2={sx(hover)} y1={pad.t} y2={pad.t + ih} stroke={ink2} strokeDasharray="2 3" />
-        )}
-      </svg>
-      <div className={styles.legend}>
-        {hover !== undefined && <b>{xLabel(hover)}</b>}
-        {(kind === 'barras' && !stacked ? groups.map((g) => g.name) : legendItems).map((name, i) => {
-          let val: number | undefined;
-          if (hover !== undefined) {
-            const x = xs[hover];
-            if (kind === 'barras' && stacked) {
-              val = undefined;
-            } else {
-              val = (series.find((s) => s.name === name) ?? groups.find((g) => g.name === name)?.parts[0])?.points.get(
-                x
+              <text x={nowX + 4} y={pad.t + 11} fontSize={11} fill={ink}>
+                ahora
+              </text>
+              <text x={W - pad.r - 4} y={pad.t + 11} textAnchor="end" fontSize={10.5} fill={ink2}>
+                pronóstico
+              </text>
+            </g>
+          )}
+          {hover && (
+            <line x1={sx(hover.i)} x2={sx(hover.i)} y1={pad.t} y2={pad.t + ih} stroke={ink2} strokeDasharray="2 3" />
+          )}
+          {hover &&
+            !bars &&
+            series.map((s, si) => {
+              const v = s.points.get(xs[hover.i]);
+              return v === undefined ? null : (
+                <circle
+                  key={s.name}
+                  cx={sx(hover.i)}
+                  cy={sy(v)}
+                  r={3.5}
+                  fill={colorFor(s.name, si)}
+                  stroke={theme.colors.background.primary}
+                  strokeWidth={1.5}
+                />
               );
-            }
-          }
-          return (
-            <span key={name}>
-              <i style={{ background: colorFor(name, i) }} /> {name}
-              {val !== undefined && (
+            })}
+        </svg>
+        {hover && tipRows.length > 0 && (
+          <div
+            className={styles.tip}
+            style={{
+              left: hover.px + 230 > W ? Math.max(0, hover.px - 230) : hover.px + 14,
+              top: Math.max(4, Math.min(hover.py - 20, H - 36 - tipRows.length * 18)),
+            }}
+          >
+            <div className={styles.tipTitle}>{tooltipTitle(xs[hover.i], span, time, bars)}</div>
+            {tipRows.map((r) => (
+              <div key={r.name} className={styles.tipRow}>
+                <span>
+                  {r.color !== 'transparent' && <i style={{ background: r.color }} />}
+                  {r.name}
+                </span>
                 <b>
-                  {' '}
-                  {fmt(val, dec)} {unit}
+                  {fmt(r.value, r.energy ? 0 : dec)} {r.energy ? (options.labelUnit ?? 'kWh') : unit}
                 </b>
-              )}
-            </span>
-          );
-        })}
-        {hover !== undefined && kind === 'barras' && stacked && (
-          <span>
-            {groups.map((g) => (
-              <b key={g.name}>
-                {' '}
-                {g.name}:{' '}
-                {fmt(
-                  g.parts.reduce((a, p) => a + (p.points.get(xs[hover]) ?? 0), 0),
-                  dec
-                )}{' '}
-                {unit}
-              </b>
+              </div>
             ))}
+          </div>
+        )}
+      </div>
+      <div className={styles.legend}>
+        {bars && stacked && groupNames.length > 1 && (
+          <span className={styles.legendGroup}>
+            <i className={styles.swatchRayado} /> {groupNames[0]}
+            <i className={styles.swatchLiso} /> {groupNames.slice(1).join(', ')}
           </span>
         )}
+        {bars &&
+          !stacked &&
+          groupNames.map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              className={styles.legendItem}
+              style={{ opacity: hidden.has(name) ? 0.4 : 1 }}
+              onClick={() => toggle(name)}
+              title="Mostrar u ocultar"
+            >
+              <i
+                style={{
+                  height: 9,
+                  background: /base/i.test(name)
+                    ? `repeating-linear-gradient(45deg, ${colorFor(name, i)}, ${colorFor(name, i)} 2px, #5f6368 2px, #5f6368 4px)`
+                    : colorFor(name, i),
+                }}
+              />{' '}
+              {name}
+            </button>
+          ))}
+        {(bars && stacked ? allParts : bars ? [] : data.series.map((s) => s.name)).map((name, i) => (
+          <button
+            key={name}
+            type="button"
+            className={styles.legendItem}
+            style={{ opacity: hidden.has(name) ? 0.4 : 1 }}
+            onClick={() => toggle(name)}
+            title="Mostrar u ocultar"
+          >
+            <i style={{ background: colorFor(name, i), height: bars ? 9 : 3 }} /> {name}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -384,24 +550,87 @@ const getStyles = (theme: GrafanaTheme2) => ({
     display: flex;
     flex-direction: column;
   `,
-  legend: css`
-    display: flex;
-    flex-wrap: wrap;
-    gap: ${theme.spacing(0, 1.5)};
-    font-size: 11px;
-    color: ${theme.colors.text.secondary};
+  plot: css`
+    position: relative;
+  `,
+  tip: css`
+    position: absolute;
+    pointer-events: none;
+    min-width: 190px;
+    padding: 6px 9px;
+    border: 1px solid ${theme.colors.border.medium};
+    border-radius: ${theme.shape.radius.default};
+    background: ${theme.colors.background.primary};
+    box-shadow: ${theme.shadows.z2};
+    font-size: 12px;
     font-variant-numeric: tabular-nums;
+    z-index: 2;
+  `,
+  tipTitle: css`
+    font-weight: ${theme.typography.fontWeightMedium};
+    margin-bottom: 3px;
+  `,
+  tipRow: css`
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    white-space: pre;
+    color: ${theme.colors.text.secondary};
     i {
       display: inline-block;
-      width: 10px;
-      height: 3px;
-      vertical-align: middle;
-      margin-right: 3px;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 6px;
     }
     b {
       color: ${theme.colors.text.primary};
       font-weight: 500;
     }
+  `,
+  legend: css`
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ${theme.spacing(0, 1.5)};
+    font-size: 12px;
+    color: ${theme.colors.text.secondary};
+  `,
+  legendItem: css`
+    border: none;
+    background: none;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    i {
+      display: inline-block;
+      width: 14px;
+      border-radius: 2px;
+      vertical-align: middle;
+      margin-right: 2px;
+    }
+  `,
+  legendGroup: css`
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-right: ${theme.spacing(1)};
+  `,
+  swatchRayado: css`
+    display: inline-block;
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    background: repeating-linear-gradient(45deg, #9aa0a6, #9aa0a6 2px, #5f6368 2px, #5f6368 4px);
+  `,
+  swatchLiso: css`
+    display: inline-block;
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    margin-left: 6px;
+    background: #9aa0a6;
   `,
   empty: css`
     display: flex;
