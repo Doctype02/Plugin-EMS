@@ -197,47 +197,13 @@
   },
   "panels": [
     {
-      "type": "row",
-      "title": "Resumen",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [],
-      "id": 1
-    },
-    {
-      "type": "text",
-      "title": "Conclusión",
-      "description": "Frase de conclusión con los KPI de los escenarios offline (medida kpi).",
-      "gridPos": {
-        "x": 0,
-        "y": 1,
-        "w": 24,
-        "h": 7
-      },
-      "options": {
-        "mode": "markdown",
-        "content": "### Con el EMS el edificio paga un **52 %** menos de energía; el pico casi no cambia\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días). Los enchufes no se regulan, así que no aportan ahorro.\n\n- **Energía pagada:** de 36,3 MWh a **17,4 MWh** en 28 días (−52 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 23,1 MWh.\n- **Costo:** de $5 692 a **$2 564** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$40 357 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **115 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,5 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS (58 800 USD):** 1,6 años (VPN ≈ $212 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov); la pestaña «Año» muestra 2026 completo. *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
-        "code": {
-          "language": "plaintext",
-          "showLineNumbers": false,
-          "showMiniMap": false
-        }
-      },
-      "id": 2
-    },
-    {
       "id": 200,
       "type": "row",
       "title": "Año 2026",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 0,
         "w": 24,
         "h": 1
       },
@@ -253,7 +219,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 10,
+            "y": 1,
             "w": 24,
             "h": 10
           },
@@ -290,7 +256,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 20,
+            "y": 11,
             "w": 12,
             "h": 10
           },
@@ -327,7 +293,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 20,
+            "y": 11,
             "w": 12,
             "h": 10
           },
@@ -364,7 +330,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 30,
+            "y": 21,
             "w": 12,
             "h": 9
           },
@@ -401,7 +367,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 30,
+            "y": 21,
             "w": 12,
             "h": 9
           },
@@ -438,7 +404,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 39,
+            "y": 30,
             "w": 24,
             "h": 8
           },
@@ -468,578 +434,11 @@
     },
     {
       "type": "row",
-      "title": "Comparación de estrategias (28 días, consumo pagado: carga − paneles solares)",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 10,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [],
-      "id": 3
-    },
-    {
-      "type": "barchart",
-      "title": "Energía pagada a la red",
-      "description": "Energía que el edificio compra a la red en los 28 días simulados: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp). Menos es mejor.",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Energía\": r._value * 0.001}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 11,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "MWh",
-          "decimals": 1,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisSoftMax": 46.5
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "xField": "estrategia",
-        "showValue": "always",
-        "stacking": "none",
-        "groupWidth": 0.7,
-        "barWidth": 0.85,
-        "barRadius": 0.05,
-        "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0,
-        "colorByField": "",
-        "fullHighlight": false,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        },
-        "text": {
-          "valueSize": 14
-        }
-      },
-      "id": 4
-    },
-    {
-      "type": "barchart",
-      "title": "Costo de la energía",
-      "description": "Costo de la energía comprada a la red en 28 días (carga menos paneles solares), a 0.15672 USD/kWh; lo que sobra de los paneles se acredita a 0.10 USD/kWh.",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"costo_energia_usd\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Costo\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 11,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "prefix:$",
-          "decimals": 0,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisSoftMax": 9905.9
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "xField": "estrategia",
-        "showValue": "always",
-        "stacking": "none",
-        "groupWidth": 0.7,
-        "barWidth": 0.85,
-        "barRadius": 0.05,
-        "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0,
-        "colorByField": "",
-        "fullHighlight": false,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        },
-        "text": {
-          "valueSize": 14
-        }
-      },
-      "id": 5
-    },
-    {
-      "type": "barchart",
-      "title": "Pico de demanda frente al límite de 170 kW",
-      "description": "Mayor demanda de 15 min en los 28 días. La línea roja discontinua es el límite de 170 kW.",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"demanda_max_15min_kw\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Pico\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 19,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "kwatt",
-          "decimals": 0,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#5794F2"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "thresholdsStyle": {
-              "mode": "dashed"
-            }
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              },
-              {
-                "color": "red",
-                "value": 170
-              }
-            ]
-          },
-          "max": 180
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "xField": "estrategia",
-        "showValue": "always",
-        "stacking": "none",
-        "groupWidth": 0.7,
-        "barWidth": 0.85,
-        "barRadius": 0.05,
-        "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0,
-        "colorByField": "",
-        "fullHighlight": false,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        },
-        "text": {
-          "valueSize": 14
-        }
-      },
-      "id": 6
-    },
-    {
-      "type": "bargauge",
-      "title": "Confort: % del tiempo con temperatura cómoda",
-      "description": "Porcentaje del tiempo ocupado con las zonas entre 21 y 26 °C. Más es mejor; todas rondan el 99 %.",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"confort_pct\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Confort\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 19,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "percent",
-          "decimals": 1,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#73BF69"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "max": 100
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": true
-        },
-        "orientation": "horizontal",
-        "displayMode": "basic",
-        "valueMode": "color",
-        "namePlacement": "left",
-        "showUnfilled": true,
-        "sizing": "auto",
-        "minVizHeight": 16,
-        "maxVizHeight": 300,
-        "minVizWidth": 8,
-        "legend": {
-          "showLegend": false
-        }
-      },
-      "id": 7
-    },
-    {
-      "type": "barchart",
-      "title": "¿Cuánto ayudan los paneles solares? Energía comprada a la red",
-      "description": "Energía que hay que comprar a la red en 28 días, sin paneles (morado) y con ≈ 55 kWp de paneles (dorado).",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)(_fv)?$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => {\n      e = strings.trimSuffix(v: r.escenario, suffix: \"_fv\")\n      return {o: orden(e: e), estrategia: nombre(e: e),\n          variante: if strings.hasSuffix(v: r.escenario, suffix: \"_fv\") then \"Con paneles solares\" else \"Sin paneles\", _value: r._value / 1000.0}\n  })\n  |> pivot(rowKey: [\"o\", \"estrategia\"], columnKey: [\"variante\"], valueColumn: \"_value\")\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 0,
-        "y": 27,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "MWh",
-          "decimals": 1,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisSoftMax": 46.5
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Sin paneles"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#A352CC"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Con paneles solares"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#E8B10C"
-                }
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "orientation": "vertical",
-        "xField": "estrategia",
-        "showValue": "always",
-        "stacking": "none",
-        "groupWidth": 0.7,
-        "barWidth": 0.85,
-        "barRadius": 0.05,
-        "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0,
-        "colorByField": "",
-        "fullHighlight": false,
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        },
-        "text": {
-          "valueSize": 14
-        }
-      },
-      "id": 8
-    },
-    {
-      "type": "barchart",
-      "title": "Ahorro anual estimado",
-      "description": "Ahorro en energía y demanda por año frente a no tener EMS (sin paneles).",
-      "datasource": {
-        "type": "influxdb",
-        "uid": "ems-influx"
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "influxdb",
-            "uid": "ems-influx"
-          },
-          "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(reglas|reglas_dr|mpc)_fv$/ and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Ahorro anual\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-        }
-      ],
-      "gridPos": {
-        "x": 12,
-        "y": 27,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "prefix:$",
-          "decimals": 0,
-          "min": 0,
-          "noValue": "Sin datos",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "#73BF69"
-          },
-          "custom": {
-            "fillOpacity": 85,
-            "lineWidth": 0,
-            "gradientMode": "none",
-            "axisPlacement": "auto",
-            "axisSoftMin": 0,
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            },
-            "axisSoftMax": 75687.2
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "transparent",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "orientation": "vertical",
-        "xField": "estrategia",
-        "showValue": "always",
-        "stacking": "none",
-        "groupWidth": 0.7,
-        "barWidth": 0.85,
-        "barRadius": 0.05,
-        "xTickLabelRotation": 0,
-        "xTickLabelSpacing": 0,
-        "colorByField": "",
-        "fullHighlight": false,
-        "legend": {
-          "showLegend": false,
-          "displayMode": "list",
-          "placement": "bottom",
-          "calcs": []
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "none"
-        },
-        "text": {
-          "valueSize": 14
-        }
-      },
-      "id": 9
-    },
-    {
-      "type": "row",
       "title": "Negocio",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 36,
         "w": 24,
         "h": 1
       },
@@ -1065,7 +464,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1133,7 +532,7 @@
           ],
           "gridPos": {
             "x": 4,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1201,7 +600,7 @@
           ],
           "gridPos": {
             "x": 8,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1269,7 +668,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1337,7 +736,7 @@
           ],
           "gridPos": {
             "x": 16,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1405,7 +804,7 @@
           ],
           "gridPos": {
             "x": 20,
-            "y": 36,
+            "y": 37,
             "w": 4,
             "h": 5
           },
@@ -1473,7 +872,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 41,
+            "y": 42,
             "w": 14,
             "h": 11
           },
@@ -1558,7 +957,7 @@
           "title": "Cómo leer estas cifras",
           "gridPos": {
             "x": 14,
-            "y": 41,
+            "y": 42,
             "w": 10,
             "h": 11
           },
@@ -1576,7 +975,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 37,
         "w": 24,
         "h": 1
       },
@@ -1592,7 +991,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 36,
+            "y": 37,
             "w": 24,
             "h": 7
           },
@@ -2123,7 +1522,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 43,
+            "y": 44,
             "w": 8,
             "h": 9
           },
@@ -2298,7 +1697,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 43,
+            "y": 44,
             "w": 8,
             "h": 9
           },
@@ -2476,7 +1875,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 43,
+            "y": 44,
             "w": 8,
             "h": 9
           },
@@ -2650,7 +2049,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 52,
+            "y": 53,
             "w": 8,
             "h": 9
           },
@@ -2761,7 +2160,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 52,
+            "y": 53,
             "w": 8,
             "h": 9
           },
@@ -2927,7 +2326,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 52,
+            "y": 53,
             "w": 8,
             "h": 9
           },
@@ -3055,7 +2454,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 38,
         "w": 24,
         "h": 1
       },
@@ -3071,7 +2470,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 37,
+            "y": 38,
             "w": 24,
             "h": 9
           },
@@ -3362,7 +2761,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 46,
+            "y": 47,
             "w": 12,
             "h": 9
           },
@@ -3653,7 +3052,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 46,
+            "y": 47,
             "w": 12,
             "h": 9
           },
@@ -3949,7 +3348,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 55,
+            "y": 56,
             "w": 12,
             "h": 8
           },
@@ -4038,7 +3437,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 55,
+            "y": 56,
             "w": 12,
             "h": 8
           },

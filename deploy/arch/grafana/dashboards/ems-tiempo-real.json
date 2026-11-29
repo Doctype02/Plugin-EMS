@@ -6581,7 +6581,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 51,
+                        "y": 68,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -6594,7 +6594,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 9,
-                        "y": 51,
+                        "y": 68,
                         "width": 6,
                         "height": 9,
                         "element": {
@@ -6607,7 +6607,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 15,
-                        "y": 51,
+                        "y": 68,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -6620,7 +6620,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 60,
+                        "y": 77,
                         "width": 14,
                         "height": 8,
                         "element": {
@@ -6633,7 +6633,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 14,
-                        "y": 60,
+                        "y": 77,
                         "width": 10,
                         "height": 8,
                         "element": {
@@ -6646,7 +6646,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 68,
+                        "y": 85,
                         "width": 12,
                         "height": 7,
                         "element": {
@@ -6659,7 +6659,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 68,
+                        "y": 85,
                         "width": 12,
                         "height": 7,
                         "element": {

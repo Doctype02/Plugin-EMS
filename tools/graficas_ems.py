@@ -176,10 +176,9 @@ def resultados():
                 grafica(205, "CO₂ por mes", "CO₂ de la energía comprada a la red (factor 0,31 kg/kWh) y el evitado por el EMS, en toneladas.", Q_ANUAL["co2"], "barras", "t CO₂", 12, y0 + 21, 12, 9, dec=1),
                 grafica(206, "Irradiación solar por día", "Irradiación media de cada día (W/m²), del archivo meteorológico de Ciudad de Panamá.", Q_ANUAL["irradiacion"], "lineas", "W/m²", 0, y0 + 30, 24, 8),
             ]}
-    # colocarla justo después de la primera fila (Resumen)
-    filas = [i for i, p in enumerate(d["panels"]) if p.get("type") == "row"]
-    pos = filas[1] if len(filas) > 1 else len(d["panels"])
-    ref_y = d["panels"][pos]["gridPos"]["y"] if pos < len(d["panels"]) else 100
+    # primera pestaña del dashboard (antes de «Negocio»)
+    pos = 0
+    ref_y = 0
     fila["gridPos"]["y"] = ref_y
     for p in fila["panels"]:
         p["gridPos"]["y"] += ref_y - y0
