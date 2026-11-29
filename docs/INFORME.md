@@ -13,16 +13,17 @@ solares (7,3 MWh en las 4 semanas), que es lo que se compra a la red.
 
 | Indicador (4 semanas tipo del año) | Sin EMS | Con EMS (reglas) | Diferencia |
 |---|---|---|---|
-| Consumo pagado (carga − paneles) | 36 323 kWh | 16 251 kWh | **−55,3 %** |
-| Demanda máxima de 15 min (red) | 112,2 kW | 111,3 kW | −0,9 kW |
-| Costo de la energía | 5 692 USD | 2 365 USD | −58 % |
+| Consumo pagado (carga − paneles) | 36 323 kWh | 17 412 kWh | **−52,1 %** |
+| Demanda máxima de 15 min (red) | 112,2 kW | 114,6 kW | +2,4 kW |
+| Costo de la energía | 5 692 USD | 2 564 USD | −55 % |
 | Tiempo en confort (21–26 °C con ocupación) | 100,0 % | 97,7 % | −2,3 puntos |
 
-Ahorro anual estimado: **43 534 USD**. Inversión: 63 800 USD. Recuperación: **1,6 años**. Valor presente neto a
-10 años: 230 000 USD (tasa del 8 %). Tasa interna de retorno: 65 %. CO₂ evitado: 81 t al año. Los paneles están
+Ahorro anual estimado: **40 357 USD**. Inversión: 58 800 USD. Recuperación: **1,6 años**. Valor presente neto a
+10 años: 212 000 USD (tasa del 8 %). Tasa interna de retorno: 65 %. CO₂ evitado: 76 t al año. Los enchufes no se
+regulan (no aportan ahorro; sólo se cortan en contingencia). Los paneles están
 en los dos casos, por eso no entran en la inversión.
 
-Sin restar los paneles, la carga del edificio baja de 43 632 a 21 740 kWh (−50,2 %).
+Sin restar los paneles, la carga del edificio baja de 43 632 a 23 069 kWh (−47,1 %).
 
 El EMS ahorra más de la mitad de la energía pagada, pero con el encendido escalonado por planta de las 7:00 casi no reduce el
 pico: el lunes el edificio arranca caliente (sección 4).
@@ -128,12 +129,12 @@ contra el edificio sin EMS con los mismos paneles.
 | Escenario | Consumo pagado (kWh) | Demanda máx. de red (kW) | Confort (%) | Ahorro (%) | Ahorro anual (USD) | Recuperación (años) |
 |---|---|---|---|---|---|---|
 | Sin EMS | 36 323 | 112,2 | 100,0 | — | — | — |
-| Reglas | 16 251 | 111,3 | 97,7 | 55,3 | 43 534 | 1,6 |
-| Reglas + respuesta a la demanda | 16 251 | 111,3 | 97,7 | 55,3 | 43 534 | 1,6 |
-| Control predictivo (MPC) | 16 132 | 126,6 | 98,2 | 55,6 | 41 012 | 1,7 |
+| Reglas | 17 412 | 114,6 | 97,5 | 52,1 | 40 357 | 1,6 |
+| Reglas + respuesta a la demanda | 17 412 | 114,6 | 97,5 | 52,1 | 40 357 | 1,6 |
+| Control predictivo (MPC) | 17 304 | 130,9 | 98,0 | 52,4 | 37 635 | 1,7 |
 
-Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 21 740 kWh con Reglas
-(−50,2 %) y 21 620 kWh con MPC; demanda de 131,6, 129,7 y 139,8 kW.
+Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 069 kWh con Reglas
+(−47,1 %) y 22 960 kWh con MPC; demanda de 131,6, 132,5 y 144,0 kW.
 
 Lectura:
 

@@ -55,7 +55,6 @@ export const PhaseLines: React.FC<Props> = ({ meter, curves, now, xDomain, xTick
             <th />
             <th>A</th>
             <th>V</th>
-            <th>kW</th>
           </tr>
         </thead>
         <tbody>
@@ -72,7 +71,6 @@ export const PhaseLines: React.FC<Props> = ({ meter, curves, now, xDomain, xTick
               </td>
               <td>{l.i.toFixed(0)}</td>
               <td>{l.v.toFixed(0)}</td>
-              <td>{l.p.toFixed(1)}</td>
             </tr>
           ))}
         </tbody>

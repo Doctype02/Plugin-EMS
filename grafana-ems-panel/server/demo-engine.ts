@@ -374,6 +374,46 @@ export function dayStart(t: number): number {
   return Math.floor((t - off) / 86_400_000) * 86_400_000 + off;
 }
 
+/**
+ * Curvas del día completo (00:00–24:00, cada 15 min) para «Tiempo real»: la línea base (el mismo día sin EMS) y
+ * la pronosticada con EMS (con lo que el operador eligió). Sólo el medidor, en los escenarios `sim_base` y
+ * `sim_pron`.
+ */
+export function referenceLines(t: number, opts: SimOptions): string[] {
+  const d0 = dayStart(t);
+  const out: string[] = [];
+  const base: SimOptions = { ...opts, controller: 'baseline' };
+  for (let k = d0; k < d0 + 86_400_000; k += 15 * MIN) {
+    const ts = Math.floor(k / 1000);
+    for (const [esc, o] of [
+      ['sim_base', base],
+      ['sim_pron', opts],
+    ] as const) {
+      const m = simulate(k, o, true).meter;
+      if (m) {
+        out.push(
+          line(
+            'medidor',
+            { escenario: esc },
+            {
+              p_total_kw: m.pTotal,
+              p_red_kw: m.pPv !== undefined ? Math.max(0, m.pTotal - m.pPv) : m.pTotal,
+              p_fv_kw: m.pPv,
+              p_hvac_kw: m.pHvac,
+              p_luces_kw: m.pLights,
+              p_equipos_kw: m.pPlugs + m.pFixed,
+              precio_usd_kwh: m.price,
+              irr_wm2: m.irr,
+            },
+            ts
+          )
+        );
+      }
+    }
+  }
+  return out;
+}
+
 /** El día simulado desde las 00:00 hasta `t`, cada 5 min (el simulador es determinista: mismo instante, mismo dato). */
 export function dayLines(t: number, opts: SimOptions): string[] {
   const d0 = dayStart(t);
@@ -439,7 +479,7 @@ export function main() {
         rebuild = false;
         const t1 = Date.now();
         await deleteSim(t + 1000, dayStart(t) + 86_400_000);
-        lines.push(...dayLines(t, state.opts));
+        lines.push(...dayLines(t, state.opts), ...referenceLines(t, state.opts));
         console.log(`[demo] día rehecho hasta ${new Date(t - 5 * 3_600_000).toISOString().slice(0, 16)} (${lines.length} líneas, ${Date.now() - t1} ms)`);
         seen.clear();
       } else {

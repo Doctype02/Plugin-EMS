@@ -1611,6 +1611,222 @@
           }
         }
       },
+      "panel-210": {
+        "kind": "Panel",
+        "spec": {
+          "id": 210,
+          "title": "Costo de operación por hora",
+          "description": "Costo de la energía comprada en cada hora del día simulado, línea base frente a EMS. Dentro de la barra, la energía consumida (kWh).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación)\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\nmed = (esc, campo, hasta) => from(bucket: \"ems\")\n  |> range(start: dia0, stop: hasta)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == esc and r._field == campo)\nnombrar = (tables=<-, nombre) => tables |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nhora = (esc, nombre) => {\n    r = med(esc: esc, campo: \"p_red_kw\", hasta: dia1)\n    p = med(esc: esc, campo: \"precio_usd_kwh\", hasta: dia1)\n    t = med(esc: esc, campo: \"p_total_kw\", hasta: dia1)\n    j = union(tables: [r, p, t]) |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n    usd = j |> map(fn: (r) => ({_time: r._time, _value: r.p_red_kw * r.precio_usd_kwh * 0.25}))\n      |> aggregateWindow(every: 1h, fn: sum, timeSrc: \"_start\", createEmpty: false) |> nombrar(nombre: nombre)\n    kwh = j |> map(fn: (r) => ({_time: r._time, _value: r.p_total_kw * 0.25}))\n      |> aggregateWindow(every: 1h, fn: sum, timeSrc: \"_start\", createEmpty: false) |> nombrar(nombre: nombre + \" [etiqueta]\")\n    return union(tables: [usd, kwh])\n}\nunion(tables: [hora(esc: \"sim_base\", nombre: \"Línea base\"), hora(esc: \"sim_pron\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 2,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "USD"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-211": {
+        "kind": "Panel",
+        "spec": {
+          "id": 211,
+          "title": "Consumo por tipo y hora",
+          "description": "Energía de cada hora por tipo (HVAC, iluminación, cargas de equipos). Izquierda: línea base; derecha: con EMS.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación)\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\nmed = (esc, campo, hasta) => from(bucket: \"ems\")\n  |> range(start: dia0, stop: hasta)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == esc and r._field == campo)\nnombrar = (tables=<-, nombre) => tables |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nkwh = (esc, campo, nombre) => med(esc: esc, campo: campo, hasta: dia1)\n  |> map(fn: (r) => ({r with _value: r._value * 0.25}))\n  |> aggregateWindow(every: 1h, fn: sum, timeSrc: \"_start\", createEmpty: false)\n  |> nombrar(nombre: nombre)\nunion(tables: [\n    kwh(esc: \"sim_base\", campo: \"p_hvac_kw\", nombre: \"Línea base · HVAC\"),\n    kwh(esc: \"sim_base\", campo: \"p_luces_kw\", nombre: \"Línea base · Iluminación\"),\n    kwh(esc: \"sim_base\", campo: \"p_equipos_kw\", nombre: \"Línea base · Cargas de equipos\"),\n    kwh(esc: \"sim_pron\", campo: \"p_hvac_kw\", nombre: \"Con EMS · HVAC\"),\n    kwh(esc: \"sim_pron\", campo: \"p_luces_kw\", nombre: \"Con EMS · Iluminación\"),\n    kwh(esc: \"sim_pron\", campo: \"p_equipos_kw\", nombre: \"Con EMS · Cargas de equipos\"),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 1,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kWh"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-212": {
+        "kind": "Panel",
+        "spec": {
+          "id": 212,
+          "title": "CO₂ del día",
+          "description": "CO₂ acumulado de la energía comprada a la red en el día simulado (kg), línea base frente a EMS, y el evitado.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación)\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\nmed = (esc, campo, hasta) => from(bucket: \"ems\")\n  |> range(start: dia0, stop: hasta)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == esc and r._field == campo)\nnombrar = (tables=<-, nombre) => tables |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nco2 = (esc, nombre) => med(esc: esc, campo: \"p_red_kw\", hasta: dia1)\n  |> map(fn: (r) => ({r with _value: r._value * 0.25 * 0.31}))\n  |> cumulativeSum()\n  |> nombrar(nombre: nombre)\nb = co2(esc: \"sim_base\", nombre: \"b\")\ne = co2(esc: \"sim_pron\", nombre: \"e\")\nunion(tables: [b, e])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, \"Línea base (acumulado)\": r.b, \"Con EMS (acumulado)\": r.e, \"CO₂ evitado\": r.b - r.e}))"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 1,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kg CO₂"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-213": {
+        "kind": "Panel",
+        "spec": {
+          "id": 213,
+          "title": "Irradiación solar del día",
+          "description": "Irradiación horizontal del día simulado (W/m²), del archivo meteorológico.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación)\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\nmed = (esc, campo, hasta) => from(bucket: \"ems\")\n  |> range(start: dia0, stop: hasta)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == esc and r._field == campo)\nnombrar = (tables=<-, nombre) => tables |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nmed(esc: \"sim_pron\", campo: \"irr_wm2\", hasta: dia1) |> nombrar(nombre: \"Irradiación\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "W/m²"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
       "panel-22": {
         "kind": "Panel",
         "spec": {
@@ -6097,8 +6313,8 @@
         "kind": "Panel",
         "spec": {
           "id": 9,
-          "title": "Consumo pagado frente al límite de 170 kW",
-          "description": "Azul: consumo pagado del edificio (carga de los equipos menos los paneles solares), en escalones de 5 minutos (cada escalón es un equipo que entra o sale). Naranja: pico instantáneo al arrancar los compresores (unos segundos). Roja discontinua: límite de 170 kW.",
+          "title": "Consumo del día",
+          "description": "Día simulado en el Edificio 3D: línea base (sin EMS), pronóstico con EMS para todo el día, consumo real hasta la hora simulada, aporte de la red y de los paneles, y la demanda máxima del día.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -6115,7 +6331,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nneto = from(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: max, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"p_neto_kw\", _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_field\"])\npico = from(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_pico_kw\" or r._field == \"p_fv_kw\"))\n  |> timeShift(duration: off)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 5m) then v.windowPeriod else 5m, fn: max, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"p_pico_neto_kw\", _value: math.mMax(x: r.p_pico_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_field\"])\nunion(tables: [neto, pico])"
+                        "query": "import \"array\"\nimport \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación)\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\nmed = (esc, campo, hasta) => from(bucket: \"ems\")\n  |> range(start: dia0, stop: hasta)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == esc and r._field == campo)\nnombrar = (tables=<-, nombre) => tables |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ndmax = med(esc: \"sim\", campo: \"demanda_15min_kw\", hasta: ahora) |> max() |> findColumn(fn: (key) => true, column: \"_value\")\ndm = if length(arr: dmax) > 0 then dmax[0] else 0.0\nunion(tables: [\n    med(esc: \"sim_base\", campo: \"p_total_kw\", hasta: dia1) |> nombrar(nombre: \"Línea base\"),\n    med(esc: \"sim_pron\", campo: \"p_total_kw\", hasta: dia1) |> nombrar(nombre: \"Con EMS (pronóstico)\"),\n    med(esc: \"sim\", campo: \"p_total_kw\", hasta: ahora) |> nombrar(nombre: \"Consumo real\"),\n    med(esc: \"sim\", campo: \"p_red_kw\", hasta: ahora) |> map(fn: (r) => ({r with _value: math.mMax(x: r._value, y: 0.0)})) |> nombrar(nombre: \"Red\"),\n    med(esc: \"sim\", campo: \"p_fv_kw\", hasta: ahora) |> nombrar(nombre: \"Paneles solares\"),\n    array.from(rows: [{_time: dia0, _value: dm, _field: \"Demanda máx del día\"}, {_time: date.add(d: -1s, to: dia1), _value: dm, _field: \"Demanda máx del día\"}]),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                       }
                     },
                     "refId": "A",
@@ -6129,132 +6345,19 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "timeseries",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kW"
               },
               "fieldConfig": {
-                "defaults": {
-                  "unit": "kwatt",
-                  "decimals": 0,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "noValue": "Sin datos en el rango",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 180,
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 15,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 1800000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "p_neto_kw"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Consumo pagado (carga − FV)"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5794F2",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "p_pico_neto_kw"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Pico de arranque de equipos"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#FF9830",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineWidth",
-                        "value": 1
-                      },
-                      {
-                        "id": "custom.fillOpacity",
-                        "value": 0
-                      },
-                      {
-                        "id": "custom.lineInterpolation",
-                        "value": "stepAfter"
-                      }
-                    ]
-                  }
-                ]
+                "defaults": {},
+                "overrides": []
               }
             }
           }
@@ -6427,6 +6530,58 @@
                       "spec": {
                         "x": 0,
                         "y": 17,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-210"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 17,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-211"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 26,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-212"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 26,
+                        "width": 12,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-213"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 51,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -6439,7 +6594,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 9,
-                        "y": 17,
+                        "y": 51,
                         "width": 6,
                         "height": 9,
                         "element": {
@@ -6452,7 +6607,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 15,
-                        "y": 17,
+                        "y": 51,
                         "width": 9,
                         "height": 9,
                         "element": {
@@ -6465,7 +6620,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 26,
+                        "y": 60,
                         "width": 14,
                         "height": 8,
                         "element": {
@@ -6478,7 +6633,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 14,
-                        "y": 26,
+                        "y": 60,
                         "width": 10,
                         "height": 8,
                         "element": {
@@ -6491,7 +6646,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 34,
+                        "y": 68,
                         "width": 12,
                         "height": 7,
                         "element": {
@@ -6504,7 +6659,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 34,
+                        "y": 68,
                         "width": 12,
                         "height": 7,
                         "element": {

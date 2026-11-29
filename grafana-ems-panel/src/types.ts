@@ -3,7 +3,12 @@ import { ViewMode } from 'building/views';
 
 export interface EmsOptions {
   /** «edificio» (panel 3D) o «sincronizacion» (franja que mantiene un dashboard en el día simulado del 3D). */
-  mode?: 'edificio' | 'sincronizacion';
+  mode?: 'edificio' | 'sincronizacion' | 'grafica';
+  /** Modo «Gráfica»: líneas o barras, unidad del eje y y decimales. */
+  chartKind?: 'lineas' | 'barras';
+  yUnit?: string;
+  decimals?: number;
+  labelUnit?: string;
   demoMode: boolean;
   /** Guarda la demostración en el servidor (servicio ems-demo) para que la vean «Tiempo real» y los demás. */
   syncDemo?: boolean;

@@ -185,14 +185,15 @@ contra el mismo edificio sin EMS y con los mismos paneles, así que la inversió
 | Escenario | Consumo pagado 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
 |---|---|---|---|---|---|---|---|
 | Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
-| Reglas | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
-| Reglas + DR (límite 170 kW) | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
-| MPC | 16 132 | 126.6 | 98.2 | 55.6 | −14.5 | 41 012 | 1.7 |
+| Reglas | 17 412 | 114.5 | 97.5 | 52.1 | −2.4 | 40 357 | 1.6 |
+| Reglas + DR (límite 170 kW) | 17 412 | 114.5 | 97.5 | 52.1 | −2.4 | 40 357 | 1.6 |
+| MPC | 17 304 | 130.9 | 98.0 | 52.4 | −18.7 | 37 635 | 1.7 |
 
-Estrategia desplegada (Reglas + DR): VPN a 10 años ≈ 230 000 USD, TIR 65 %, 81 t de CO₂ evitadas al año.
+Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 212 000 USD, TIR 65 %, 76 t de CO₂
+evitadas al año. Los enchufes no se regulan, así que no aportan ahorro (sólo se cortan en contingencia).
 
-Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 21 740 kWh con Reglas (−50,2 %),
-demanda de 131,6 y 129,7 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
+Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 069 kWh con Reglas (−47,1 %),
+demanda de 131,6 y 132,5 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
 los ventiladores encendidos), del setpoint de 24 °C con ocupación, y del apagado de luces. Los enchufes no se regulan (siguen su horario de uso con y sin EMS; sólo se cortan en

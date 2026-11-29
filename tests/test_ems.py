@@ -431,3 +431,16 @@ def test_encendido_escalonado_por_planta(cfg, semana):
     # a la entrada las oficinas de un día normal ya están en confort
     a_las_8 = oficinas[(h[oficinas.index] >= 8.5) & (h[oficinas.index] < 9) & oficinas.ocupado]
     assert a_las_8.temp_real_c.mean() < 25.0
+
+
+def test_resumen_anual_por_hora(cfg):
+    """El resumen horario del año cuadra: energía = suma de usos, red + paneles ≥ consumo, costo y CO₂ de la red."""
+    from ems import anual
+
+    h = anual.horario(cfg, "reglas_dr", dias=2)
+    assert len(h) >= 47
+    usos = h.e_hvac_kwh + h.e_luces_kwh + h.e_equipos_kwh
+    assert np.allclose(usos, h.e_kwh, atol=0.01)   # el medidor redondea a 3 decimales
+    assert (h.e_red_kwh + h.e_fv_kwh >= h.e_kwh - 1e-6).all()
+    assert np.isclose(h.co2_kg.sum(), h.e_red_kwh.sum() * cfg["tarifa"]["factor_co2_kg_kwh"])
+    assert (h.dem15_kw >= 0).all() and h.irr_wm2.max() > 100

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.11.1
+
+- La franja «Qué se está simulando» de Tiempo real, Zonas y Alarmas tiene los días de la semana y la hora del día:
+  se puede elegir desde ahí y se aplica a la vez en el 3D y en todos los dashboards.
+- Aviso «Hay una versión nueva del panel EMS: recarga la página» cuando el servidor tiene otra versión que la que
+  cargó la pestaña (Grafana no recarga el código del panel al navegar entre dashboards).
+
+## 1.11.0
+
+- **Modo «Gráfica»** del panel: líneas o barras con el texto dentro de la barra (p. ej. los kWh de cada mes) y
+  barras agrupadas y apiladas (línea base frente a EMS, por tipo de consumo). Lo usan las gráficas nuevas de
+  «Resultados» (año 2026 por meses) y de «Tiempo real» (día simulado en el 3D): consumo, costo, demanda máxima,
+  irradiación, CO₂ y consumo por tipo.
+- Resumen: las tres líneas sin la columna de kW; el medidor general sin tensión L-L, corriente ni energía FV.
+
 ## 1.10.0
 
 - **Tiempo real, Zonas y Alarmas siempre sincronizados con el Edificio 3D**: modo «Sincronización» del panel (la

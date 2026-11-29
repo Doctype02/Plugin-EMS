@@ -43,10 +43,8 @@ export const MeterCard: React.FC<Props> = ({ meter, ems, limitKw, history }) => 
     ['Potencia reactiva', `${meter.q.toFixed(1)} kvar`],
     ['Potencia aparente', `${meter.s.toFixed(1)} kVA`],
     ['Factor de potencia', meter.pf.toFixed(3)],
-    ['Tensión L-L', `${meter.vll.toFixed(1)} V`],
-    ['Corriente', `${meter.i.toFixed(1)} A`],
     ...meterLines(meter).map(
-      (l) => [`Línea ${l.name}`, `${l.i.toFixed(1)} A · ${l.v.toFixed(0)} V · ${l.p.toFixed(1)} kW`] as [string, string]
+      (l) => [`Línea ${l.name}`, `${l.i.toFixed(1)} A · ${l.v.toFixed(0)} V`] as [string, string]
     ),
     ...(meter.unbalancePct !== undefined
       ? ([['Desbalance de corriente', `${meter.unbalancePct.toFixed(1)} %`]] as Array<[string, string]>)
@@ -57,7 +55,6 @@ export const MeterCard: React.FC<Props> = ({ meter, ems, limitKw, history }) => 
           ['Carga de los equipos', `${meter.pTotal.toFixed(1)} kW`],
           ['− Generación FV', `${meter.pPv.toFixed(1)} kW`],
           ['= Red', `${pRed.toFixed(1)} kW`],
-          ['Energía FV del día', `${(meter.ePv ?? 0).toFixed(0)} kWh`],
         ] as Array<[string, string]>)
       : []),
     ['Crítica / no crítica (carga)', `${meter.pCritical.toFixed(1)} / ${meter.pNonCritical.toFixed(1)} kW`],

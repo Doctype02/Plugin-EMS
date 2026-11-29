@@ -9,13 +9,15 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { GrafanaTheme2 } from '@grafana/data';
-import { locationService } from '@grafana/runtime';
+import { config, locationService } from '@grafana/runtime';
 import { css } from '@emotion/css';
 import { useStyles2 } from '@grafana/ui';
-import { simNow } from 'building/clock';
-import { DemoState, demoFromJson, demoUrl, fetchDemo } from 'building/demoSync';
+import { WEEKDAYS, atHour, atWeekday, localParts, setTime, simNow } from 'building/clock';
+import { DemoState, demoFromJson, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
 
 export const DEMO_CHANNEL = 'ems-demo';
+/** Hora del navegador (fuera del render). */
+const wallNow = () => Date.now();
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const OFF = 5 * 3_600_000; // Panamá = UTC−5
 
@@ -105,7 +107,38 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl }) => {
     }
   }, [state]);
 
+  // elegir día y hora desde este dashboard: se guarda en el servidor y se avisa al 3D y a las demás pestañas
+  const sendTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const elegir = (tNew: number, delay = 0) => {
+    if (!state) {
+      return;
+    }
+    const url = demoUrl(controlUrl);
+    const next: DemoState = { ...state, clock: setTime(state.clock, tNew, wallNow()) };
+    setState(next);
+    const v = dayVars(tNew);
+    locationService.partial({ 'var-dia0': v.dia0, 'var-ahora': v.ahora }, true);
+    clearTimeout(sendTimer.current);
+    sendTimer.current = setTimeout(() => {
+      pushDemo(url, { clock: next.clock, opts: next.opts, user: config?.bootData?.user?.login })
+        .then((at) => {
+          last.current = at;
+          sentVars.current = '';
+          setState((s) => (s ? { ...s, updatedAt: at } : s));
+          try {
+            const ch = new BroadcastChannel(DEMO_CHANNEL);
+            ch.postMessage(demoToJson({ ...next, updatedAt: at }));
+            ch.close();
+          } catch {
+            /* sin BroadcastChannel */
+          }
+        })
+        .catch(() => setError(true));
+    }, delay);
+  };
+
   const t = state ? simNow(state.clock, now) : undefined;
+  const parts = t !== undefined ? localParts(t) : undefined;
   return (
     <div className={styles.bar} data-testid="ems-sim-sync">
       <span className={styles.title}>Qué se está simulando</span>
@@ -119,6 +152,35 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl }) => {
       <span className={error ? styles.err : styles.ok}>
         {error ? 'sin conexión' : 'sincronizado con el Edificio 3D'}
       </span>
+      {t !== undefined && parts && (
+        <span className={styles.controls}>
+          <span className={styles.days} role="group" aria-label="Día de la semana">
+            {WEEKDAYS.map((d, i) => (
+              <button
+                key={d}
+                type="button"
+                className={i === parts.dow ? styles.dayOn : styles.day}
+                onClick={() => elegir(atWeekday(t, i))}
+                data-testid={`ems-sync-dia-${d}`}
+              >
+                {d}
+              </button>
+            ))}
+          </span>
+          <input
+            type="range"
+            className={styles.range}
+            min={0}
+            max={24 * 60 - 1}
+            step={5}
+            value={Math.round(parts.hour * 60)}
+            onChange={(e) => elegir(atHour(t, Number(e.currentTarget.value) / 60), 400)}
+            aria-label="Hora del día simulado"
+            data-testid="ems-sync-hora"
+          />
+          <span className={styles.hours}>0 · 6 · 12 · 18 · 24 h</span>
+        </span>
+      )}
     </div>
   );
 };
@@ -142,6 +204,43 @@ const getStyles = (theme: GrafanaTheme2) => ({
     font-weight: ${theme.typography.fontWeightMedium};
     color: ${theme.colors.success.text};
     font-variant-numeric: tabular-nums;
+  `,
+  controls: css`
+    display: flex;
+    align-items: center;
+    gap: ${theme.spacing(1.5)};
+    flex-basis: 100%;
+    justify-content: center;
+  `,
+  days: css`
+    display: inline-flex;
+    gap: 2px;
+  `,
+  day: css`
+    padding: 2px 8px;
+    border: 1px solid ${theme.colors.border.medium};
+    border-radius: ${theme.shape.radius.default};
+    background: transparent;
+    color: ${theme.colors.text.secondary};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    cursor: pointer;
+  `,
+  dayOn: css`
+    padding: 2px 8px;
+    border: 1px solid ${theme.colors.primary.border};
+    border-radius: ${theme.shape.radius.default};
+    background: ${theme.colors.primary.main};
+    color: ${theme.colors.primary.contrastText};
+    font-size: ${theme.typography.bodySmall.fontSize};
+    cursor: pointer;
+  `,
+  range: css`
+    width: min(420px, 40vw);
+    accent-color: ${theme.colors.primary.main};
+  `,
+  hours: css`
+    font-size: 11px;
+    color: ${theme.colors.text.secondary};
   `,
   ok: css`
     font-size: ${theme.typography.bodySmall.fontSize};

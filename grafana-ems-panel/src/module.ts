@@ -17,8 +17,29 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
         options: [
           { value: 'edificio', label: 'Edificio 3D' },
           { value: 'sincronizacion', label: 'Sincronización' },
+          { value: 'grafica', label: 'Gráfica' },
         ],
       },
+    })
+    .addRadio({
+      path: 'chartKind',
+      name: 'Tipo de gráfica',
+      defaultValue: 'lineas',
+      settings: {
+        options: [
+          { value: 'lineas', label: 'Líneas' },
+          { value: 'barras', label: 'Barras' },
+        ],
+      },
+      showIf: (c) => c.mode === 'grafica',
+    })
+    .addTextInput({ path: 'yUnit', name: 'Unidad del eje y', defaultValue: 'kW', showIf: (c) => c.mode === 'grafica' })
+    .addNumberInput({ path: 'decimals', name: 'Decimales', defaultValue: 0, showIf: (c) => c.mode === 'grafica' })
+    .addTextInput({
+      path: 'labelUnit',
+      name: 'Unidad del texto dentro de las barras',
+      defaultValue: 'kWh',
+      showIf: (c) => c.mode === 'grafica',
     })
     .addRadio({
       path: 'defaultView',

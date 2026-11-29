@@ -1951,7 +1951,7 @@
                   "showLineNumbers": false,
                   "showMiniMap": false
                 },
-                "content": "### Con el EMS el edificio paga un **55 %** menos de energía; el pico casi no baja\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días).\n\n- **Energía pagada:** de 36,3 MWh a **16,3 MWh** en 28 días (−55 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 21,7 MWh.\n- **Costo:** de $5 692 a **$2 365** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$43 534 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **111 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,7 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS:** 1,6 años (VPN ≈ $230 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov). *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
+                "content": "### Con el EMS el edificio paga un **52 %** menos de energía; el pico casi no cambia\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días). Los enchufes no se regulan, así que no aportan ahorro.\n\n- **Energía pagada:** de 36,3 MWh a **17,4 MWh** en 28 días (−52 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 23,1 MWh.\n- **Costo:** de $5 692 a **$2 564** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$40 357 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **115 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,5 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS (58 800 USD):** 1,6 años (VPN ≈ $212 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov); la pestaña «Año» muestra 2026 completo. *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
                 "mode": "markdown"
               },
               "fieldConfig": {
@@ -2265,6 +2265,330 @@
                     ]
                   }
                 ]
+              }
+            }
+          }
+        }
+      },
+      "panel-201": {
+        "kind": "Panel",
+        "spec": {
+          "id": 201,
+          "title": "Consumo del edificio en el año",
+          "description": "Promedio diario (kW) de la línea base y del EMS, con lo que da la red y los paneles, y la demanda máxima de cada mes (EMS).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Con EMS\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Demanda máx (EMS, por mes)\", cada: 1mo, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kW"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-202": {
+        "kind": "Panel",
+        "spec": {
+          "id": 202,
+          "title": "Costo de operación por mes",
+          "description": "Factura de cada mes: energía comprada (los excedentes se acreditan) + cargo por demanda máxima + cargo fijo. Dentro de la barra, la energía consumida (kWh).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ncargo_kw = 15.03\nfijo = 10.03\nmes = (esc, nombre) => {\n    c = serie(esc: esc, campo: \"costo_energia_usd\", nombre: \"c\", cada: 1mo, f: sum)\n    k = serie(esc: esc, campo: \"e_kwh\", nombre: \"k\", cada: 1mo, f: sum)\n    d = serie(esc: esc, campo: \"dem15_kw\", nombre: \"d\", cada: 1mo, f: max)\n    t = union(tables: [c, k, d]) |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n    usd = t |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r.c + r.d * cargo_kw + fijo}))\n    kwh = t |> map(fn: (r) => ({_time: r._time, _field: nombre + \" [etiqueta]\", _value: r.k}))\n    return union(tables: [usd, kwh])\n}\nunion(tables: [mes(esc: \"base\", nombre: \"Línea base\"), mes(esc: \"ems\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "USD"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-203": {
+        "kind": "Panel",
+        "spec": {
+          "id": 203,
+          "title": "Consumo por tipo y mes",
+          "description": "Energía de cada mes por tipo: HVAC, iluminación y cargas de equipos (estas no se regulan). Izquierda: línea base; derecha: con EMS.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"e_hvac_kwh\", nombre: \"Línea base · HVAC\", cada: 1mo, f: sum),\n    serie(esc: \"base\", campo: \"e_luces_kwh\", nombre: \"Línea base · Iluminación\", cada: 1mo, f: sum),\n    serie(esc: \"base\", campo: \"e_equipos_kwh\", nombre: \"Línea base · Cargas de equipos\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_hvac_kwh\", nombre: \"Con EMS · HVAC\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_luces_kwh\", nombre: \"Con EMS · Iluminación\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_equipos_kwh\", nombre: \"Con EMS · Cargas de equipos\", cada: 1mo, f: sum),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kWh"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-204": {
+        "kind": "Panel",
+        "spec": {
+          "id": 204,
+          "title": "Demanda máxima por día",
+          "description": "Demanda máxima de 15 min de cada día (kW). Al pasar el cursor se ve el valor de cada línea.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"dem15_kw\", nombre: \"Línea base\", cada: 1d, f: max),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Con EMS\", cada: 1d, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "kW"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-205": {
+        "kind": "Panel",
+        "spec": {
+          "id": 205,
+          "title": "CO₂ por mes",
+          "description": "CO₂ de la energía comprada a la red (factor 0,31 kg/kWh) y el evitado por el EMS, en toneladas.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nb = serie(esc: \"base\", campo: \"co2_kg\", nombre: \"b\", cada: 1mo, f: sum)\ne = serie(esc: \"ems\", campo: \"co2_kg\", nombre: \"e\", cada: 1mo, f: sum)\nunion(tables: [b, e])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, \"Línea base\": r.b / 1000.0, \"Con EMS\": r.e / 1000.0, \"Evitado\": (r.b - r.e) / 1000.0}))"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 1,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "t CO₂"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-206": {
+        "kind": "Panel",
+        "spec": {
+          "id": 206,
+          "title": "Irradiación solar por día",
+          "description": "Irradiación media de cada día (W/m²), del archivo meteorológico de Ciudad de Panamá.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nserie(esc: \"base\", campo: \"irr_wm2\", nombre: \"Irradiación media del día\", cada: 1d, f: mean)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "yUnit": "W/m²"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
               }
             }
           }
@@ -3500,7 +3824,7 @@
             "version": "",
             "spec": {
               "options": {
-                "content": "**Qué se compara.** El mismo edificio de oficinas (5 plantas  2 000 m²  Ciudad de Panamá) operando sin EMS y con el EMS desplegado (reglas + respuesta a la demanda), los dos con sus paneles solares,  durante 4 semanas tipo del año. El ahorro se mide sobre el **consumo pagado** (carga − paneles).\n\n**Inversión estimada: 63 800 USD**\n\n| Partida | USD |\n|---|---:|\n| Sensores de ocupación, temperatura y luz | 6 800 |\n| Pasarelas BACnet para VRF | 9 000 |\n| Control de iluminación | 24 000 |\n| Enchufes inteligentes | 5 000 |\n| Medición eléctrica | 4 000 |\n| Servidor y red | 3 000 |\n| Software e integración | 8 000 |\n| Puesta en marcha y capacitación | 4 000 |\n\n**Supuestos.** Operación y mantenimiento 3 000 USD/año; vida útil 10 años; tasa de descuento 8 %; la tarifa sube 2 % al año; energía a 0.15672 USD/kWh (tarifa única) y 15.03 USD/kW·mes de demanda y 10.03 USD/mes de cargo fijo.\n\n**Alcance.** Cifras de un gemelo digital validado contra EnergyPlus (ASHRAE Guideline 14), con datos de sensores simulados. Tarifas e inversión son supuestos documentados: deben confirmarse con el pliego tarifario vigente y cotizaciones locales antes de un piloto.",
+                "content": "**Qué se compara.** El mismo edificio de oficinas (5 plantas  2 000 m²  Ciudad de Panamá) operando sin EMS y con el EMS desplegado (reglas + respuesta a la demanda), los dos con sus paneles solares,  durante 4 semanas tipo del año. El ahorro se mide sobre el **consumo pagado** (carga − paneles).\n\n**Inversión estimada: 58 800 USD**\n\n| Partida | USD |\n|---|---:|\n| Sensores de ocupación, temperatura y luz | 6 800 |\n| Pasarelas BACnet para VRF | 9 000 |\n| Control de iluminación | 24 000 |\n| Medición eléctrica | 4 000 |\n| Servidor y red | 3 000 |\n| Software e integración | 8 000 |\n| Puesta en marcha y capacitación | 4 000 |\n\n**Supuestos.** Operación y mantenimiento 3 000 USD/año; vida útil 10 años; tasa de descuento 8 %; la tarifa sube 2 % al año; energía a 0.15672 USD/kWh (tarifa única) y 15.03 USD/kW·mes de demanda y 10.03 USD/mes de cargo fijo.\n\n**Alcance.** Cifras de un gemelo digital validado contra EnergyPlus (ASHRAE Guideline 14), con datos de sensores simulados. Tarifas e inversión son supuestos documentados: deben confirmarse con el pliego tarifario vigente y cotizaciones locales antes de un piloto.",
                 "mode": "markdown"
               },
               "fieldConfig": {
@@ -4268,6 +4592,97 @@
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-9"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "kind": "TabsLayoutTab",
+            "spec": {
+              "title": "Año 2026",
+              "layout": {
+                "kind": "GridLayout",
+                "spec": {
+                  "items": [
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 0,
+                        "width": 24,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-201"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 10,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-202"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 10,
+                        "width": 12,
+                        "height": 10,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-203"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 20,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-204"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 12,
+                        "y": 20,
+                        "width": 12,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-205"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 29,
+                        "width": 24,
+                        "height": 8,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-206"
                         }
                       }
                     }

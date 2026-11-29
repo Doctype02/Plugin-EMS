@@ -221,7 +221,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "### Con el EMS el edificio paga un **55 %** menos de energía; el pico casi no baja\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días).\n\n- **Energía pagada:** de 36,3 MWh a **16,3 MWh** en 28 días (−55 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 21,7 MWh.\n- **Costo:** de $5 692 a **$2 365** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$43 534 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **111 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,7 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS:** 1,6 años (VPN ≈ $230 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov). *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
+        "content": "### Con el EMS el edificio paga un **52 %** menos de energía; el pico casi no cambia\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días). Los enchufes no se regulan, así que no aportan ahorro.\n\n- **Energía pagada:** de 36,3 MWh a **17,4 MWh** en 28 días (−52 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 23,1 MWh.\n- **Costo:** de $5 692 a **$2 564** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$40 357 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **115 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,5 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS (58 800 USD):** 1,6 años (VPN ≈ $212 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov); la pestaña «Año» muestra 2026 completo. *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
         "code": {
           "language": "plaintext",
           "showLineNumbers": false,
@@ -231,12 +231,248 @@
       "id": 2
     },
     {
+      "id": 200,
+      "type": "row",
+      "title": "Año 2026",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 201,
+          "type": "doctype02-ems-panel",
+          "title": "Consumo del edificio en el año",
+          "description": "Promedio diario (kW) de la línea base y del EMS, con lo que da la red y los paneles, y la demanda máxima de cada mes (EMS).",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 10,
+            "w": 24,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Con EMS\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: 1d, f: mean),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Demanda máx (EMS, por mes)\", cada: 1mo, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "lineas",
+            "yUnit": "kW",
+            "decimals": 0,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 202,
+          "type": "doctype02-ems-panel",
+          "title": "Costo de operación por mes",
+          "description": "Factura de cada mes: energía comprada (los excedentes se acreditan) + cargo por demanda máxima + cargo fijo. Dentro de la barra, la energía consumida (kWh).",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 20,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ncargo_kw = 15.03\nfijo = 10.03\nmes = (esc, nombre) => {\n    c = serie(esc: esc, campo: \"costo_energia_usd\", nombre: \"c\", cada: 1mo, f: sum)\n    k = serie(esc: esc, campo: \"e_kwh\", nombre: \"k\", cada: 1mo, f: sum)\n    d = serie(esc: esc, campo: \"dem15_kw\", nombre: \"d\", cada: 1mo, f: max)\n    t = union(tables: [c, k, d]) |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n    usd = t |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r.c + r.d * cargo_kw + fijo}))\n    kwh = t |> map(fn: (r) => ({_time: r._time, _field: nombre + \" [etiqueta]\", _value: r.k}))\n    return union(tables: [usd, kwh])\n}\nunion(tables: [mes(esc: \"base\", nombre: \"Línea base\"), mes(esc: \"ems\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "barras",
+            "yUnit": "USD",
+            "decimals": 0,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 203,
+          "type": "doctype02-ems-panel",
+          "title": "Consumo por tipo y mes",
+          "description": "Energía de cada mes por tipo: HVAC, iluminación y cargas de equipos (estas no se regulan). Izquierda: línea base; derecha: con EMS.",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 20,
+            "w": 12,
+            "h": 10
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"e_hvac_kwh\", nombre: \"Línea base · HVAC\", cada: 1mo, f: sum),\n    serie(esc: \"base\", campo: \"e_luces_kwh\", nombre: \"Línea base · Iluminación\", cada: 1mo, f: sum),\n    serie(esc: \"base\", campo: \"e_equipos_kwh\", nombre: \"Línea base · Cargas de equipos\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_hvac_kwh\", nombre: \"Con EMS · HVAC\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_luces_kwh\", nombre: \"Con EMS · Iluminación\", cada: 1mo, f: sum),\n    serie(esc: \"ems\", campo: \"e_equipos_kwh\", nombre: \"Con EMS · Cargas de equipos\", cada: 1mo, f: sum),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "barras",
+            "yUnit": "kWh",
+            "decimals": 0,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 204,
+          "type": "doctype02-ems-panel",
+          "title": "Demanda máxima por día",
+          "description": "Demanda máxima de 15 min de cada día (kW). Al pasar el cursor se ve el valor de cada línea.",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 30,
+            "w": 12,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"dem15_kw\", nombre: \"Línea base\", cada: 1d, f: max),\n    serie(esc: \"ems\", campo: \"dem15_kw\", nombre: \"Con EMS\", cada: 1d, f: max),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "lineas",
+            "yUnit": "kW",
+            "decimals": 0,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 205,
+          "type": "doctype02-ems-panel",
+          "title": "CO₂ por mes",
+          "description": "CO₂ de la energía comprada a la red (factor 0,31 kg/kWh) y el evitado por el EMS, en toneladas.",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 30,
+            "w": 12,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nb = serie(esc: \"base\", campo: \"co2_kg\", nombre: \"b\", cada: 1mo, f: sum)\ne = serie(esc: \"ems\", campo: \"co2_kg\", nombre: \"e\", cada: 1mo, f: sum)\nunion(tables: [b, e])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, \"Línea base\": r.b / 1000.0, \"Con EMS\": r.e / 1000.0, \"Evitado\": (r.b - r.e) / 1000.0}))"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "barras",
+            "yUnit": "t CO₂",
+            "decimals": 1,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 206,
+          "type": "doctype02-ems-panel",
+          "title": "Irradiación solar por día",
+          "description": "Irradiación media de cada día (W/m²), del archivo meteorológico de Ciudad de Panamá.",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 39,
+            "w": 24,
+            "h": 8
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: 2026-01-01T05:00:00Z, stop: 2027-01-01T05:00:00Z)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nserie(esc: \"base\", campo: \"irr_wm2\", nombre: \"Irradiación media del día\", cada: 1d, f: mean)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "lineas",
+            "yUnit": "W/m²",
+            "decimals": 0,
+            "labelUnit": "kWh"
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Comparación de estrategias (28 días, consumo pagado: carga − paneles solares)",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 10,
         "w": 24,
         "h": 1
       },
@@ -263,7 +499,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -353,7 +589,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 11,
         "w": 12,
         "h": 8
       },
@@ -443,7 +679,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 19,
         "w": 12,
         "h": 8
       },
@@ -537,7 +773,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 19,
         "w": 12,
         "h": 8
       },
@@ -607,7 +843,7 @@
       ],
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 27,
         "w": 12,
         "h": 8
       },
@@ -727,7 +963,7 @@
       ],
       "gridPos": {
         "x": 12,
-        "y": 25,
+        "y": 27,
         "w": 12,
         "h": 8
       },
@@ -803,7 +1039,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 35,
         "w": 24,
         "h": 1
       },
@@ -829,7 +1065,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -897,7 +1133,7 @@
           ],
           "gridPos": {
             "x": 4,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -965,7 +1201,7 @@
           ],
           "gridPos": {
             "x": 8,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -1033,7 +1269,7 @@
           ],
           "gridPos": {
             "x": 12,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -1101,7 +1337,7 @@
           ],
           "gridPos": {
             "x": 16,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -1169,7 +1405,7 @@
           ],
           "gridPos": {
             "x": 20,
-            "y": 34,
+            "y": 36,
             "w": 4,
             "h": 5
           },
@@ -1237,7 +1473,7 @@
           ],
           "gridPos": {
             "x": 0,
-            "y": 39,
+            "y": 41,
             "w": 14,
             "h": 11
           },
@@ -1322,7 +1558,7 @@
           "title": "Cómo leer estas cifras",
           "gridPos": {
             "x": 14,
-            "y": 39,
+            "y": 41,
             "w": 10,
             "h": 11
           },
@@ -1340,7 +1576,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 36,
         "w": 24,
         "h": 1
       },
@@ -1356,7 +1592,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 34,
+            "y": 36,
             "w": 24,
             "h": 7
           },
@@ -1887,7 +2123,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 41,
+            "y": 43,
             "w": 8,
             "h": 9
           },
@@ -2062,7 +2298,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 41,
+            "y": 43,
             "w": 8,
             "h": 9
           },
@@ -2240,7 +2476,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 41,
+            "y": 43,
             "w": 8,
             "h": 9
           },
@@ -2414,7 +2650,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 50,
+            "y": 52,
             "w": 8,
             "h": 9
           },
@@ -2525,7 +2761,7 @@
           },
           "gridPos": {
             "x": 8,
-            "y": 50,
+            "y": 52,
             "w": 8,
             "h": 9
           },
@@ -2691,7 +2927,7 @@
           },
           "gridPos": {
             "x": 16,
-            "y": 50,
+            "y": 52,
             "w": 8,
             "h": 9
           },
@@ -2819,7 +3055,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 37,
         "w": 24,
         "h": 1
       },
@@ -2835,7 +3071,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 35,
+            "y": 37,
             "w": 24,
             "h": 9
           },
@@ -3126,7 +3362,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 44,
+            "y": 46,
             "w": 12,
             "h": 9
           },
@@ -3417,7 +3653,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 44,
+            "y": 46,
             "w": 12,
             "h": 9
           },
@@ -3713,7 +3949,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 53,
+            "y": 55,
             "w": 12,
             "h": 8
           },
@@ -3802,7 +4038,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 53,
+            "y": 55,
             "w": 12,
             "h": 8
           },
