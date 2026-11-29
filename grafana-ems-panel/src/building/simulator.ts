@@ -423,12 +423,23 @@ const START_RANK = new Map(
 );
 
 /** Hora local (h) en que arranca el pre-enfriamiento de la zona: STARTS_PER_STEP terminales cada 5 min. */
-export function precoolStartH(z: Zone): number {
-  const fs = EMS_RULES.floorStart;
+export function precoolStartH(z: Zone, dow = 2): number {
+  const fs = EMS_RULES.floorStart as
+    | {
+        startH: number;
+        intervalMin: number;
+        order: number[];
+        exclude: string[];
+        afterRest?: { startH: number; intervalMin: number } | null;
+      }
+    | null
+    | undefined;
   if (fs) {
-    // encendido escalonado por planta: una planta cada `intervalMin`; pasillos y baños no entran en la secuencia
-    const i = (fs.order as number[]).indexOf(z.floor);
-    return (fs.exclude as string[]).includes(z.type) || i < 0 ? ENTRY : fs.startH + (i * fs.intervalMin) / 60;
+    // encendido escalonado por planta: una planta cada `intervalMin`; pasillos y baños no entran en la secuencia.
+    // Los lunes (tras el fin de semana con el aire apagado) empieza antes y más espaciado (`afterRest`).
+    const turn = dow === 1 && fs.afterRest ? fs.afterRest : fs;
+    const i = fs.order.indexOf(z.floor);
+    return fs.exclude.includes(z.type) || i < 0 ? ENTRY : turn.startH + (i * turn.intervalMin) / 60;
   }
   const rank = START_RANK.get(z.id) ?? 0;
   return ENTRY - PRECOOL_H + Math.floor(rank / STARTS_PER_STEP) * (5 / 60);
@@ -512,7 +523,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const occupied = frozen ? frozen.occupied : (sensor?.presence ?? occupiedReal);
   const unitAdj = activeUnit(z.system, t, opts);
   // pre-enfriamiento escalonado: cada zona arranca en su turno y baja la consigna en rampa (RAMP_C_H °C/h)
-  const startH = precoolStartH(z);
+  const startH = precoolStartH(z, c.dow);
   const precool = c.weekday && c.h >= startH && c.h < ENTRY;
   let rampSp: number | undefined;
   let pulldownKw = 0;

@@ -51,13 +51,16 @@ const antesDeEntrada = laborable && h < P.entrada;
 function arranquePlanta(zid, tipo) {
     const A = P.arranque;
     if (!A || !laborable) return null;
-    const ventana = A.sin_reglas_temperatura_h || [A.inicio_h, P.entrada];
+    // tras un día sin actividad (lunes) empieza antes y más espaciado (igual que Controlador.turno_arranque)
+    const T = (dow === 1 && A.tras_descanso) ? A.tras_descanso : A;
+    const v = A.sin_reglas_temperatura_h || [A.inicio_h, P.entrada];
+    const ventana = [Math.min(v[0], T.inicio_h), v[1]];
     const orden = A.orden || [];
-    const fin = Math.max(ventana[1], A.inicio_h + (orden.length - 1) * A.intervalo_min / 60 + P.paso_min / 60);
+    const fin = Math.max(ventana[1], T.inicio_h + (orden.length - 1) * T.intervalo_min / 60 + P.paso_min / 60);
     if (!(h >= ventana[0] && h < fin - 1e-9)) return null;
     const i = orden.indexOf(PLANTAS[zid]);
     if ((A.excluir_tipos || []).includes(tipo) || i < 0) return [false, A.setpoint_c];
-    return [h >= A.inicio_h + i * A.intervalo_min / 60 - 1e-9, A.setpoint_c];
+    return [h >= T.inicio_h + i * T.intervalo_min / 60 - 1e-9, A.setpoint_c];
 }
 function precoolZona(temp) {
     if (P.arranque) return false;

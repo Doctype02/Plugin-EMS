@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Arranque escalonado de los lunes: tras el fin de semana con el aire apagado, una planta por hora desde las 3:00
+  (los demás días, una cada 15 min desde las 7:00). Evita el pico de las 9:00 que dejaba la demanda máxima con EMS
+  por encima de la línea base.
+
 ## 1.12.3
 
 - «Año 2026» más legible: consumo en medias semanales, demanda máxima por mes en barras con el kW dentro, todos

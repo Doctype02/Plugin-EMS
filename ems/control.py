@@ -157,18 +157,30 @@ class Controlador:
             return None
         h = hora(t)
         ini, fin = ap.get("sin_reglas_temperatura_h", [ap["inicio_h"], self.cfg["ocupacion"]["hora_entrada"]])
+        ini0, paso = self.turno_arranque(t)
+        ini = min(ini, ini0)
         orden = list(ap.get("orden", []))
         # la ventana incluye el paso en que arranca la última planta (si no, competiría por el turno con las
         # zonas que vuelven a las reglas normales)
         paso_h = self.cfg["edificio"]["paso_min"] / 60.0
-        fin = max(fin, ap["inicio_h"] + (len(orden) - 1) * ap["intervalo_min"] / 60.0 + paso_h)
+        fin = max(fin, ini0 + (len(orden) - 1) * paso / 60.0 + paso_h)
         if not ini <= h < fin - 1e-9:
             return None
         planta = self.zmap[zid].planta
         if tipo in (ap.get("excluir_tipos") or []) or planta not in orden:
             return False, float(ap["setpoint_c"])
-        inicio = ap["inicio_h"] + orden.index(planta) * ap["intervalo_min"] / 60.0
+        ini0, paso = self.turno_arranque(t)
+        inicio = ini0 + orden.index(planta) * paso / 60.0
         return h >= inicio - 1e-9, float(ap["setpoint_c"])
+
+    def turno_arranque(self, t) -> tuple[float, float]:
+        """Hora del primer encendido y minutos entre plantas. Tras un día sin actividad (lunes) el edificio está
+        caliente: empieza antes y más espaciado (`tras_descanso`) para enfriarlo poco a poco antes de abrir."""
+        ap = self.e["arranque_por_planta"]
+        td = ap.get("tras_descanso")
+        if td and (t - pd.Timedelta(days=1)).dayofweek >= 5:
+            return float(td["inicio_h"]), float(td["intervalo_min"])
+        return float(ap["inicio_h"]), float(ap["intervalo_min"])
 
     def precool(self, t, temp_c: float | None = None) -> bool:
         """Pre-enfriamiento antes de la entrada. Con la temperatura de la zona aplica el arranque óptimo: cuanto

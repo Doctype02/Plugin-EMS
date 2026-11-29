@@ -156,6 +156,10 @@ ems:
   arranque_por_planta:
     inicio_h: 7.0                  # 7:00 PB · 7:15 P1 · 7:30 P2 · 7:45 P3 · 8:00 P4
     intervalo_min: 15
+    # tras un día sin actividad (lunes, después del fin de semana con el aire apagado) el edificio está caliente:
+    # se empieza antes y una planta por hora (3:00 PB · 4:00 P1 · 5:00 P2 · 6:00 P3 · 7:00 P4), bajo el tope de
+    # `limite_precool_kw`. Así se evita el pico de las 9:00 que dejaba la demanda máxima por encima de la línea base.
+    tras_descanso: {inicio_h: 3.0, intervalo_min: 60}
     orden: [0, 1, 2, 3, 4]         # plantas en orden de encendido
     setpoint_c: 24.0
     excluir_tipos: [pasillo, bano] # no se encienden en la secuencia (siguen las reglas normales desde las 8:00)
