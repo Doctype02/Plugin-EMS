@@ -62,7 +62,7 @@ cotizarse localmente):
 | Puesta en marcha y capacitación | 4 000 |
 | **Total** | **58 800** |
 
-Operación y mantenimiento: 3 000 USD al año. La planta de respaldo (grupo de 110 kW, transferencia, tanque y UPS)
+Operación y mantenimiento: 3 000 USD al año. La planta de respaldo (grupo de 150 kVA, transferencia, tanque y UPS)
 es una inversión aparte, que el edificio suele tener ya; el EMS sólo necesita leer su estado.
 
 Las cifras de ahorro, recuperación y valor presente están en [`../README.md`](../README.md) y en el dashboard

@@ -1164,6 +1164,9 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
       ? {
           pGen,
           genLoadPct: (100 * pGen) / BACKUP.genKw,
+          sGenKva: backup ? Math.hypot(pGen, q) : 0,
+          genLoadKvaPct: backup ? (100 * Math.hypot(pGen, q)) / BACKUP.genPrimeKva : 0,
+          genPf: backup && pGen > 0 ? pGen / Math.hypot(pGen, q) : 1,
           genFuelL: fuelL,
           genFuelPct: (100 * fuelL) / BACKUP.tankL,
           genAutonomyH: lPerH > 0 ? fuelL / lPerH : 0,

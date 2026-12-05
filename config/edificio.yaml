@@ -201,7 +201,10 @@ cargas_fijas:
 respaldo:
   generador:
     habilitado: true
-    potencia_kw: 110             # potencia continua (prime): 137.5 kVA a fp 0.8 (clase 150 kVA en emergencia)
+    # Los grupos electrógenos se especifican en kVA (el alternador se limita por corriente) a fp 0.8:
+    potencia_kva: 150            # placa: potencia de emergencia (standby) = 120 kW
+    potencia_continua_kva: 137.5 # potencia continua (prime) = 110 kW: la que usa el EMS para sus límites
+    fp_nominal: 0.8              # potencia_kw = potencia_continua_kva × fp_nominal (la calcula ems/config.py)
     carga_max: 0.80              # el EMS mantiene la planta por debajo del 80 % de su potencia
     carga_min: 0.30              # los paneles se recortan para que la planta no baje del 30 % (wet stacking)
     arranque_s: 60               # arranque, calentamiento y estabilización de tensión/frecuencia antes de aceptar carga
@@ -210,7 +213,9 @@ respaldo:
     consumo_l_kwh: 0.24          # …más L por kWh entregado (≈ 30 L/h al 100 %, 16.5 L/h al 50 %)
     tanque_l: 600
   ups:
-    potencia_kw: 2.7             # 3 kVA en línea de doble conversión para los servidores (1.8 kW de TI)
+    potencia_kva: 3.0            # en línea de doble conversión para los servidores (se especifica en kVA)
+    potencia_kw: 2.7             # 3 kVA × fp 0.9 de salida (1.8 kW de TI)
+    fp_carga: 0.9                # fp de las fuentes de los servidores (ver docs/PLANTA_RESPALDO.md)
     autonomia_min: 20            # con la carga de TI; cubre el arranque de la planta y un apagado ordenado
   corte_programado:              # corte de demostración en vivo, cada día laborable tras el encendido escalonado
     hora: 10.0                   # 10:00 (EMS_CORTE_DIARIO=no lo desactiva)

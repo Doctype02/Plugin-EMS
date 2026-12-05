@@ -932,6 +932,9 @@ export const FIXED_LOADS: FixedLoad[] = [
 export const BACKUP = {
   enabled: true,
   genKw: 110,
+  genKva: 150,
+  genPrimeKva: 137.5,
+  genPf: 0.8,
   loadMax: 0.8,
   loadMin: 0.3,
   startSeconds: 60,

@@ -171,6 +171,10 @@ export interface MeterState {
   powerMode?: 'red' | 'generador' | 'ups' | 'sin_energia';
   /** Planta de respaldo: potencia (kW), carga (%), diésel (L y %), autonomía (h) y FV recortada (kW). */
   pGen?: number;
+  /** Potencia aparente del alternador (kVA), su carga sobre la potencia continua en kVA (%) y su factor de potencia. */
+  sGenKva?: number;
+  genLoadKvaPct?: number;
+  genPf?: number;
   genLoadPct?: number;
   genFuelL?: number;
   genFuelPct?: number;
@@ -377,6 +381,9 @@ const METER_FIELDS: Record<string, keyof MeterState> = {
   ups_min: 'upsMinutes',
   p_gen_kw: 'pGen',
   gen_carga_pct: 'genLoadPct',
+  s_gen_kva: 'sGenKva',
+  gen_carga_kva_pct: 'genLoadKvaPct',
+  gen_fp: 'genPf',
   gen_combustible_l: 'genFuelL',
   gen_combustible_pct: 'genFuelPct',
   gen_autonomia_h: 'genAutonomyH',

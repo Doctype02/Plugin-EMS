@@ -8,6 +8,8 @@
   la fotovoltaica espera 5 min tras la retransferencia (NEC 705 / IEEE 1547).
 - La ola de calor, la sobreocupación y los picos de carga suben y bajan en rampa; con alarma de incendio los
   ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
+- La planta de respaldo se muestra en kVA, como se especifican los grupos electrógenos: «Planta 150 kVA · en espera» y,
+  en marcha, la potencia aparente con la activa entre paréntesis.
 - El Edificio 3D muestra siempre el gemelo digital en vivo: «Datos de demostración» queda apagado por defecto y en
   el dashboard aprovisionado (sólo para pruebas sin servidor); el servicio `ems-demo` deja de usarse.
 

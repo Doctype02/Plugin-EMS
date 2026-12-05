@@ -283,7 +283,7 @@ def reglas(cfg: dict) -> list[dict]:
           f"Luces al {em['luces_nivel'] * 100:g} %, consigna {em['setpoint_c']:g} °C (mínimo {em['setpoint_min_c']:g} °C), pasillos sin "
           f"aire y límite de {gen['potencia_kw'] * gen['carga_max']:g} kW sobre la planta. Toma de carga escalonada: tras la transferencia "
           f"(y al volver la red) todos los terminales paran y vuelven de {e['arranques_max_paso']} en {e['arranques_max_paso']} cada {paso} min; los paneles siguen aportando",
-          f"{gen['potencia_kw']:g} kW", "Mantener el edificio operando sin sobrecargar la planta"),
+          f"{gen.get('potencia_continua_kva', gen['potencia_kw']):g} kVA · {gen['potencia_kw']:g} kW", "Mantener el edificio operando sin sobrecargar la planta"),
         R("proteccion", "Zonas críticas", "Cuarto de servidores", "Nunca se deslastra ni se apaga; consigna fija",
           "22 °C", "Continuidad del servicio"),
     ]

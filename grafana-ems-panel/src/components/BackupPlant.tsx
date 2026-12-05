@@ -127,11 +127,13 @@ export const BackupPlant: React.FC<Props> = ({ iso, meter, M, dark, ink, ink2, s
   const smokeAt = { x: stack.top.reduce((a, p) => a + p.x, 0) / 4, y: stack.top.reduce((a, p) => a + p.y, 0) / 4 };
   const labelAt = { x: genset.top.reduce((a, p) => a + p.x, 0) / 4, y: Math.min(...stack.top.map((p) => p.y)) };
   const kw = meter?.pGen ?? 0;
+  const kva = meter?.sGenKva ?? kw / BACKUP.genPf;
+  // los grupos electrógenos se especifican en kVA: se muestra la potencia aparente y, entre paréntesis, la activa
   const text = running
-    ? `Planta ${kw.toFixed(0)} kW · diésel ${(fuel * 100).toFixed(0)} %`
+    ? `Planta ${kva.toFixed(0)} kVA (${kw.toFixed(0)} kW) · diésel ${(fuel * 100).toFixed(0)} %`
     : status === 'falla'
       ? 'Planta fuera de servicio'
-      : `Planta ${BACKUP.genKw} kW · en espera`;
+      : `Planta ${BACKUP.genKva} kVA · en espera`;
   const fs = 10.5 * u;
   const tw = (text.length * 5.9 + 18) * u;
 

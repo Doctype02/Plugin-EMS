@@ -293,6 +293,8 @@ def generar(cfg: dict) -> tuple[str, dict]:
     g, u, em = r.get("generador") or {}, r.get("ups") or {}, r.get("emergencia") or {}
     backup = {
         "enabled": bool(g.get("habilitado", False)), "genKw": num(g.get("potencia_kw", 0)),
+        "genKva": num(g.get("potencia_kva", 0)), "genPrimeKva": num(g.get("potencia_continua_kva", 0)),
+        "genPf": num(g.get("fp_nominal", 0.8)),
         "loadMax": num(g.get("carga_max", 0.8)), "loadMin": num(g.get("carga_min", 0.3)),
         "startSeconds": num(g.get("arranque_s", 15)), "idleLPerHKw": num(g.get("consumo_vacio_l_h_kw", 0.03)),
         "lPerKwh": num(g.get("consumo_l_kwh", 0.24)), "tankL": num(g.get("tanque_l", 0)),
@@ -334,6 +336,8 @@ def main() -> None:
     a = ap.parse_args()
     with open(a.config, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    from ems.config import _potencia_generador
+    _potencia_generador(cfg)   # potencia del generador en kW a partir de sus kVA
     codigo, ref = generar(cfg)
     salida = Path(a.salida)
     (salida / "modelData.ts").write_text(codigo, encoding="utf-8")

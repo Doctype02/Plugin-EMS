@@ -3185,8 +3185,8 @@
         },
         {
           "type": "timeseries",
-          "title": "Factor de potencia",
-          "description": "Factor de potencia en la acometida (lo que ve la red; 1 = ideal). Con mucho sol baja, porque los paneles dan sólo potencia activa y la reactiva sigue llegando de la red.",
+          "title": "Factor de potencia y potencia aparente (kVA)",
+          "description": "Factor de potencia en la acometida (1 = ideal) con la potencia aparente (kVA) y la reactiva (kvar) que entrega la red: transformadores, acometidas y protecciones se dimensionan en kVA. Con mucho sol el fp baja, porque los paneles dan sólo potencia activa y la reactiva sigue llegando de la red.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -3198,7 +3198,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"fp\")\n  |> timeShift(duration: off)\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"fp\" or r._field == \"s_kva\" or r._field == \"q_kvar\")\n  |> timeShift(duration: off)\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
             }
           ],
           "gridPos": {
@@ -3258,9 +3258,7 @@
                     "value": null
                   }
                 ]
-              },
-              "min": 0.5,
-              "max": 1
+              }
             },
             "overrides": [
               {
@@ -3279,6 +3277,106 @@
                       "mode": "fixed",
                       "fixedColor": "#5794F2"
                     }
+                  },
+                  {
+                    "id": "unit",
+                    "value": "none"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 2
+                  },
+                  {
+                    "id": "min",
+                    "value": 0.5
+                  },
+                  {
+                    "id": "max",
+                    "value": 1
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "left"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "s_kva"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Potencia aparente"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#FF9830"
+                    }
+                  },
+                  {
+                    "id": "unit",
+                    "value": "kvoltamp"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "q_kvar"
+                },
+                "properties": [
+                  {
+                    "id": "displayName",
+                    "value": "Potencia reactiva"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#B877D9"
+                    }
+                  },
+                  {
+                    "id": "unit",
+                    "value": "kvoltampreact"
+                  },
+                  {
+                    "id": "decimals",
+                    "value": 1
+                  },
+                  {
+                    "id": "min",
+                    "value": 0
+                  },
+                  {
+                    "id": "custom.axisPlacement",
+                    "value": "right"
+                  },
+                  {
+                    "id": "custom.lineStyle",
+                    "value": {
+                      "fill": "dash",
+                      "dash": [
+                        10,
+                        6
+                      ]
+                    }
                   }
                 ]
               }
@@ -3286,7 +3384,7 @@
           },
           "options": {
             "legend": {
-              "showLegend": false,
+              "showLegend": true,
               "displayMode": "list",
               "placement": "bottom",
               "calcs": []

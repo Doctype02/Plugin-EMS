@@ -134,10 +134,14 @@ class Puente:
                 est = dict(data)
                 est.setdefault("modo", "nodered")
                 self.influx.ems(t, est)
+                if self.t_sim is not None:
+                    self.influx.ems(self.t_sim, est, escenario="sim")
             elif partes[-1] == "alarma" and self.control == "externo":
                 a = {"ts": t, "nivel": data.get("nivel", "warn"), "codigo": data.get("codigo", "ALARMA"),
                      "zona": data.get("zona", "EDIF"), "mensaje": data.get("mensaje", ""), "valor": data.get("valor")}
                 self.influx.alarma(a)
+                if self.t_sim is not None:
+                    self.influx.alarma({**a, "ts": self.t_sim}, escenario="sim")
             elif partes[-1] == "auditoria":
                 self.influx.auditoria(data)
             elif partes[-1] == "control" and data.get("accion") == "evento":
@@ -362,6 +366,11 @@ class Puente:
                 self.t_sim, self._salto = self._salto, None
                 ultimo_escrito = 0.0          # el salto se ve enseguida
             if self.pausado:
+                # en pausa el reloj se sigue publicando (velocidad 0) para que los dashboards sigan en ese día
+                if time.time() - ultimo_escrito >= 5.0:
+                    self.influx.reloj(ahora, self.t_sim, 0.0)
+                    self.influx.flush(forzar=True)
+                    ultimo_escrito = time.time()
                 self._despertar.wait(1.0)
                 self._despertar.clear()
                 continue
@@ -375,9 +384,11 @@ class Puente:
                 est["latencia_ms"] = round(lat_ultima, 3)
                 self._pub("ems/estado", est)
                 self.influx.ems(ahora, est)
+                self.influx.ems(t_sim, est, escenario="sim")
                 for a in ctrl.alarmas:
                     self._pub("alarma", a)
                     self.influx.alarma(a)
+                    self.influx.alarma({**a, "ts": t_sim}, escenario="sim")
             cl, oc = self._entradas(t_sim, cache)
             tel, med = ed.paso(cl, oc, t_sim.hour * 60 + t_sim.minute, t_sim.dayofweek)
             med["precio_usd_kwh"] = precio(cfg, t_sim)
@@ -402,7 +413,15 @@ class Puente:
                     self.influx.zona(t_w, z)
             self._pub_controladores(ed, ahora)
             self._pub("medidor/general", {"ts": ts, **med})
+            # escenario `sim`: cada paso fechado con la hora SIMULADA, que es lo que muestran «Tiempo real», «Zonas»
+            # y «Alarmas» (el día que se simula en el Edificio 3D); el reloj les dice qué día es
+            for z in tel:
+                self.influx.zona(t_sim, z, escenario="sim")
+            self.influx.medidor(t_sim, med, escenario="sim")
+            for u in ed.estado_controladores()["unidades"]:
+                self.influx.unidad(t_sim, u, escenario="sim")
             if escribir:
+                self.influx.reloj(t_w, t_sim, self.velocidad)
                 for u in ed.estado_controladores()["unidades"]:
                     self.influx.unidad(t_w, u)
                 self.influx.medidor(t_w, med)

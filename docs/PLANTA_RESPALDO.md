@@ -34,7 +34,13 @@ La toma de carga es gradual (≤ 10 kW por paso de 5 min) gracias al arranque es
 
 ## 3. Generador
 
-**110 kW continuos (prime) · 137,5 kVA a fp 0,8 · 480 V trifásico** (clase comercial de 150 kVA en emergencia).
+**Grupo de 150 kVA · 480 V trifásico · fp 0,8**: 150 kVA (120 kW) en emergencia (*standby*) y **137,5 kVA (110 kW)
+continuos (*prime*)**. Los grupos electrógenos se especifican en kVA porque el alternador se limita por corriente;
+el motor, por potencia activa (kW). En `config/edificio.yaml` se dan los kVA y el fp; los kW se calculan.
+
+- El EMS limita la planta al 80 % de la potencia continua en kW (88 kW, por el motor) y el gemelo informa además la
+  potencia aparente que entrega el alternador (`s_gen_kva`), su carga en kVA (`gen_carga_kva_pct`, sobre 137,5 kVA) y
+  su factor de potencia (`gen_fp`). Con la carga del edificio (fp ≈ 0,9) la carga en kVA queda por debajo de la de kW.
 
 - Carga en el pico de diseño: 87,7 / 110 = **80 %** (criterio habitual: no superar el 80 % de la potencia continua).
 - Contingencia sin EMS: 103,5 kW = 94 % de la potencia continua, dentro de la potencia de emergencia (120 kW).
