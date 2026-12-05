@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.16.1
+
+- Modo «Gráfica»: arrastrar sobre la gráfica elige ese tramo de tiempo (p. ej. 08:00–12:00 en «Consumo del día»);
+  todas las gráficas del dashboard pasan a ese tramo del día del Edificio 3D. «Ver todo» vuelve al rango anterior.
+
 ## 1.16.0
 
 - Modo «Gráfica», barras: una serie «Demanda máx…» ya no es un grupo de barras más; se dibuja como línea de referencia

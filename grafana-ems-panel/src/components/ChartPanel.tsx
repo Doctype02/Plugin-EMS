@@ -200,13 +200,30 @@ interface Props {
   options: ChartOptions;
   /** Hora simulada (ms): se marca y se sombrea lo que aún es pronóstico. */
   now?: number;
+  /** Arrastrar sobre la gráfica elige ese tramo de tiempo (ms del eje). */
+  onSelectRange?: (t0: number, t1: number) => void;
+  /** Hay un tramo elegido: se ofrece volver al rango completo. */
+  onResetRange?: () => void;
 }
 
-export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, now }) => {
+/** Tiempo (ms) del eje en la posición `px` (líneas: lineal; barras: el borde de la ranura). */
+export function pxToTime(px: number, padL: number, iw: number, xs: number[], bars: boolean): number {
+  const f = Math.min(Math.max((px - padL) / iw, 0), 1);
+  const t0 = xs[0];
+  const t1 = xs[xs.length - 1];
+  if (!bars || xs.length < 2) {
+    return t0 + f * (t1 - t0);
+  }
+  const step = (t1 - t0) / (xs.length - 1);
+  return t0 + f * (t1 - t0 + step);
+}
+
+export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, now, onSelectRange, onResetRange }) => {
   const styles = useStyles2(getStyles);
   const theme = useTheme2();
   const [hover, setHover] = useState<{ i: number; px: number; py: number } | undefined>();
   const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [drag, setDrag] = useState<{ a: number; b: number } | undefined>();
   const data = useMemo(() => readSeries(frames), [frames]);
   const kind = options.chartKind ?? 'lineas';
   const bars = kind === 'barras';
@@ -281,9 +298,33 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
   const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / (bars ? 34 : 60)))));
   const xLabel = (i: number) => (time ? timeLabel(Number(xs[i]), span) : String(xs[i]));
 
+  const canSelect = time && !!onSelectRange && n > 1;
+  const pxOf = (e: React.MouseEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return ((e.clientX - r.left) / r.width) * W;
+  };
+  const onDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (canSelect && e.button === 0) {
+      e.preventDefault();
+      const px = pxOf(e);
+      setDrag({ a: px, b: px });
+    }
+  };
+  const onUp = () => {
+    if (drag && onSelectRange && Math.abs(drag.b - drag.a) > 8) {
+      const ts = xs.map(Number);
+      const a = pxToTime(Math.min(drag.a, drag.b), pad.l, iw, ts, bars);
+      const b = pxToTime(Math.max(drag.a, drag.b), pad.l, iw, ts, bars);
+      onSelectRange(a, b);
+    }
+    setDrag(undefined);
+  };
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const px = ((e.clientX - r.left) / r.width) * W;
+    if (drag) {
+      setDrag({ a: drag.a, b: px });
+    }
     let best = 0;
     let dist = Infinity;
     for (let i = 0; i < n; i++) {
@@ -346,7 +387,19 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
   return (
     <div className={styles.box}>
       <div className={styles.plot}>
-        <svg width={W} height={H} onMouseMove={onMove} onMouseLeave={() => setHover(undefined)} role="img">
+        <svg
+          width={W}
+          height={H}
+          onMouseMove={onMove}
+          onMouseDown={onDown}
+          onMouseUp={onUp}
+          onMouseLeave={() => {
+            setHover(undefined);
+            setDrag(undefined);
+          }}
+          style={canSelect ? { cursor: 'crosshair', userSelect: 'none' } : undefined}
+          role="img"
+        >
           <defs>
             <pattern id="ems-rayado" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
               <line x1="0" y1="0" x2="0" y2="5" stroke="rgba(0,0,0,0.38)" strokeWidth="2" />
@@ -593,7 +646,24 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                 />
               );
             })}
+          {drag && Math.abs(drag.b - drag.a) > 2 && (
+            <rect
+              x={Math.max(pad.l, Math.min(drag.a, drag.b))}
+              y={pad.t}
+              width={Math.min(Math.abs(drag.b - drag.a), W - pad.r - Math.min(drag.a, drag.b))}
+              height={ih}
+              fill={theme.colors.primary.main}
+              opacity={0.18}
+              stroke={theme.colors.primary.border}
+              data-testid="ems-chart-seleccion"
+            />
+          )}
         </svg>
+        {onResetRange && (
+          <button type="button" className={styles.reset} onClick={onResetRange} data-testid="ems-chart-reset">
+            Ver todo
+          </button>
+        )}
         {hover && tipRows.length > 0 && (
           <div
             className={styles.tip}
@@ -674,6 +744,18 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
   plot: css`
     position: relative;
+  `,
+  reset: css`
+    position: absolute;
+    top: 0;
+    right: ${theme.spacing(1)};
+    padding: 1px 8px;
+    border: 1px solid ${theme.colors.border.medium};
+    border-radius: ${theme.shape.radius.default};
+    background: ${theme.colors.background.secondary};
+    color: ${theme.colors.text.primary};
+    font-size: 11px;
+    cursor: pointer;
   `,
   tip: css`
     position: absolute;
