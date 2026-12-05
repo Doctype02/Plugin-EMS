@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.2
+
+- Selector de fecha propio en la barra de tiempo (sustituye al calendario nativo del navegador, que sólo dejaba
+  pasar de mes en mes): un clic en el año abre la cuadrícula 2011–2027, otro en el mes abre los 12 meses y luego
+  el día; también se puede escribir la fecha (dd/mm/aaaa) o volver a «Hoy». Con teclado: flechas por día y semana,
+  RePág/AvPág por mes, Mayús+RePág/AvPág por año, Inicio/Fin de la semana, Intro para elegir y Esc para cerrar.
+  Tema oscuro con acento naranja; se mantiene el rango 01/01/2011–31/12/2027 (días fuera del rango tachados y
+  fechas escritas fuera del rango rechazadas con aviso).
+
 ## 1.15.1
 
 - Planta y UPS en kVA, fechas simulables del 01/01/2011 al 31/12/2027 y la demostración como fuente de los datos

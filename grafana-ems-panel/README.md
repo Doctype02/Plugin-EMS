@@ -58,7 +58,7 @@ y tras reiniciar el servidor, y aparece en «Tiempo real» → «Simulación ele
 y cuánto le queda.
 
 **Barra de tiempo (en vivo y en demostración).** Reproducir/pausar, velocidad (Real, 1 min/s, 10 min/s, 1 h/s),
-días de la semana, calendario, hora del día y «Ahora». En vivo cada cambio mueve el reloj del gemelo digital del
+días de la semana, calendario (año y mes con un clic, fecha escrita dd/mm/aaaa y teclado), hora del día y «Ahora». En vivo cada cambio mueve el reloj del gemelo digital del
 servidor: el 3D, «Tiempo real» y los demás dashboards muestran los mismos datos (fechados con la hora real; la hora
 simulada va en `ts_sim`) y la elección queda guardada. Mientras el gemelo aplica el cambio la barra dice «Aplicando…».
 
