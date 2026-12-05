@@ -5,6 +5,12 @@
 - Modo «Gráfica», barras: una serie «Demanda máx…» ya no es un grupo de barras más; se dibuja como línea de referencia
   discontinua (un escalón por grupo) con su máximo rotulado, aparece en el cuadro emergente y en la leyenda. La usa
   «Consumo del edificio en el año», que pasa a barras por mes.
+- Selector de fecha propio en la barra de tiempo (sustituye al calendario nativo del navegador, que sólo dejaba
+  pasar de mes en mes): un clic en el año abre la cuadrícula 2011–2027, otro en el mes abre los 12 meses y luego
+  el día; también se puede escribir la fecha (dd/mm/aaaa) o volver a «Hoy». Con teclado: flechas por día y semana,
+  RePág/AvPág por mes, Mayús+RePág/AvPág por año, Inicio/Fin de la semana, Intro para elegir y Esc para cerrar.
+  Tema oscuro con acento naranja; se mantiene el rango 01/01/2011–31/12/2027 (días fuera del rango tachados y
+  fechas escritas fuera del rango rechazadas con aviso).
 
 ## 1.15.1
 
