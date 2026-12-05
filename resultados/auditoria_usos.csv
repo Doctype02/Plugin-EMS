@@ -1,6 +1,6 @@
 uso,clasificacion,e_kwh,participacion_pct,e_anual_mwh
-HVAC (zonas no críticas),no crítica / diferible,30831.416,70.665,401.91
-Iluminación (zonas no críticas),no crítica / atenuable,4640.426,10.636,60.491
+HVAC (zonas no críticas),no crítica / diferible,30831.202,70.664,401.907
+Iluminación (zonas no críticas),no crítica / atenuable,4640.376,10.636,60.491
 Enchufes y equipos (zonas no críticas),no crítica / deslastrable,5528.104,12.67,72.063
-Cuarto de servidores (Z06),crítica,1819.243,4.17,23.715
+Cuarto de servidores (Z06),crítica,1819.244,4.17,23.715
 Cargas fijas del edificio,crítica / mixta,811.498,1.86,10.578

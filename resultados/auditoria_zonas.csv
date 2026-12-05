@@ -1,27 +1,27 @@
 zona,nombre,tipo,critica,e_hvac_kwh,e_luces_kwh,e_equipos_kwh,e_total_kwh,area_m2,eui_kwh_m2_anio,participacion_pct,clasificacion,p_max_kw
-Z01,Recepción,recepcion,False,1289.243,122.654,172.757,1584.722,54,382.555,3.632,no crítica (gestionable),4.943
-Z02,Cubículos,cubiculos,False,3883.205,525.6,744.811,5153.561,180,373.224,11.811,no crítica (gestionable),16.141
-Z03,Sala de conferencias,conferencia,False,1799.478,196.14,147.264,2143.154,78,358.174,4.912,no crítica (gestionable),6.998
-Z04,Pasillo PB,pasillo,False,310.747,52.557,0.0,363.307,36,131.555,0.833,no crítica (gestionable),0.884
-Z05,Baños PB,bano,False,238.374,29.211,0.0,267.596,36,96.897,0.613,no crítica (gestionable),0.832
-Z06,Cuarto de servidores,servidores,True,569.304,40.32,1209.6,1819.243,12,1976.261,4.17,crítica,2.933
-Z07,Oficina 1 P1,oficina,False,1534.226,262.805,345.514,2142.673,90,310.347,4.911,no crítica (gestionable),7.139
-Z08,Oficina 2 P1,oficina,False,1503.812,262.805,345.514,2112.233,90,305.939,4.841,no crítica (gestionable),7.287
-Z09,Oficina abierta P1,oficina_abierta,False,2190.194,321.211,424.79,2936.221,135,283.524,6.73,no crítica (gestionable),10.134
-Z10,Pasillo P1,pasillo,False,210.122,52.557,0.0,262.68,36,95.117,0.602,no crítica (gestionable),0.804
-Z11,Baños P1,bano,False,166.445,29.189,0.0,195.626,45,56.669,0.448,no crítica (gestionable),0.963
-Z12,Oficina 1 P2,oficina,False,1549.544,262.805,345.514,2157.957,90,312.561,4.946,no crítica (gestionable),7.035
-Z13,Oficina 2 P2,oficina,False,1512.214,262.805,345.514,2120.631,90,307.155,4.86,no crítica (gestionable),7.258
-Z14,Oficina abierta P2,oficina_abierta,False,2211.105,321.211,424.79,2957.132,135,285.543,6.777,no crítica (gestionable),10.216
-Z15,Pasillo P2,pasillo,False,214.218,52.557,0.0,266.776,36,96.601,0.611,no crítica (gestionable),0.825
-Z16,Baños P2,bano,False,170.066,29.189,0.0,199.24,45,57.716,0.457,no crítica (gestionable),1.018
-Z17,Oficina 1 P3,oficina,False,1557.829,262.805,345.514,2166.247,90,313.762,4.965,no crítica (gestionable),7.089
-Z18,Oficina 2 P3,oficina,False,1519.205,262.805,345.514,2127.614,90,308.166,4.876,no crítica (gestionable),7.199
-Z19,Oficina abierta P3,oficina_abierta,False,2220.699,321.211,424.79,2966.728,135,286.47,6.799,no crítica (gestionable),10.361
-Z20,Pasillo P3,pasillo,False,216.101,52.557,0.0,268.659,36,97.282,0.616,no crítica (gestionable),0.868
-Z21,Baños P3,bano,False,173.94,29.189,0.0,203.116,45,58.839,0.466,no crítica (gestionable),0.994
-Z22,Oficina 1 P4,oficina,False,1696.576,262.805,345.514,2305.026,90,333.863,5.283,no crítica (gestionable),7.751
-Z23,Oficina 2 P4,oficina,False,1660.751,262.805,345.514,2269.21,90,328.675,5.201,no crítica (gestionable),7.848
-Z24,Oficina abierta P4,oficina_abierta,False,2449.105,321.211,424.79,3195.133,135,308.525,7.323,no crítica (gestionable),11.369
-Z25,Pasillo P4,pasillo,False,281.821,52.557,0.0,334.38,36,121.08,0.766,no crítica (gestionable),1.113
-Z26,Baños P4,bano,False,272.394,29.189,0.0,301.568,45,87.359,0.691,no crítica (gestionable),1.366
+Z01,Recepción,recepcion,False,1289.253,122.64,172.757,1584.73,54,382.557,3.632,no crítica (gestionable),4.943
+Z02,Cubículos,cubiculos,False,3883.222,525.6,744.811,5153.578,180,373.225,11.812,no crítica (gestionable),16.141
+Z03,Sala de conferencias,conferencia,False,1799.49,196.137,147.264,2143.166,78,358.176,4.912,no crítica (gestionable),6.998
+Z04,Pasillo PB,pasillo,False,310.75,52.56,0.0,363.31,36,131.556,0.833,no crítica (gestionable),0.884
+Z05,Baños PB,bano,False,238.376,29.205,0.0,267.597,36,96.898,0.613,no crítica (gestionable),0.832
+Z06,Cuarto de servidores,servidores,True,569.306,40.32,1209.6,1819.244,12,1976.262,4.17,crítica,2.933
+Z07,Oficina 1 P1,oficina,False,1534.237,262.8,345.514,2142.684,90,310.349,4.911,no crítica (gestionable),7.139
+Z08,Oficina 2 P1,oficina,False,1503.659,262.8,345.514,2112.078,90,305.916,4.841,no crítica (gestionable),7.287
+Z09,Oficina abierta P1,oficina_abierta,False,2190.221,321.203,424.79,2936.248,135,283.527,6.73,no crítica (gestionable),10.134
+Z10,Pasillo P1,pasillo,False,210.127,52.56,0.0,262.684,36,95.119,0.602,no crítica (gestionable),0.804
+Z11,Baños P1,bano,False,166.449,29.195,0.0,195.63,45,56.671,0.448,no crítica (gestionable),0.963
+Z12,Oficina 1 P2,oficina,False,1549.552,262.8,345.514,2157.965,90,312.562,4.946,no crítica (gestionable),7.035
+Z13,Oficina 2 P2,oficina,False,1512.225,262.8,345.514,2120.639,90,307.156,4.86,no crítica (gestionable),7.258
+Z14,Oficina abierta P2,oficina_abierta,False,2210.853,321.203,424.79,2956.882,135,285.519,6.777,no crítica (gestionable),10.216
+Z15,Pasillo P2,pasillo,False,214.22,52.56,0.0,266.776,36,96.6,0.611,no crítica (gestionable),0.825
+Z16,Baños P2,bano,False,170.07,29.195,0.0,199.245,45,57.718,0.457,no crítica (gestionable),1.018
+Z17,Oficina 1 P3,oficina,False,1557.849,262.8,345.514,2166.265,90,313.765,4.965,no crítica (gestionable),7.089
+Z18,Oficina 2 P3,oficina,False,1519.216,262.8,345.514,2127.624,90,308.168,4.876,no crítica (gestionable),7.199
+Z19,Oficina abierta P3,oficina_abierta,False,2220.715,321.203,424.79,2966.746,135,286.471,6.8,no crítica (gestionable),10.361
+Z20,Pasillo P3,pasillo,False,216.105,52.56,0.0,268.66,36,97.283,0.616,no crítica (gestionable),0.868
+Z21,Baños P3,bano,False,173.944,29.195,0.0,203.121,45,58.841,0.466,no crítica (gestionable),0.994
+Z22,Oficina 1 P4,oficina,False,1696.576,262.8,345.514,2305.024,90,333.863,5.283,no crítica (gestionable),7.751
+Z23,Oficina 2 P4,oficina,False,1660.761,262.8,345.514,2269.218,90,328.676,5.201,no crítica (gestionable),7.848
+Z24,Oficina abierta P4,oficina_abierta,False,2449.116,321.203,424.79,3195.14,135,308.525,7.323,no crítica (gestionable),11.369
+Z25,Pasillo P4,pasillo,False,281.823,52.56,0.0,334.376,36,121.079,0.766,no crítica (gestionable),1.113
+Z26,Baños P4,bano,False,272.393,29.195,0.0,301.568,45,87.359,0.691,no crítica (gestionable),1.366

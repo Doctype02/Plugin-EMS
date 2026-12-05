@@ -13,17 +13,17 @@ solares (7,3 MWh en las 4 semanas), que es lo que se compra a la red.
 
 | Indicador (4 semanas tipo del año) | Sin EMS | Con EMS (reglas) | Diferencia |
 |---|---|---|---|
-| Consumo pagado (carga − paneles) | 36 323 kWh | 17 568 kWh | **−51,6 %** |
+| Consumo pagado (carga − paneles) | 36 322 kWh | 17 580 kWh | **−51,6 %** |
 | Demanda máxima de 15 min (red) | 112,2 kW | 93,0 kW | **−19,2 kW** |
-| Costo de la energía | 5 692 USD | 2 588 USD | −55 % |
+| Costo de la energía | 5 692 USD | 2 590 USD | −55 % |
 | Tiempo en confort (21–26 °C con ocupación) | 100,0 % | 98,5 % | −1,5 puntos |
 
-Ahorro anual estimado: **43 925 USD**. Inversión: 58 800 USD. Recuperación: **1,4 años**. Valor presente neto a
+Ahorro anual estimado: **43 907 USD**. Inversión: 58 800 USD. Recuperación: **1,4 años**. Valor presente neto a
 10 años: 238 000 USD (tasa del 8 %). Tasa interna de retorno: 71 %. CO₂ evitado: 76 t al año. Los enchufes no se
 regulan (no aportan ahorro; sólo se cortan en contingencia). Los paneles están
 en los dos casos, por eso no entran en la inversión.
 
-Sin restar los paneles, la carga del edificio baja de 43 632 a 23 224 kWh (−46,8 %).
+Sin restar los paneles, la carga del edificio baja de 43 632 a 23 236 kWh (−46,7 %).
 
 El EMS ahorra más de la mitad de la energía pagada y baja el pico 19 kW. Los lunes, tras el fin de semana con el aire
 apagado, el encendido escalonado empieza a las 3:00 para que el arranque no forme un pico (sección 4).
@@ -112,7 +112,7 @@ P2 5:00, P3 6:00, P4 7:00), sin pasar de 90 kW mientras el edificio está cerrad
 | Por planta desde las 4:00, cada 45 min | 110 kW | 95,9 % | 17 974 kWh |
 | Por planta desde las 3:00, cada hora (desplegado) | 99 kW | 96,0 % | 18 012 kWh |
 
-En el año 2026 la demanda máxima con EMS queda por debajo de la línea base los 12 meses (110 frente a 116 kW).
+En el año 2026 la demanda máxima con EMS queda por debajo de la línea base los 12 meses (108 frente a 116 kW).
 La alternativa del arranque óptimo (cada zona empieza antes cuanto más caliente está, hasta 7 horas antes de la
 entrada) sigue implementada y se activa quitando el bloque `ems.arranque_por_planta` de la configuración.
 
@@ -131,18 +131,18 @@ contra el edificio sin EMS con los mismos paneles.
 | Escenario | Consumo pagado (kWh) | Demanda máx. de red (kW) | Confort (%) | Ahorro (%) | Ahorro anual (USD) | Recuperación (años) |
 |---|---|---|---|---|---|---|
 | Sin EMS | 36 323 | 112,2 | 100,0 | — | — | — |
-| Reglas | 17 568 | 93,0 | 98,5 | 51,6 | 43 925 | 1,4 |
-| Reglas + respuesta a la demanda | 17 568 | 93,0 | 98,5 | 51,6 | 43 925 | 1,4 |
-| Control predictivo (MPC) | 17 418 | 97,0 | 98,7 | 52,1 | 43 509 | 1,4 |
+| Reglas | 17 580 | 93,0 | 98,5 | 51,6 | 43 907 | 1,4 |
+| Reglas + respuesta a la demanda | 17 580 | 93,0 | 98,5 | 51,6 | 43 907 | 1,4 |
+| Control predictivo (MPC) | 17 446 | 96,2 | 98,7 | 52,0 | 43 595 | 1,4 |
 
-Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 224 kWh con Reglas
-(−46,8 %) y 23 073 kWh con MPC; demanda de 131,6, 107,9 y 112,1 kW.
+Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 236 kWh con Reglas
+(−46,7 %) y 23 102 kWh con MPC; demanda de 131,6, 107,9 y 113,6 kW.
 
 Lectura:
 
 - Las tres estrategias ahorran casi lo mismo en energía. El ahorro viene de dejar de climatizar un edificio
   vacío, no de la sofisticación del algoritmo.
-- El pico baja 19 kW con Reglas y 15 kW con el control predictivo, gracias al encendido escalonado (los lunes
+- El pico baja 19 kW con Reglas y 16 kW con el control predictivo, gracias al encendido escalonado (los lunes
   desde las 3:00).
 - Con el límite de 170 kW, la respuesta a la demanda no llega a actuar. Su funcionamiento se comprueba aparte
   con un límite de 100 kW (prueba P08).

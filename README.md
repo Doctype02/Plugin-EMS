@@ -185,14 +185,14 @@ contra el mismo edificio sin EMS y con los mismos paneles, así que la inversió
 | Escenario | Consumo pagado 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
 |---|---|---|---|---|---|---|---|
 | Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
-| Reglas | 17 568 | 93.0 | 98.5 | 51.6 | 19.2 | 43 925 | 1.4 |
-| Reglas + DR (límite 170 kW) | 17 568 | 93.0 | 98.5 | 51.6 | 19.2 | 43 925 | 1.4 |
-| MPC | 17 418 | 97.0 | 98.7 | 52.1 | 15.1 | 43 509 | 1.4 |
+| Reglas | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
+| Reglas + DR (límite 170 kW) | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
+| MPC | 17 446 | 96.2 | 98.7 | 52.0 | 16.0 | 43 595 | 1.4 |
 
 Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 238 000 USD, TIR 71 %, 76 t de CO₂
 evitadas al año. Los enchufes no se regulan, así que no aportan ahorro (sólo se cortan en contingencia).
 
-Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 224 kWh con Reglas (−46,8 %),
+Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 236 kWh con Reglas (−46,7 %),
 demanda de 131,6 y 107,9 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
@@ -206,7 +206,7 @@ P3 7:45, P4 8:00), sin pasillos ni baños, y de 6:00 a 8:00 no actúan las regla
 sin pasar de 90 kW antes de abrir (`tras_descanso`). Con el encendido de las 7:00 también los lunes, la
 recuperación se juntaba con la llegada del personal y el pico llegaba a ≈ 141 kW, por encima del de no tener EMS;
 con el arranque del lunes la demanda máxima con EMS queda por debajo de la línea base todos los meses de 2026
-(110 frente a 116 kW en el año) y el confort sube al 98,5 %, con un 0,9 % más de energía. La alternativa del
+(108 frente a 116 kW en el año) y el confort sube al 98,5 %, con un 0,9 % más de energía. La alternativa del
 arranque óptimo (cada zona empieza antes cuanto más caliente está) sigue implementada: se activa quitando el
 bloque `ems.arranque_por_planta` de `config/edificio.yaml`.
 

@@ -1,17 +1,17 @@
 {
   "anual_horario": {
     "n": 8736,
-    "nmbe_pct": 5.610653730846442,
-    "cvrmse_pct": 13.454223495256871,
+    "nmbe_pct": 5.610458135457427,
+    "cvrmse_pct": 13.47015507442977,
     "cumple_g14": true,
-    "r2": 0.9507818520373241
+    "r2": 0.9506166915072933
   },
   "pico_kw": {
     "energyplus": 132.729,
-    "modelo": 114.333
+    "modelo": 114.347
   },
   "total_anual_kwh": {
     "energyplus": 552472.2,
-    "modelo": 521410.06375000003
+    "modelo": 521411.14674999996
   }
 }
