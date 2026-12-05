@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.15.1
+
+- Planta y UPS en kVA, fechas simulables del 01/01/2011 al 31/12/2027 y la demostración como fuente de los datos
+  en vivo con las mismas reglas que el gemelo (ver la entrada 1.15.0).
+
 ## 1.15.0
 
 - Simulación escalonada y realista en el modo demostración: la planta tarda 1 min en tomar la carga (el UPS cubre
