@@ -4229,30 +4229,6 @@
       },
       {
         "type": "link",
-        "title": "Zonas",
-        "url": "/d/ems-zonas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
-        "tags": [],
-        "tooltip": "EMS · Zonas"
-      },
-      {
-        "type": "link",
-        "title": "Alarmas",
-        "url": "/d/ems-alarmas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
-        "tags": [],
-        "tooltip": "EMS · Alarmas"
-      },
-      {
-        "type": "link",
         "title": "Reglas",
         "url": "/d/ems-reglas",
         "icon": "dashboard",

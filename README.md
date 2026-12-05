@@ -15,7 +15,7 @@ Qué incluye:
   planta, rampa de consigna, luz natural, apagado de luces en zonas vacías, límite de demanda, protecciones y modo emergencia.
 - **Planta de respaldo**: generador diésel de 150 kVA (137,5 kVA / 110 kW continuos) con transferencia automática, UPS de los servidores y
   paneles solares en paralelo durante un corte, con toma de carga escalonada.
-- **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): seis dashboards con pestañas y un panel 3D propio.
+- **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): cuatro dashboards con pestañas (Edificio 3D, Tiempo real, Reglas y Resultados) y un panel 3D propio.
 - **Resultados y negocio**: escenarios comparados, pronóstico, KPIs técnico-económicos (VPN, TIR, recuperación).
 - **Operación segura**: HTTPS, órdenes sólo con sesión, auditoría, copias de seguridad y alertas.
 
@@ -66,7 +66,7 @@ pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo 
 
 **Una sola simulación para todos los dashboards.** Lo que se elige en el Edificio 3D (día, hora, velocidad,
 eventos, controles manuales, personas) se guarda en el servicio `ems-demo` del servidor, que corre el mismo
-simulador y escribe los datos en InfluxDB: «Tiempo real», «Zonas» y «Alarmas» muestran exactamente lo que se ve en
+simulador y escribe los datos en InfluxDB: «Tiempo real» muestra exactamente lo que se ve en
 el 3D y, arriba, «Qué se está simulando» (día, hora y velocidad). La demostración sigue las mismas reglas y tiempos
 que el gemelo en Python (planta de 1 min, vuelta a la red secuencial, rampas, 25 % de luz en servidores). El
 gemelo (`ems-simulador`) también puede alimentar los dashboards, pero nunca los dos a la vez.

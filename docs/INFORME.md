@@ -173,7 +173,7 @@ Diseño completo en [`PLANTA_RESPALDO.md`](PLANTA_RESPALDO.md). En resumen:
 ```
 sensores / gemelo ──MQTT──► Node-RED (reglas) ──MQTT──► actuadores
         │                        │
-        └──────► InfluxDB ◄──────┘ ──► Grafana (6 dashboards + panel 3D)
+        └──────► InfluxDB ◄──────┘ ──► Grafana (4 dashboards + panel 3D)
 ```
 
 - **Mosquitto** (MQTT), **Node-RED** (reglas y endpoint de control), **InfluxDB 2** (históricos) y **Grafana 13**

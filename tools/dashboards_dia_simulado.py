@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
-FUENTES = ["ems-tiempo-real", "ems-zonas", "ems-alarmas"]
+FUENTES = ["ems-tiempo-real"]  # Zonas y Alarmas se eliminaron (05/12/2026)
 MARCA = "// día que se está simulando en el Edificio 3D"
 
 PRE = f'''option location = timezone.location(name: "America/Panama")

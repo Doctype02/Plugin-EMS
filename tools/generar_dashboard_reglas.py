@@ -21,8 +21,9 @@ from ems import config as m_config  # noqa: E402
 
 DASH = RAIZ / "deploy" / "arch" / "grafana" / "dashboards"
 DS = {"type": "influxdb", "uid": "ems-influx"}
+# dashboards eliminados: sus enlaces se quitan de la barra de los demás
+RETIRADOS = {"/d/ems-zonas", "/d/ems-alarmas"}
 ENLACES = [("Edificio 3D", "ems-edificio-3d-vivo", "EMS · Edificio 3D"), ("Tiempo real", "ems-tiempo-real", "EMS · Tiempo real"),
-           ("Zonas", "ems-zonas", "EMS · Zonas"), ("Alarmas", "ems-alarmas", "EMS · Alarmas"),
            ("Reglas", "ems-reglas", "EMS · Reglas del EMS"), ("Resultados", "ems-resultados", "EMS · Resultados")]
 
 # campo r_* → (nombre corto, color)
@@ -471,6 +472,10 @@ def dashboard(cfg: dict) -> dict:
         "\n\n*Orden de prioridad:* protección y seguridad → control manual → limitador de demanda → secuencia → "
         "horario, ocupación e iluminación."))
     tabs.append(("Catálogo", auto([cat], 1)))
+    # el dashboard sólo muestra el catálogo (decisión del usuario, 05/12/2026); las demás pestañas se conservan
+    # en el código por si se quieren recuperar
+    tabs = [t for t in tabs if t[0] == "Catálogo"]
+    T.elementos = {k: v for k, v in T.elementos.items() if k == cat}
 
     spec = {
         "annotations": [{"kind": "AnnotationQuery", "spec": {
@@ -506,7 +511,8 @@ def main():
             continue
         x = json.loads(f.read_text())
         destino = x["spec"] if "spec" in x else x  # esquema v2 (recurso Kubernetes) o clásico
-        propios = [lk for lk in destino.get("links", []) if lk.get("url", "") not in {f"/d/{u}" for _, u, _ in ENLACES}]
+        propios = [lk for lk in destino.get("links", [])
+                   if lk.get("url", "") not in {f"/d/{u}" for _, u, _ in ENLACES} | RETIRADOS]
         destino["links"] = enlaces() + propios
         f.write_text(json.dumps(x, ensure_ascii=False, indent=2) + "\n")
     tabs = d["spec"]["layout"]["spec"]["tabs"]
