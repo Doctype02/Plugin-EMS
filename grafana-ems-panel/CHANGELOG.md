@@ -8,6 +8,8 @@
   la fotovoltaica espera 5 min tras la retransferencia (NEC 705 / IEEE 1547).
 - La ola de calor, la sobreocupación y los picos de carga suben y bajan en rampa; con alarma de incendio los
   ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
+- El Edificio 3D muestra siempre el gemelo digital en vivo: «Datos de demostración» queda apagado por defecto y en
+  el dashboard aprovisionado (sólo para pruebas sin servidor); el servicio `ems-demo` deja de usarse.
 
 ## 1.14.0
 
