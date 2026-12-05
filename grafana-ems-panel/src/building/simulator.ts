@@ -61,6 +61,61 @@ const DAY = 24 * HOUR;
 const TZ_OFFSET = -5 * HOUR; // America/Panama (sin horario de verano)
 const FIRE_KW = 150;
 
+/**
+ * Fin efectivo de un corte para el edificio: al volver la red la transferencia automática la verifica
+ * `retransferDelayMin` (NFPA 110: ≥ 5 min) y la planta sigue con la carga hasta retransferir. Sin planta
+ * disponible las cargas vuelven al instante (a la red), aunque por plantas.
+ */
+function effEnd(e: SimEvent, events: SimEvent[] | undefined): number {
+  if (e.kind !== 'corte_energia' || !BACKUP.enabled) {
+    return e.end;
+  }
+  const genFault = (events ?? []).some((g) => g.kind === 'falla_generador' && g.start <= e.end && g.end >= e.end);
+  return genFault ? e.end : e.end + (BACKUP.retransferDelayMin ?? 0) * MIN;
+}
+
+/** Eventos activos para la física del edificio (el corte sigue «activo» mientras la planta lleva la carga). */
+function simActive(events: SimEvent[] | undefined, t: number): SimEvent[] {
+  return (events ?? []).filter((e) => e.start <= t && t < effEnd(e, events));
+}
+
+/** Último instante en que el edificio volvió a la red tras un corte (retransferencia), si lo hubo. */
+function lastReturn(events: SimEvent[] | undefined, t: number): number | undefined {
+  let at: number | undefined;
+  for (const e of events ?? []) {
+    const x = e.kind === 'corte_energia' ? effEnd(e, events) : undefined;
+    if (x !== undefined && x <= t && (at === undefined || x > at)) {
+      at = x;
+    }
+  }
+  return at;
+}
+
+/** Rampas de subida y bajada (min) de los efectos de cada evento (mismos valores que ems/eventos.py). */
+const EFFECT_RAMPS: Partial<Record<EventKind, [number, number]>> = {
+  ola_calor: [60, 60],
+  sobreocupacion: [15, 15],
+  pico_carga: [10, 5],
+};
+
+/** Fracción del efecto de un evento en t: sube en rampa al empezar y se desvanece al terminar. */
+function effectFactor(e: SimEvent, t: number): number {
+  const [up, down] = EFFECT_RAMPS[e.kind] ?? [0, 0];
+  const at = (x: number) => (up > 0 ? Math.min(1, Math.max(0, (x - e.start) / (up * MIN))) : x >= e.start ? 1 : 0);
+  if (t < e.start) {
+    return 0;
+  }
+  if (t < e.end) {
+    return at(t);
+  }
+  return down > 0 ? at(e.end) * Math.max(0, 1 - (t - e.end) / (down * MIN)) : 0;
+}
+
+/** Eventos de un tipo que todavía tienen efecto en t (activos o desvaneciéndose). */
+function fading(events: SimEvent[] | undefined, kind: EventKind, t: number): SimEvent[] {
+  return (events ?? []).filter((e) => e.kind === kind && effectFactor(e, t) > 0);
+}
+
 /** Control que simula el gemelo: EMS por reglas con limitador (por defecto) o la línea base del modelo E+. */
 export type SimController = 'reglas_dr' | 'baseline';
 
@@ -225,9 +280,8 @@ function occupancyFraction(z: Zone, c: Clock): number {
 
 export function weather(t: number, events?: SimEvent[]) {
   const w = baseWeather(t);
-  const calor = activeEvents(events, t)
-    .filter((e) => e.kind === 'ola_calor')
-    .reduce((a, e) => a + (e.intensity ?? 4), 0);
+  // la ola de calor sube y baja en ~1 h (inercia del aire exterior), no de golpe
+  const calor = fading(events, 'ola_calor', t).reduce((a, e) => a + (e.intensity ?? 4) * effectFactor(e, t), 0);
   return calor ? { tExt: w.tExt + calor, irr: w.irr * 1.08, rh: Math.max(50, w.rh - 2 * calor) } : w;
 }
 
@@ -323,7 +377,7 @@ function lastTransfer(events: SimEvent[] | undefined, t: number): number | undef
     if (e.kind !== 'corte_energia') {
       continue;
     }
-    for (const x of [e.start, e.end]) {
+    for (const x of [e.start, effEnd(e, events)]) {
       if (x <= t && t - x < TRANSFER_WINDOW && (at === undefined || x > at)) {
         at = x;
       }
@@ -343,7 +397,7 @@ const PTAC_SYSTEMS = new Set(HVAC_SYSTEMS.filter((u) => u.kind === 'ptac').map((
 const isPtac = (z: Zone) => PTAC_SYSTEMS.has(z.system);
 
 function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
-  const act = activeEvents(events, t);
+  const act = simActive(events, t);
   const mine = act.filter((e) => affectsZone(e, z.id));
   const fireAnywhere = act.find((e) => e.kind === 'incendio');
   const outage = act.find((e) => e.kind === 'corte_energia');
@@ -371,7 +425,7 @@ function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
     transferAt,
     afterBackup:
       transferAt !== undefined &&
-      (events ?? []).some((e) => e.kind === 'corte_energia' && e.end === transferAt) &&
+      (events ?? []).some((e) => e.kind === 'corte_energia' && effEnd(e, events) === transferAt) &&
       !(events ?? []).some((e) => e.kind === 'falla_generador' && e.start < transferAt && e.end >= transferAt),
     recoverSince:
       restartAt !== undefined && !waiting && !outageCutsCooling && t < restartAt + 5 * RECOVERY_MIN * MIN
@@ -381,8 +435,13 @@ function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
     doorFlow: mine
       .filter((e) => e.kind === 'puerta_abierta')
       .reduce((a, e) => a + 0.6 * ((e.intensity ?? 50) / 100), 0),
-    extraKw: mine.filter((e) => e.kind === 'pico_carga').reduce((a, e) => a + (e.intensity ?? 10), 0),
-    overcrowd: mine.filter((e) => e.kind === 'sobreocupacion').reduce((a, e) => a + (e.intensity ?? 50) / 100, 0),
+    // los equipos de un pico de carga entran por partes y la gente de una sobreocupación entra y sale poco a poco
+    extraKw: fading(events, 'pico_carga', t)
+      .filter((e) => affectsZone(e, z.id))
+      .reduce((a, e) => a + (e.intensity ?? 10) * effectFactor(e, t), 0),
+    overcrowd: fading(events, 'sobreocupacion', t)
+      .filter((e) => affectsZone(e, z.id))
+      .reduce((a, e) => a + ((e.intensity ?? 50) / 100) * effectFactor(e, t), 0),
     sensor: mine.some((e) => e.kind === 'sensor'),
   };
 }
@@ -621,6 +680,8 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   if (emergency) {
     lights = Math.min(lights, BACKUP.lights);
   }
+  // el cuarto de servidores nunca queda a oscuras (mínimo de la zona, también contra un ajuste manual)
+  lights = Math.max(lights, z.minLights ?? 0);
   // los enchufes no se regulan: siguen su horario de uso con y sin EMS (sólo se cortan en contingencia)
   const plugs = 1;
   const fEq = scheduleValue(z.schedules.equipment, c.dow, c.h);
@@ -631,10 +692,15 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   if (ev.backup && !z.critical) {
     pPlugs = 0; // los tomacorrientes de oficina no están en el tablero de emergencia
   }
+  // vuelta a la red: los tomacorrientes y equipos de cada planta se reconectan en su turno (PB primero)
+  const back = lastReturn(opts.events, t);
+  if (back !== undefined && !z.critical && !ev.outage && t < back + z.floor * (BACKUP.floorStepMin ?? 0) * MIN) {
+    pPlugs = 0;
+  }
   if (sinRed) {
     // sin red ni planta: sólo las cargas críticas siguen (UPS) hasta agotar su autonomía
     pPlugs = z.critical && !ev.upsDepleted ? pPlugs : 0;
-    lights = z.critical && !ev.upsDepleted ? 0.3 : 0;
+    lights = z.critical && !ev.upsDepleted ? Math.max(0.3, z.minLights ?? 0) : 0;
   }
   const pLights = ((z.lpd * z.area) / 1000) * lights;
   const opaqueSolar = Object.entries(th.solarOpaque).reduce(
@@ -819,15 +885,21 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
 /** Cargas sin zona (ascensor, extractores de los baños): kW × horario del modelo E+. */
 function fixedLoads(t: number, opts: SimOptions) {
   const c = clock(t);
-  const act = activeEvents(opts.events, t);
-  const outage = act.some((e) => e.kind === 'corte_energia');
+  const act = simActive(opts.events, t);
+  const outageEv = act.find((e) => e.kind === 'corte_energia');
+  const outage = !!outageEv;
+  // el ascensor entra en el último bloque de la toma de carga de la planta
+  const liftReady = !outageEv || t - outageEv.start >= (BACKUP.startSeconds + (BACKUP.liftBlockS ?? 0)) * 1000;
   const backup = backupOn(act, t);
+  // alarma de incendio: retorno de emergencia de los ascensores (ASME A17.1 / NFPA 72) y fuera de servicio
+  const fire = act.find((e) => e.kind === 'incendio');
+  const recalled = !!fire && t - fire.start >= 2 * MIN;
   let total = 0;
   let critical = 0;
   let q = 0;
   for (const f of FIXED_LOADS) {
-    const fed = !outage || f.critical || (backup && f.backup);
-    const p = fed ? f.kw * scheduleValue(f.schedule, c.dow, c.h) : 0;
+    const fed = !outage || f.critical || (backup && f.backup && liftReady);
+    const p = fed ? f.kw * scheduleValue(f.schedule, c.dow, c.h) * (recalled && f.backup ? 0.05 : 1) : 0;
     total += p;
     critical += f.critical ? p : 0;
     q += p * Math.tan(Math.acos(f.pf));
@@ -845,10 +917,15 @@ interface Core {
 
 /** Fotovoltaica del instante: área × fracción activa × eficiencia × G horizontal × inversor. */
 export function pvKw(t: number, opts: SimOptions): number {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.find((e) => e.kind === 'corte_energia');
   // en un corte el inversor sólo sigue si la planta forma la red, y se reconecta unos minutos después
   if (!opts.pv || (outage && (!backupOn(act, t) || t - outage.start < BACKUP.pvReconnectMin * MIN))) {
+    return 0;
+  }
+  // tras la retransferencia a la red el inversor espera 5 min con tensión y frecuencia normales (NEC 705, IEEE 1547)
+  const back = lastReturn(opts.events, t);
+  if (!outage && back !== undefined && t - back < BACKUP.pvReconnectMin * MIN) {
     return 0;
   }
   return pvPowerKw(weather(t, opts.events).irr);
@@ -937,7 +1014,7 @@ export interface PhaseLines {
  * monofásicos (zona i → línea i mod 3) y el UPS de los servidores cuelga de L1.
  */
 function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   // las líneas son las de la acometida (medidor general): en un corte quedan sin tensión aunque la planta
   // alimente el edificio, y los paneles (fp 1, trifásicos) restan su potencia por igual a cada línea
   const energized = !act.some((e) => e.kind === 'corte_energia');
@@ -984,8 +1061,11 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const w = weather(t, opts.events);
   const c = clock(t);
   const fixed = fixedLoads(t, opts);
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.find((e) => e.kind === 'corte_energia');
+  // eventos tal como los eligió el operador (el corte ya terminó aunque la planta siga hasta retransferir)
+  const declared = activeEvents(opts.events, t);
+  const gridBack = !!outage && !declared.some((e) => e.kind === 'corte_energia');
   const fire = act.find((e) => e.kind === 'incendio');
 
   const zones: Record<string, ZoneState> = {};
@@ -1023,7 +1103,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const pMeter = outage ? 0 : pTotal - now.pPv;
   const qMeter = outage ? 0 : q;
   const s = Math.hypot(pMeter, qMeter);
-  const vll = outage ? 0 : BUILDING.vll * (1 - 0.0002 * Math.abs(pMeter)) + 1.5 * Math.sin(t / (7 * MIN));
+  const vll = outage && !gridBack ? 0 : BUILDING.vll * (1 - 0.0002 * Math.abs(pMeter)) + 1.5 * Math.sin(t / (7 * MIN));
   const lines = phaseLines(t, opts, now);
   const punta = c.weekday && c.h >= TARIFF.peakHours[0] && c.h < TARIFF.peakHours[1];
   const dayStart = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
@@ -1056,7 +1136,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
         }
       : {}),
     updatedAt: t,
-    gridOk: !outage,
+    gridOk: !outage || gridBack,
     powerMode: !outage
       ? 'red'
       : backup
@@ -1104,7 +1184,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
       .filter(([, z]) => z.sensorFault)
       .map(([id]) => id),
     latencyMs: 0.2 + 0.3 * hash('lat', Math.floor(t / MIN)),
-    events: act.length ? [...new Set(act.map((e) => e.kind))] : undefined,
+    events: declared.length ? [...new Set(declared.map((e) => e.kind))] : undefined,
     fireAlarm: !!fire,
   };
   return { time: t, zones, meter, ems, alarms, units: unitStatuses(t, now, opts) };
@@ -1112,7 +1192,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
 
 /** Estado de cada unidad VRF/PTAC (equivalente al tópico sim/controladores del gemelo). */
 export function unitStatuses(t: number, k: Core, opts: SimOptions): Record<string, UnitStatus> {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.some((e) => e.kind === 'corte_energia');
   const backup = backupOn(act, t);
   const out: Record<string, UnitStatus> = {};

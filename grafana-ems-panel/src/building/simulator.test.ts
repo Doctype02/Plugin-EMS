@@ -1,4 +1,5 @@
 import { ZONES } from './model';
+import { newEvent } from './events';
 import { clock, incident, instant, simulate, simulateHistory } from './simulator';
 
 // martes 3 nov 2026 (hora de Panamá = UTC-5)
@@ -139,5 +140,41 @@ describe('simulador del edificio', () => {
     const h = simulateHistory(at(12), 3600000, 13, opts);
     expect(h.Z02.temp).toHaveLength(13);
     expect(h.EDIF.pTotal).toHaveLength(13);
+  });
+
+  describe('comportamiento escalonado y normativa', () => {
+    const t0 = at(10);
+    const corte = newEvent('corte_energia', t0, 30, { id: 'c' });
+    const ev = { ...opts, events: [corte], demoIncidents: false, pv: true };
+
+    it('la planta tarda 1 min en tomar la carga (el UPS cubre ese minuto)', () => {
+      expect(simulate(t0 + 30_000, ev).meter!.powerMode).toBe('ups');
+      expect(simulate(t0 + 90_000, ev).meter!.powerMode).toBe('generador');
+    });
+
+    it('al volver la red la planta sigue 5 min (verificación) y luego retransfiere', () => {
+      const fin = t0 + 30 * 60_000;
+      const verif = simulate(fin + 2 * 60_000, ev).meter!;
+      expect(verif.gridOk).toBe(true);
+      expect(verif.powerMode).toBe('generador');
+      const red = simulate(fin + 6 * 60_000, ev).meter!;
+      expect(red.powerMode).toBe('red');
+      expect(red.pPv ?? 0).toBe(0); // el inversor espera 5 min tras la retransferencia
+      expect(simulate(fin + 12 * 60_000, ev).meter!.pPv ?? 0).toBeGreaterThan(0);
+    });
+
+    it('el cuarto de servidores nunca baja del 25 % de iluminación', () => {
+      for (let h = 0; h < 24; h += 3) {
+        expect(simulate(at(h), opts).zones.Z06.lights).toBeGreaterThanOrEqual(0.25);
+      }
+    });
+
+    it('la ola de calor sube de forma gradual', () => {
+      const ola = { ...opts, demoIncidents: false, events: [newEvent('ola_calor', t0, 120, { intensity: 4 })] };
+      const base = simulate(t0 + 10 * 60_000, opts).meter!.tExt;
+      const d10 = simulate(t0 + 10 * 60_000, ola).meter!.tExt - base;
+      expect(d10).toBeGreaterThan(0.3);
+      expect(d10).toBeLessThan(1);
+    });
   });
 });

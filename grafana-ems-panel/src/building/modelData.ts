@@ -174,6 +174,7 @@ export const ZONE_DATA: ZoneData[] = [
     system: 'VRF-SRV',
     systemKind: 'vrf',
     itKw: 1.8,
+    minLights: 0.25,
     fixedSetpoint: 22,
     glazing: {},
     schedules: { occupancy: 'ocupacion', lights: 'iluminacion', equipment: 'continuo', ac: 'ac_servidores' },
@@ -933,7 +934,7 @@ export const BACKUP = {
   genKw: 110,
   loadMax: 0.8,
   loadMin: 0.3,
-  startSeconds: 15,
+  startSeconds: 60,
   idleLPerHKw: 0.03,
   lPerKwh: 0.24,
   tankL: 600,
@@ -945,6 +946,12 @@ export const BACKUP = {
   setpointMin: 24,
   lights: 0.7,
   noHvacTypes: ['pasillo'],
+  lightsBlockS: 0,
+  fansBlockS: 30,
+  liftBlockS: 60,
+  retransferDelayMin: 5,
+  floorStepMin: 2,
+  cooldownMin: 5,
 };
 
 /** Parámetros del EMS por reglas (config/edificio.yaml → ems, ocupacion). */

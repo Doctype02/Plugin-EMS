@@ -63,6 +63,8 @@ export interface ZoneData {
   system: string;
   systemKind: 'vrf' | 'ptac';
   itKw?: number;
+  /** Fracción de la iluminación que nunca se apaga (cuarto de servidores: 25 %). */
+  minLights?: number;
   fixedSetpoint?: number;
   /** Área de vidrio por fachada (m²). */
   glazing: Partial<Record<Facade, number>>;

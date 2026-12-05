@@ -19,6 +19,7 @@ const P = Object.assign({
     // planta de respaldo (modo emergencia): límite = gen_kw × gen_carga_max
     gen_kw: 100, gen_carga_max: 0.8, sp_emergencia: 25.0, sp_emergencia_min: 24.0, luces_emergencia: 0.7,
     sin_hvac_emergencia: ["pasillo"],
+    luces_min_servidores: 0.25,   // la iluminación del cuarto de servidores nunca baja del 25 %
     // encendido escalonado por planta (null = pre-enfriamiento por temperatura con arranque óptimo)
     arranque: /*@ARRANQUE@*/null/*@FIN@*/
 }, flow.get("parametros") || {});
@@ -277,6 +278,11 @@ if (st.drEtapa >= 2) {
         if (manual[zid]) continue;
         cmds[zid].luces_nivel = Math.round(cmds[zid].luces_nivel * P.dr_luces * 1000) / 1000;
     }
+}
+// el cuarto de servidores nunca queda a oscuras: mínimo de iluminación tras overrides y DR
+for (const zid of Object.keys(cmds)) {
+    if (zonas[zid] && zonas[zid].tipo === "servidores" && cmds[zid].luces_nivel !== undefined)
+        cmds[zid].luces_nivel = Math.max(cmds[zid].luces_nivel, P.luces_min_servidores);
 }
 const drActivo = st.drEtapa > 0;
 if (cond("EDIF:DR", drActivo)) alarma("info", "DR_ACTIVO", "EDIF", "Respuesta a la demanda activada");

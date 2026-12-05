@@ -43,8 +43,57 @@ NOMBRES = {
 }
 
 CALOR_INCENDIO_KW = 150.0  # conato de incendio en una oficina (orden de 0.1–1 MW)
+ALFA_INCENDIO_KW_S2 = 0.01172  # crecimiento t² «medio» (NFPA 72: 1 055 kW a los 300 s): 150 kW a los ≈ 2 min
+EXTINCION_MIN = 10.0           # al extinguirse, el calor del fuego decae en ~10 min (no desaparece de golpe)
 CAUDAL_PUERTA_M3S = 0.6
 MIN_EVACUACION = 5.0
+
+# Nada aparece ni desaparece de golpe: minutos que tarda cada efecto en llegar a su valor pleno (subida) y en
+# desaparecer después de que el evento termina (bajada). La ola de calor sube y baja con la inercia del aire
+# exterior, la gente de una sobreocupación entra y sale, y los equipos de un pico de carga se encienden por partes.
+RAMPAS_MIN = {
+    "ola_calor": (60.0, 60.0),
+    "sobreocupacion": (15.0, 15.0),
+    "pico_carga": (10.0, 5.0),
+    "incendio": (0.0, EXTINCION_MIN),
+}
+
+
+def _prom_rampa(a: float, b: float, dur: float) -> float:
+    """Promedio de min(1, t/dur) entre a y b minutos (fracción del efecto en el paso)."""
+    if b <= a:
+        return 0.0
+    if dur <= 0:
+        return 1.0 if a >= 0 else max(0.0, b) / (b - a)
+    a0, b0 = max(a, 0.0), max(b, 0.0)
+    m1, m2 = min(a0, dur), min(b0, dur)
+    sube = (m2 * m2 - m1 * m1) / (2 * dur)          # tramo en rampa
+    lleno = max(b0 - max(a0, dur), 0.0)              # tramo a pleno
+    return (sube + lleno) / (b - a)
+
+
+def factor_subida(ev: "Evento", paso_min: float) -> float:
+    """Fracción promedio del efecto en el paso [transcurrido, transcurrido + paso)."""
+    sube = RAMPAS_MIN.get(ev.tipo, (0.0, 0.0))[0]
+    return _prom_rampa(ev.transcurrido, ev.transcurrido + paso_min, sube)
+
+
+def factor_bajada(tipo: str, desde_fin: float, paso_min: float) -> float:
+    """Fracción promedio del efecto que queda en el paso, `desde_fin` minutos después de que terminó."""
+    baja = RAMPAS_MIN.get(tipo, (0.0, 0.0))[1]
+    if baja <= 0:
+        return 0.0
+    return 1.0 - _prom_rampa(desde_fin, desde_fin + paso_min, baja)
+
+
+def calor_incendio_kw(transcurrido: float, paso_min: float) -> float:
+    """Calor medio del fuego en el paso: crece como α·t² hasta CALOR_INCENDIO_KW."""
+    t_max = (CALOR_INCENDIO_KW / ALFA_INCENDIO_KW_S2) ** 0.5   # s hasta el calor pleno
+    a, b = transcurrido * 60.0, (transcurrido + paso_min) * 60.0
+    def integral(x: float) -> float:
+        x1 = min(x, t_max)
+        return ALFA_INCENDIO_KW_S2 * x1 ** 3 / 3 + CALOR_INCENDIO_KW * max(x - t_max, 0.0)
+    return (integral(b) - integral(a)) / (b - a)
 
 
 @dataclass

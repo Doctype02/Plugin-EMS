@@ -41,6 +41,7 @@ class Zona:
     horario_ocupacion: str = "ocupacion"
     horario_luces: str = "iluminacion"
     min_equipos: float = 0.10
+    min_luces: float = 0.0   # fracción de la iluminación que nunca se apaga (cuarto de servidores: 25 %)
     rects: list = field(default_factory=list)  # partes de la huella si la zona no es rectangular
     # --- derivados (se completan en zonas())
     ua: float = 0.0          # kW/K conducción por la envolvente (muros, vidrio, techo)

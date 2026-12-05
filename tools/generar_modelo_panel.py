@@ -167,6 +167,8 @@ def generar(cfg: dict) -> tuple[str, dict]:
         }
         if z.get("it_kw"):
             d["itKw"] = num(z["it_kw"])
+        if z.get("min_luces"):
+            d["minLights"] = num(z["min_luces"])
         if z.get("setpoint_fijo") is not None:
             d["fixedSetpoint"] = num(z["setpoint_fijo"])
         d["glazing"] = {ORIENT[o]: num(a) for o, a in (z.get("ventanas") or {}).items() if a}
@@ -298,6 +300,13 @@ def generar(cfg: dict) -> tuple[str, dict]:
         "pvReconnectMin": num(r.get("fv_reconexion_min", 5)), "restartMin": num(r.get("rearranque_min", 3)), "setpoint": num(em.get("setpoint_c", 25)),
         "setpointMin": num(em.get("setpoint_min_c", 24)), "lights": num(em.get("luces_nivel", 0.7)),
         "noHvacTypes": list(em.get("tipos_sin_hvac") or []),
+        # toma de carga por bloques (s desde que la planta está lista) y vuelta a la red secuencial
+        "lightsBlockS": num((r.get("toma_carga") or {}).get("iluminacion_s", 0)),
+        "fansBlockS": num((r.get("toma_carga") or {}).get("ventiladores_s", 0)),
+        "liftBlockS": num((r.get("toma_carga") or {}).get("ascensor_s", 0)),
+        "retransferDelayMin": num((r.get("retorno") or {}).get("confirmacion_red_min", 0)),
+        "floorStepMin": num((r.get("retorno") or {}).get("escalon_planta_min", 0)),
+        "cooldownMin": num((r.get("retorno") or {}).get("enfriamiento_min", 0)),
     }
     out.append("/** Planta de respaldo: generador, UPS y reglas de emergencia (config/edificio.yaml → respaldo). */")
     out.append(f"export const BACKUP = {ts(backup)};\n")

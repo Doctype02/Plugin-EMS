@@ -44,6 +44,10 @@ edificio:
     factor_vrf: 1.5            # VRF inverter con arranque suave
     factor_ptac: 5.0           # PTAC de pared, arranque directo
   rampa_compresor_por_min: 0.10  # el inverter del VRF sube 10 % de capacidad por minuto (0 → 100 % en 10 min)
+  rampa_compresor_bajada_por_min: 0.25  # y baja 25 %/min al descargar (salvo pérdida de energía o falla: paro inmediato)
+  rampa_luces_por_min: 0.10      # atenuación suave de los cambios de iluminación del EMS (DALI): 10 %/min
+  rampa_equipos_por_min: 0.20    # deslastre/reconexión gradual de tomacorrientes: 20 %/min
+  rampa_ocupacion_min: 15        # la gente forzada por el operador entra o sale en ~15 min, no de golpe
   factor_solar: 0.5
   delta_t_cielo_c: 3.0         # radiación al cielo: Text equivalente para la conducción de la envolvente
 
@@ -200,7 +204,8 @@ respaldo:
     potencia_kw: 110             # potencia continua (prime): 137.5 kVA a fp 0.8 (clase 150 kVA en emergencia)
     carga_max: 0.80              # el EMS mantiene la planta por debajo del 80 % de su potencia
     carga_min: 0.30              # los paneles se recortan para que la planta no baje del 30 % (wet stacking)
-    arranque_s: 15               # arranque + transferencia automática (lo cubre el UPS de los servidores)
+    arranque_s: 60               # arranque, calentamiento y estabilización de tensión/frecuencia antes de aceptar carga
+                                 # (≈ 1 min; lo cubre el UPS de los servidores)
     consumo_vacio_l_h_kw: 0.03   # diésel: L/h por kW nominal en vacío…
     consumo_l_kwh: 0.24          # …más L por kWh entregado (≈ 30 L/h al 100 %, 16.5 L/h al 50 %)
     tanque_l: 600
@@ -212,6 +217,15 @@ respaldo:
     duracion_min: 30
     solo_laborables: true
   rearranque_min: 3              # protección de los compresores tras un microcorte (transferencia o retorno)
+  toma_carga:                    # bloques de la transferencia a la planta, en s desde que la planta está lista
+    iluminacion_s: 0             # 1.º iluminación de las zonas (el cuarto de servidores ya estaba en el UPS)
+    ventiladores_s: 30           # 2.º ventiladores de los terminales VRF
+    ascensor_s: 60               # 3.º ascensor (variador); los compresores entran después, por turnos (EMS)
+  retorno:                       # fin del corte: la vuelta a la red también es secuencial
+    confirmacion_red_min: 5      # la transferencia automática espera red estable antes de retransferir
+    escalon_planta_min: 2        # después, tomacorrientes y PTAC vuelven planta por planta (PB primero)
+    enfriamiento_min: 5          # la planta queda en vacío enfriándose y luego se apaga
+    reabastecer_hora: 0          # el diésel gastado se repone a esa hora del día siguiente (camión cisterna)
   fv_reconexion_min: 5           # el inversor vuelve 5 min después de que la planta estabiliza la red (IEEE 1547)
   emergencia:                    # reglas del EMS mientras el edificio está en la planta
     setpoint_c: 25.0             # consigna con ocupación
@@ -277,7 +291,7 @@ zonas:
      horario_equipos: equipos_oficina, horario_ac: ac_banos, horario_ocupacion: ocupacion_bano,
      ventanas: {}, muros: {S: 27, W: 12}, techo: 0, suelo: 36}
   - {id: Z06, nombre: Cuarto de servidores, tipo: servidores, critica: true, planta: 0, rect: [6, 4, 3, 4],
-     area: 12, ocupantes: 0, lpd: 5, epd: 0.0, it_kw: 1.8, setpoint_fijo: 22.0, hvac_kw: 3.87, sistema: VRF-SRV, fan_w: 117, ventilador: continuo,
+     area: 12, ocupantes: 0, lpd: 5, epd: 0.0, it_kw: 1.8, min_luces: 0.25, setpoint_fijo: 22.0, hvac_kw: 3.87, sistema: VRF-SRV, fan_w: 117, ventilador: continuo,
      horario_equipos: continuo, horario_ac: ac_servidores,
      ventanas: {}, muros: {}, techo: 0, suelo: 12}
   # --- Planta 1

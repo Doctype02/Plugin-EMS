@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.15.0
+
+- Simulación escalonada y realista en el modo demostración: la planta tarda 1 min en tomar la carga (el UPS cubre
+  ese minuto) y el ascensor entra en el último bloque; al volver la red la planta sigue 5 min mientras la
+  transferencia verifica la red (NFPA 110), luego retransfiere y los tomacorrientes vuelven planta por planta;
+  la fotovoltaica espera 5 min tras la retransferencia (NEC 705 / IEEE 1547).
+- La ola de calor, la sobreocupación y los picos de carga suben y bajan en rampa; con alarma de incendio los
+  ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
+
 ## 1.14.0
 
 - Pestañas del panel 3D rediseñadas: control segmentado con icono y nombre, sin cortar «Simular» en 330–380 px;

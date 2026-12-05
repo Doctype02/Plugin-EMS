@@ -13,6 +13,12 @@ CAMPOS_ZONA = ["temp_c", "setpoint_c", "ocupantes", "ocupado", "lux", "luces_niv
                "sensor_congelado", "sensor_restante_min"]
 CAMPOS_UNIDAD = ["p_kw", "q_frio_kw", "carga_pct", "cop", "modo", "encendido", "capacidad_pct", "setpoint_c",
                  "cop_factor", "forzado", "restante_min", "falla", "sin_energia"]
+# 0 red · 1 arranque de la planta · 2 en planta · 3 verificando la red · 4 reconexión por plantas · 5 UPS · 6 sin energía
+TRANSFERENCIA_COD = {"red": 0, "arranque_planta": 1, "planta": 2, "verificando_red": 3, "reconexion_por_plantas": 4,
+                     "ups": 5, "sin_energia": 6}
+# 0 apagada · 1 arrancando · 2 en carga · 3 enfriamiento · 4 falla
+GEN_ESTADO_COD = {"apagada": 0, "arrancando": 1, "en_carga": 2, "enfriamiento": 3, "falla": 4}
+
 CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", "p_luces_kw", "p_equipos_kw",
                   "p_fija_kw", "q_kvar", "s_kva", "fp", "v_ll", "i_a", "e_kwh", "demanda_15min_kw", "t_ext_c",
                   "hr_pct", "irr_wm2", "precio_usd_kwh", "p_fv_kw", "p_red_kw", "e_fv_kwh", "red_ok", "ups_kw", "ups_min",
@@ -21,6 +27,8 @@ CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", 
                   # las tres líneas del sistema trifásico
                   "i_l1_a", "i_l2_a", "i_l3_a", "v_l1_v", "v_l2_v", "v_l3_v", "p_l1_kw", "p_l2_kw", "p_l3_kw",
                   "desbalance_pct", "i_gen_a",
+                  # secuencia de transferencia y estado de la planta (como números, ver medidor())
+                  "transferencia_cod", "gen_estado_cod", "gen_arranque_restante_s",
                   # planta de respaldo (docs/PLANTA_RESPALDO.md)
                   "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "gen_combustible_l", "gen_combustible_pct",
                   "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw",
@@ -83,6 +91,10 @@ class Escritor:
             if "modo_energia" in m:
                 # como número para no mezclar tipos en las consultas: 1 red, 2 planta de respaldo, 3 UPS, 0 sin energía
                 m = {**m, "modo_energia_cod": {"red": 1, "generador": 2, "ups": 3}.get(m["modo_energia"], 0)}
+            if "transferencia" in m:
+                m = {**m, "transferencia_cod": TRANSFERENCIA_COD.get(m["transferencia"], 0)}
+            if "gen_estado" in m:
+                m = {**m, "gen_estado_cod": GEN_ESTADO_COD.get(m["gen_estado"], 0)}
             self._p("medidor", ts, {"escenario": escenario}, {k: m[k] for k in CAMPOS_MEDIDOR if k in m})
 
     def ems(self, ts, est: dict, escenario: str = "live"):

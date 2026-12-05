@@ -349,8 +349,12 @@ def test_corte_con_planta_de_respaldo_y_paneles(cfg):
     assert estable[estable.hvac_enable].setpoint_c.min() >= em["setpoint_min_c"]
     assert not estable[estable.tipo == "pasillo"].hvac_enable.any()
     assert estable[estable.ocupado & (estable.tipo != "pasillo")].temp_real_c.mean() < 26.5
-    # vuelve la red: se reposta el tanque y el edificio vuelve a la acometida
-    assert despues.modo_energia.iloc[1] == "red" and despues.gen_combustible_l.iloc[1] == g["tanque_l"]
+    # vuelve la red: la transferencia la verifica 5 min (la planta sigue con la carga), luego retransfiere;
+    # el diésel gastado no se repone al instante sino con el camión de la medianoche
+    assert despues.transferencia.iloc[0] == "verificando_red" and despues.red_ok.iloc[0]
+    assert despues.modo_energia.iloc[0] == "generador" and despues.modo_energia.iloc[1] == "red"
+    assert despues.gen_estado.iloc[1] == "enfriamiento" and despues.gen_estado.iloc[3] == "apagada"
+    assert despues.gen_combustible_l.iloc[1] < g["tanque_l"]
 
 
 def test_corte_sin_planta_solo_ups_de_servidores(cfg):
@@ -405,8 +409,8 @@ def test_transferencia_a_la_planta_es_escalonada(cfg):
     # la temperatura de las zonas ocupadas sube durante la toma de carga y no se dispara
     ocup = nc[nc.ocupado & (nc.tipo != "pasillo")].groupby("ts").temp_real_c.mean()
     assert 0.4 < ocup.max() - ocup.iloc[0] < 2.5
-    # al volver la red hay otra parada y otro reingreso por turnos
-    assert despues.modo_energia.iloc[0] == "red"
+    # al volver la red hay otra parada y otro reingreso por turnos (tras verificar la red)
+    assert despues.modo_energia.iloc[0] == "generador" and despues.modo_energia.iloc[1] == "red"
 
 
 def test_encendido_escalonado_por_planta(cfg, semana):

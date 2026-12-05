@@ -223,6 +223,10 @@ class Controlador:
         for zid, c in cmds.items():
             if zid not in self.modo_seguro and "hvac_mod" not in c:
                 c["hvac_mod"] = None
+            # el cuarto de servidores nunca queda a oscuras: ninguna regla (DR, emergencia) baja de su mínimo
+            z = self.zmap.get(zid)
+            if z is not None and z.min_luces > 0 and "luces_nivel" in c:
+                c["luces_nivel"] = max(c["luces_nivel"], z.min_luces)
         return cmds
 
     def _decidir(self, t, tel, med) -> dict[str, dict]:

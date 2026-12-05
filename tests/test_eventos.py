@@ -115,10 +115,16 @@ def test_ocupacion_forzada_por_zona_y_edificio(cfg):
     t = {z["zona"]: z for z in tel}
     assert t["Z03"]["ocupantes"] == 35 and t["Z02"]["ocupantes"] == 20
     tel, _ = ed.paso(CLIMA, ocup, 12 * 60, 1)
-    tel, med = ed.paso(CLIMA, ocup, 12 * 60, 1)  # vence a los 10 min
-    assert {z["zona"]: z for z in tel}["Z03"]["ocupantes"] == 22 and "ocupacion_forzada" not in med
+    tel, med = ed.paso(CLIMA, ocup, 12 * 60, 1)  # vence a los 10 min: la gente sale poco a poco, no de golpe
+    n_sale = {z["zona"]: z for z in tel}["Z03"]["ocupantes"]
+    assert 22 < n_sale < 35 and "ocupacion_forzada" not in med
+    tel, med = ed.paso(CLIMA, ocup, 12 * 60, 1)
+    assert {z["zona"]: z for z in tel}["Z03"]["ocupantes"] == 22
     assert ed.fijar_ocupacion({"zona": "*", "porcentaje": 0, "duracion_min": 60}) is None
     tel, _ = ed.paso(CLIMA, ocup, 12 * 60, 1)
+    assert 0 < sum(z["ocupantes"] for z in tel) < sum(ocup.values())   # el edificio se vacía en ~15 min
+    for _ in range(3):
+        tel, _ = ed.paso(CLIMA, ocup, 12 * 60, 1)
     assert sum(z["ocupantes"] for z in tel) == 0
     ed.fijar_ocupacion({"zona": "*", "liberar": True})
     assert not ed.ocupacion_forzada
@@ -162,3 +168,103 @@ def test_dia_simulado_se_guarda_y_aparece_en_las_selecciones(cfg):
     ed2.restaurar_estado(estado)
     assert ed2.desfase_dias == -229
     assert any(s["tipo"] == "dia" for s in ed2.selecciones())
+
+
+# ------------------------------------------------------------- comportamiento escalonado (nada cambia de golpe)
+def test_planta_tarda_un_minuto_y_toma_la_carga_por_bloques(cfg):
+    """La planta tarda `arranque_s` (≈ 1 min) en aceptar carga: el primer paso del corte tiene menos energía."""
+    ed, tel, med, _ = correr(cfg, {"evento": "corte_energia", "duracion_min": 120}, pasos=1)
+    assert cfg["respaldo"]["generador"]["arranque_s"] == 60
+    assert med["gen_estado"] == "arrancando" and med["transferencia"] == "arranque_planta"
+    assert med["gen_arranque_restante_s"] == 60
+    # iluminación: 1 de cada 5 min sin servicio (sólo el UPS) → 80 % de la energía del paso
+    luz_nc = {z: t["p_luces_kw"] for z, t in tel.items() if not t["critica"]}
+    tel2, med2 = ed.paso(CLIMA, {z.id: z.ocupantes for z in ed.zonas}, 12 * 60, 1)
+    assert med2["gen_estado"] == "en_carga" and med2["transferencia"] == "planta"
+    t2 = {z["zona"]: z for z in tel2}
+    z = "Z02"
+    assert luz_nc[z] < t2[z]["p_luces_kw"]
+
+
+def test_vuelta_a_la_red_es_secuencial(cfg):
+    """Al volver la red: verificación 5 min (NFPA 110), retransferencia, tomacorrientes planta por planta,
+    enfriamiento de la planta 5 min y el diésel no se repone al instante."""
+    ed, tel, med, _ = correr(cfg, {"evento": "corte_energia", "duracion_min": 30, "id": "c"}, pasos=6)
+    ocup = {z.id: z.ocupantes for z in ed.zonas}
+    assert not ed.eventos and ed.retorno is not None
+    fases, eq, est = [], [], []
+    for _ in range(5):
+        tel, med = ed.paso(CLIMA, ocup, 12 * 60, 1)
+        fases.append(med["transferencia"])
+        est.append(med["gen_estado"])
+        eq.append(sum(z["p_equipos_kw"] for z in tel if not z["critica"]))
+    assert fases[0] == "verificando_red" and fases[1] == "reconexion_por_plantas" and fases[-1] == "red"
+    assert est[0] == "en_carga" and est[1] == "enfriamiento" and est[-1] == "apagada"
+    assert eq[0] == 0 and 0 < eq[1] < eq[2] <= eq[3] + 1e-6           # los tomacorrientes vuelven por plantas
+    assert ed.combustible_l < cfg["respaldo"]["generador"]["tanque_l"]
+    ed.paso(CLIMA, ocup, 0, 2)                                          # medianoche: llega el camión
+    assert ed.combustible_l == cfg["respaldo"]["generador"]["tanque_l"]
+
+
+def test_fv_espera_5_min_tras_la_retransferencia(cfg):
+    ed, _, _, _ = correr(cfg, {"evento": "corte_energia", "duracion_min": 30}, pasos=6)
+    if not ed.fv:
+        pytest.skip("variante sin FV")
+    ocup = {z.id: z.ocupantes for z in ed.zonas}
+    _, m0 = ed.paso(CLIMA, ocup, 12 * 60, 1)       # verificando (la FV sigue con la planta)
+    _, m1 = ed.paso(CLIMA, ocup, 12 * 60, 1)       # retransferencia: el inversor se desconecta
+    _, m2 = ed.paso(CLIMA, ocup, 12 * 60, 1)
+    assert m1["p_fv_kw"] == 0 and m2["p_fv_kw"] > 0
+
+
+def test_cuarto_de_servidores_nunca_a_oscuras(cfg):
+    ed = Edificio(cfg)
+    ed.aplicar({"Z06": {"luces_nivel": 0.0}})
+    assert ed.estado["Z06"].luces_nivel == pytest.approx(0.25)
+    ocup = {z.id: 0 for z in ed.zonas}
+    for _ in range(12):
+        tel, _ = ed.paso(CLIMA, ocup, 23 * 60, 6)
+    srv = {z["zona"]: z for z in tel}["Z06"]
+    assert srv["luces_nivel"] >= 0.25 and srv["p_luces_kw"] > 0
+    # también en un corte sin planta, mientras haya UPS
+    ed.iniciar_evento({"evento": "falla_generador", "duracion_min": 60})
+    ed.iniciar_evento({"evento": "corte_energia", "duracion_min": 60})
+    tel, med = ed.paso(CLIMA, ocup, 23 * 60, 6)
+    srv = {z["zona"]: z for z in tel}["Z06"]
+    assert med["modo_energia"] == "ups" and srv["p_luces_kw"] >= 0.25 * 0.06 - 1e-6
+
+
+def test_luces_y_compresores_cambian_en_rampa(cfg):
+    ed, tel, _, _ = correr(cfg, pasos=4)
+    ocup = {z.id: z.ocupantes for z in ed.zonas}
+    ed.aplicar({"Z02": {"luces_nivel": 0.0, "hvac_enable": False}})
+    q0 = tel["Z02"]["q_frio_kw"]
+    t1, _ = ed.paso(CLIMA, ocup, 12 * 60, 1)
+    z1 = {z["zona"]: z for z in t1}["Z02"]
+    assert 0.4 < z1["luces_nivel"] < 0.6                      # 10 %/min: la mitad en 5 min
+    assert q0 > 0 and z1["q_frio_kw"] > 0                    # el inverter desacelera, no se para en seco
+    t2, _ = ed.paso(CLIMA, ocup, 12 * 60, 1)
+    assert {z["zona"]: z for z in t2}["Z02"]["luces_nivel"] == 0
+
+
+def test_ola_de_calor_sube_y_baja_gradualmente(cfg):
+    ed = Edificio(cfg)
+    ed.iniciar_evento({"evento": "ola_calor", "duracion_min": 120, "intensidad": 4})
+    _, m1 = ed.paso(CLIMA, {}, 12 * 60, 1)
+    assert CLIMA["t_ext_c"] < m1["t_ext_c"] < CLIMA["t_ext_c"] + 0.5
+    for _ in range(23):
+        _, m = ed.paso(CLIMA, {}, 12 * 60, 1)
+    assert m["t_ext_c"] == pytest.approx(CLIMA["t_ext_c"] + 4)
+    _, m = ed.paso(CLIMA, {}, 12 * 60, 1)                     # terminó: el aire exterior se enfría poco a poco
+    assert CLIMA["t_ext_c"] + 3 < m["t_ext_c"] < CLIMA["t_ext_c"] + 4
+    for _ in range(12):
+        _, m = ed.paso(CLIMA, {}, 12 * 60, 1)
+    assert m["t_ext_c"] == pytest.approx(CLIMA["t_ext_c"])
+
+
+def test_incendio_crece_y_ascensor_sale_de_servicio(cfg):
+    from ems import eventos as m_ev
+    assert m_ev.calor_incendio_kw(0, 5) < m_ev.CALOR_INCENDIO_KW
+    _, _, base, _ = correr(cfg, pasos=1)
+    _, _, med, _ = correr(cfg, {"evento": "incendio", "zona": "Z03", "duracion_min": 45}, pasos=2)
+    assert med["p_fija_kw"] < 0.2 * base["p_fija_kw"]        # retorno de emergencia de los ascensores
