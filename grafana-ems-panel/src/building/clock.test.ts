@@ -1,10 +1,17 @@
 import {
+  SIM_DATE_MAX,
+  SIM_DATE_MIN,
+  SIM_MAX_MS,
+  SIM_MIN_MS,
   atHour,
   atWeekday,
+  clampSim,
   formatClock,
+  inSimRange,
   initialClock,
   localParts,
   setSpeed,
+  setTime,
   simNow,
   tickMs,
   togglePlay,
@@ -23,12 +30,14 @@ describe('reloj de simulación', () => {
   });
 
   it('avanza a la velocidad elegida y se pausa', () => {
-    let s = initialClock(1000, 60);
-    expect(simNow(s, 2000)).toBe(1000 + 60_000);
-    s = togglePlay(s, 2000);
-    expect(simNow(s, 9000)).toBe(61_000);
-    s = setSpeed(s, 3600, 9000);
-    expect(simNow(s, 10_000)).toBe(61_000 + 3_600_000);
+    // instantes dentro del rango simulable (2011–2027)
+    const t0 = at(10);
+    let s = initialClock(t0 + 1000, 60);
+    expect(simNow(s, t0 + 2000)).toBe(t0 + 1000 + 60_000);
+    s = togglePlay(s, t0 + 2000);
+    expect(simNow(s, t0 + 9000)).toBe(t0 + 61_000);
+    s = setSpeed(s, 3600, t0 + 9000);
+    expect(simNow(s, t0 + 10_000)).toBe(t0 + 61_000 + 3_600_000);
   });
 
   it('elige hora y día de la semana en hora de Panamá', () => {
@@ -39,5 +48,23 @@ describe('reloj de simulación', () => {
     expect(localParts(sab).dow).toBe(5);
     expect(localParts(sab).hour).toBeCloseTo(10.5);
     expect(formatClock(t)).toEqual({ time: '10:30', day: 'martes', date: '3/11' });
+  });
+});
+
+describe('rango de fechas simulables', () => {
+  it('va del 01/01/2011 al 31/12/2027', () => {
+    expect(SIM_DATE_MIN).toBe('2011-01-01');
+    expect(SIM_DATE_MAX).toBe('2027-12-31');
+    expect(inSimRange('2011-01-01')).toBe(true);
+    expect(inSimRange('2027-12-31')).toBe(true);
+    expect(inSimRange('2010-12-31')).toBe(false);
+    expect(inSimRange('2028-01-01')).toBe(false);
+  });
+
+  it('el reloj no pasa del final de 2027 ni baja de 2011', () => {
+    const fin = Date.UTC(2027, 11, 31, 23 + 5, 0);
+    const s = setTime(initialClock(0, 3600), fin, 0);
+    expect(simNow(s, 3_600_000)).toBe(SIM_MAX_MS);
+    expect(clampSim(Date.UTC(2005, 0, 1))).toBe(SIM_MIN_MS);
   });
 });

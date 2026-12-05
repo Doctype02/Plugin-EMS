@@ -167,10 +167,24 @@ export interface MeterState {
   /** Carga alimentada por el UPS (kW) y autonomía restante (min). */
   upsKw?: number;
   upsMinutes?: number;
+  /** Potencia aparente del UPS (kVA) y su carga sobre la nominal en kVA (%). */
+  upsKva?: number;
+  upsLoadPct?: number;
+  /** Fase de la transferencia automática y estado de la planta (texto y código numérico de ems/influx.py). */
+  transfer?: string;
+  transferCode?: number;
+  genState?: string;
+  genStateCode?: number;
+  /** Segundos que faltan para que la planta arrancando tome carga. */
+  genStartLeftS?: number;
   /** De dónde se alimenta el edificio: red, planta de respaldo, sólo UPS o sin energía. */
   powerMode?: 'red' | 'generador' | 'ups' | 'sin_energia';
   /** Planta de respaldo: potencia (kW), carga (%), diésel (L y %), autonomía (h) y FV recortada (kW). */
   pGen?: number;
+  /** Potencia aparente del alternador (kVA), su carga sobre la potencia continua en kVA (%) y su factor de potencia. */
+  sGenKva?: number;
+  genLoadKvaPct?: number;
+  genPf?: number;
   genLoadPct?: number;
   genFuelL?: number;
   genFuelPct?: number;
@@ -375,8 +389,16 @@ const METER_FIELDS: Record<string, keyof MeterState> = {
   e_fv_kwh: 'ePv',
   ups_kw: 'upsKw',
   ups_min: 'upsMinutes',
+  ups_kva: 'upsKva',
+  ups_carga_pct: 'upsLoadPct',
+  transferencia_cod: 'transferCode',
+  gen_estado_cod: 'genStateCode',
+  gen_arranque_restante_s: 'genStartLeftS',
   p_gen_kw: 'pGen',
   gen_carga_pct: 'genLoadPct',
+  s_gen_kva: 'sGenKva',
+  gen_carga_kva_pct: 'genLoadKvaPct',
+  gen_fp: 'genPf',
   gen_combustible_l: 'genFuelL',
   gen_combustible_pct: 'genFuelPct',
   gen_autonomia_h: 'genAutonomyH',

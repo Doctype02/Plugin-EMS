@@ -8,6 +8,16 @@
   la fotovoltaica espera 5 min tras la retransferencia (NEC 705 / IEEE 1547).
 - La ola de calor, la sobreocupación y los picos de carga suben y bajan en rampa; con alarma de incendio los
   ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
+- La planta de respaldo se muestra en kVA, como se especifican los grupos electrógenos: «Planta 150 kVA · en espera» y,
+  en marcha, la potencia aparente con la activa entre paréntesis.
+- La barra de tiempo sólo permite simular fechas del 01/01/2011 al 31/12/2027 (selector con mínimo y máximo, fecha
+  escrita a mano fuera del rango ignorada y reloj que se detiene en el borde); Node-RED y el gemelo rechazan
+  también fechas fuera de ese rango.
+- La demostración sigue siendo la fuente de los datos en vivo (servicio `ems-demo`) y ahora reproduce las mismas
+  reglas que el gemelo: la gente forzada entra y sale en ~15 min, el incendio crece en ~2 min, la planta se enfría
+  5 min tras la retransferencia y el diésel gastado se repone a medianoche.
+  `ems-demo` escribe también la fase de la transferencia, el estado de la planta, la potencia aparente del
+  alternador y el UPS en kVA, como el gemelo.
 
 ## 1.14.0
 

@@ -21,7 +21,7 @@ GEN_ESTADO_COD = {"apagada": 0, "arrancando": 1, "en_carga": 2, "enfriamiento": 
 
 CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", "p_luces_kw", "p_equipos_kw",
                   "p_fija_kw", "q_kvar", "s_kva", "fp", "v_ll", "i_a", "e_kwh", "demanda_15min_kw", "t_ext_c",
-                  "hr_pct", "irr_wm2", "precio_usd_kwh", "p_fv_kw", "p_red_kw", "e_fv_kwh", "red_ok", "ups_kw", "ups_min",
+                  "hr_pct", "irr_wm2", "precio_usd_kwh", "p_fv_kw", "p_red_kw", "e_fv_kwh", "red_ok", "ups_kw", "ups_min", "ups_kva", "ups_carga_pct",
                   # pico de arranque de los compresores (potencia y corriente instantáneas)
                   "p_pico_kw", "p_arranque_kw", "n_arranques_equipos", "i_pico_a",
                   # las tres líneas del sistema trifásico
@@ -30,7 +30,7 @@ CAMPOS_MEDIDOR = ["p_total_kw", "p_critica_kw", "p_no_critica_kw", "p_hvac_kw", 
                   # secuencia de transferencia y estado de la planta (como números, ver medidor())
                   "transferencia_cod", "gen_estado_cod", "gen_arranque_restante_s",
                   # planta de respaldo (docs/PLANTA_RESPALDO.md)
-                  "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "gen_combustible_l", "gen_combustible_pct",
+                  "modo_energia_cod", "p_gen_kw", "gen_carga_pct", "s_gen_kva", "gen_carga_kva_pct", "gen_fp", "gen_combustible_l", "gen_combustible_pct",
                   "gen_consumo_l_h", "gen_autonomia_h", "e_gen_kwh", "p_fv_recortada_kw",
                   # día simulado elegido en el panel (AAAA-MM-DD) y su desfase respecto de hoy
                   "dia_simulado", "desfase_dias", "t_sim_ms", "velocidad"]
@@ -116,6 +116,15 @@ class Escritor:
             self._p("alarma", a["ts"], {"escenario": escenario, "nivel": a["nivel"], "codigo": a["codigo"],
                                         "zona": a["zona"]},
                     {"mensaje": a["mensaje"], "valor": a.get("valor") if a.get("valor") is not None else 0.0})
+
+    def reloj(self, ts, t_sim, velocidad: float):
+        """Reloj de la simulación (escenario live, hora real): qué día y hora se simulan y a qué velocidad
+        (0 = en pausa). «Tiempo real», «Zonas» y «Alarmas» lo leen para saber qué día del escenario `sim` mostrar."""
+        if self.habilitado:
+            t_sim = pd.Timestamp(t_sim)
+            self._p("reloj", ts, {"escenario": "live"},
+                    {"t_sim_ms": float(t_sim.value // 1_000_000), "velocidad": float(velocidad),
+                     "dia_simulado": t_sim.strftime("%Y-%m-%d")})
 
     def selecciones(self, ts, sels: list[dict], escenario: str = "live"):
         """Selecciones activas del operador desde el panel 3D (eventos, ajustes, sensores, personas). Se escriben

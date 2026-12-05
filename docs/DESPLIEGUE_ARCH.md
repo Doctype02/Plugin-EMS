@@ -191,7 +191,8 @@ sudo systemctl daemon-reload && sudo systemctl enable --now node-red-ems
 
 **Simulación de demostración (fuente de los datos en vivo).** El servicio `ems-demo` corre en el servidor el mismo
 simulador que el panel 3D, con el estado que elige el operador (reloj, día, velocidad, eventos, controles), y
-escribe los datos en InfluxDB; sustituye a `ems-simulador`:
+escribe los datos en InfluxDB; sustituye a `ems-simulador` (nunca los dos a la vez: escribirían los mismos datos).
+Sigue las mismas reglas y tiempos que el gemelo en Python (docs/PLANTA_RESPALDO.md):
 
 ```bash
 cd /opt/Plugin-EMS/grafana-ems-panel && npm run build:server

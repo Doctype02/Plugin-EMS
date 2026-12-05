@@ -249,3 +249,11 @@ def test_reglas_usan_el_dia_simulado(h, paso):
     domingo = t + pd.Timedelta(days=(6 - t.dayofweek) % 7 or 7)
     r = _enviar_paso(h, t, zonas, {**med, "ts_sim": domingo.isoformat()})
     assert r["estado"]["reglas"]["fuera_horario"] == 1
+
+
+def test_reloj_solo_fechas_de_2011_a_2027(h):
+    """El panel 3D sólo simula fechas del 01/01/2011 al 31/12/2027."""
+    assert h("http", {"tipo": "reloj", "fecha": "2011-01-01"})["status"] == 200
+    assert h("http", {"tipo": "reloj", "fecha": "2027-12-31"})["status"] == 200
+    assert h("http", {"tipo": "reloj", "fecha": "2010-12-31"})["status"] == 400
+    assert h("http", {"tipo": "reloj", "fecha": "2028-01-01"})["status"] == 400

@@ -157,7 +157,7 @@ día siguiente con un error medio de 2,6 kW.
 
 Diseño completo en [`PLANTA_RESPALDO.md`](PLANTA_RESPALDO.md). En resumen:
 
-- **Generador diésel de 110 kW continuos (137,5 kVA)** con transferencia automática, dimensionado con la carga de
+- **Generador diésel de 150 kVA (137,5 kVA / 110 kW continuos a fp 0,8)** con transferencia automática, dimensionado con la carga de
   emergencia del día más caluroso del año (87,7 kW, el 80 % de la planta).
 - **UPS de 3 kVA** para los servidores, que cubre el minuto de arranque de la planta.
 - La planta alimenta los VRF, el ascensor, la iluminación y los servidores; quedan fuera los tomacorrientes de

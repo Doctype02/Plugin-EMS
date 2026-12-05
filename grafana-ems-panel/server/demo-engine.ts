@@ -134,6 +134,8 @@ export function dataLines(snap: Snapshot, tsSec: number): string[] {
           red_ok: m.gridOk !== false,
           ups_kw: m.upsKw,
           ups_min: m.upsMinutes,
+          ups_kva: m.upsKva,
+          ups_carga_pct: m.upsLoadPct,
           p_pico_kw: m.pTotal,
           i_l1_a: m.iL1,
           i_l2_a: m.iL2,
@@ -148,6 +150,12 @@ export function dataLines(snap: Snapshot, tsSec: number): string[] {
           modo_energia_cod: POWER_CODE[m.powerMode ?? 'red'],
           p_gen_kw: m.pGen,
           gen_carga_pct: m.genLoadPct,
+          s_gen_kva: m.sGenKva,
+          gen_carga_kva_pct: m.genLoadKvaPct,
+          gen_fp: m.genPf,
+          transferencia_cod: m.transferCode,
+          gen_estado_cod: m.genStateCode,
+          gen_arranque_restante_s: m.genStartLeftS,
           gen_combustible_l: m.genFuelL,
           gen_combustible_pct: m.genFuelPct,
           gen_autonomia_h: m.genAutonomyH,
@@ -224,7 +232,13 @@ export function dataLines(snap: Snapshot, tsSec: number): string[] {
       line(
         'ems',
         { ...SIM, modo: e.mode },
-        { dr_activo: e.drActive, dr_etapa: e.drStage, limite_kw: e.limitKw, n_alarmas: e.nAlarms, latencia_ms: e.latencyMs },
+        {
+          dr_activo: e.drActive,
+          dr_etapa: e.drStage,
+          limite_kw: e.limitKw,
+          n_alarmas: e.nAlarms,
+          latencia_ms: e.latencyMs,
+        },
         tsSec
       )
     );
@@ -316,7 +330,13 @@ export function selectionLines(t: number, opts: SimOptions, clock: ClockState, t
       rows.push({
         tipo: 'unidad',
         id: `unidad-${unit}`,
-        f: { clase: 'ajuste_unidad', objetivo: unit, detalle: 'ajuste manual', restante_min: left(a.until), usuario: a.user },
+        f: {
+          clase: 'ajuste_unidad',
+          objetivo: unit,
+          detalle: 'ajuste manual',
+          restante_min: left(a.until),
+          usuario: a.user,
+        },
       });
     }
   }
@@ -325,7 +345,13 @@ export function selectionLines(t: number, opts: SimOptions, clock: ClockState, t
       rows.push({
         tipo: 'sensor',
         id: `sensor-${zone}`,
-        f: { clase: 'sensor_forzado', objetivo: zone, detalle: 'sensor forzado', restante_min: left(s.until), usuario: s.user },
+        f: {
+          clase: 'sensor_forzado',
+          objetivo: zone,
+          detalle: 'sensor forzado',
+          restante_min: left(s.until),
+          usuario: s.user,
+        },
       });
     }
   }
@@ -344,7 +370,12 @@ export function alarmLines(alarms: EmsAlarm[], seen: Set<string>, tsSec: number)
     now.add(k);
     if (!seen.has(k)) {
       out.push(
-        line('alarma', { ...SIM, nivel: a.level, codigo: a.code, zona: a.zone }, { mensaje: a.message, valor: a.value ?? 0 }, tsSec)
+        line(
+          'alarma',
+          { ...SIM, nivel: a.level, codigo: a.code, zona: a.zone },
+          { mensaje: a.message, valor: a.value ?? 0 },
+          tsSec
+        )
       );
     }
   }
@@ -480,7 +511,9 @@ export function main() {
         const t1 = Date.now();
         await deleteSim(t + 1000, dayStart(t) + 86_400_000);
         lines.push(...dayLines(t, state.opts), ...referenceLines(t, state.opts));
-        console.log(`[demo] día rehecho hasta ${new Date(t - 5 * 3_600_000).toISOString().slice(0, 16)} (${lines.length} líneas, ${Date.now() - t1} ms)`);
+        console.log(
+          `[demo] día rehecho hasta ${new Date(t - 5 * 3_600_000).toISOString().slice(0, 16)} (${lines.length} líneas, ${Date.now() - t1} ms)`
+        );
         seen.clear();
       } else {
         const snap = simulate(t, state.opts);
@@ -531,14 +564,18 @@ export function main() {
             res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: true, updatedAt: at }))
           );
         } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ ok: false, mensaje: String(e) }));
+          res
+            .writeHead(400, { 'Content-Type': 'application/json' })
+            .end(JSON.stringify({ ok: false, mensaje: String(e) }));
         }
       });
       return;
     }
     res.writeHead(405).end();
   });
-  server.listen(PORT, HOST, () => console.log(`[demo] en ${HOST}:${PORT}; estado ${STATE_FILE}; ${ZONE_BY_ID ? ZONES.length : 0} zonas`));
+  server.listen(PORT, HOST, () =>
+    console.log(`[demo] en ${HOST}:${PORT}; estado ${STATE_FILE}; ${ZONE_BY_ID ? ZONES.length : 0} zonas`)
+  );
   void tick();
 }
 

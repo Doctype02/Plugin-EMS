@@ -12,6 +12,8 @@ export const BUILDING = {
   latitude: 8.97,
   longitude: -79.5,
   timeZone: 'America/Panama',
+  simDateMin: '2011-01-01',
+  simDateMax: '2027-12-31',
 } as const;
 
 export const FLOORS: Floor[] = [
@@ -932,6 +934,9 @@ export const FIXED_LOADS: FixedLoad[] = [
 export const BACKUP = {
   enabled: true,
   genKw: 110,
+  genKva: 150,
+  genPrimeKva: 137.5,
+  genPf: 0.8,
   loadMax: 0.8,
   loadMin: 0.3,
   startSeconds: 60,
@@ -939,6 +944,8 @@ export const BACKUP = {
   lPerKwh: 0.24,
   tankL: 600,
   upsKw: 2.7,
+  upsKva: 3,
+  upsPf: 0.9,
   upsMinutes: 20,
   pvReconnectMin: 5,
   restartMin: 3,
@@ -963,6 +970,7 @@ export const EMS_RULES = {
   tProtMax: 32,
   tProtReturn: 30,
   setpointRampCh: 3,
+  occupancyRampMin: 15,
   startsPerStep: 2,
   scheduleTransitionMin: 60,
   precoolMin: 90,

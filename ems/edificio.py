@@ -1039,6 +1039,7 @@ class Edificio:
         }
         if self.gen.get("habilitado"):
             p_nom = float(self.gen["potencia_kw"])
+            kva_cont = float(self.gen.get("potencia_continua_kva") or p_nom / float(self.gen.get("fp_nominal", 0.8)))
             arrancando = corte is not None and gen_on and corte.transcurrido < arr_min
             medidor["gen_estado"] = ("arrancando" if arrancando else "en_carga" if gen_on else
                                      "enfriamiento" if enfriando else
@@ -1048,6 +1049,10 @@ class Edificio:
             tanque = float(self.gen.get("tanque_l", 0.0)) or 1.0
             medidor.update({
                 "p_gen_kw": round(p_gen, 3), "gen_carga_pct": round(100.0 * p_gen / p_nom, 1),
+                # potencia aparente que entrega el alternador (kVA), su carga sobre la potencia continua en kVA y el fp
+                "s_gen_kva": round(math.hypot(p_gen, q_kvar), 3) if gen_on else 0.0,
+                "gen_carga_kva_pct": round(100.0 * math.hypot(p_gen, q_kvar) / kva_cont, 1) if gen_on else 0.0,
+                "gen_fp": round(p_gen / math.hypot(p_gen, q_kvar), 3) if gen_on and p_gen > 0 else 1.0,
                 "gen_combustible_l": round(self.combustible_l, 1),
                 "gen_combustible_pct": round(100.0 * self.combustible_l / tanque, 1),
                 "gen_consumo_l_h": round(l_h if gen_on else 0.0, 2),
@@ -1061,6 +1066,11 @@ class Edificio:
         if corte is not None:
             # el UPS de los servidores: en línea con la planta (autonomía completa) o descargándose sin ella
             medidor["ups_kw"] = round(p_crit if gen_on else p_edificio, 3)
+            # el UPS se especifica en kVA: potencia aparente de la carga y carga sobre su capacidad en kVA
+            ups_cfg = self.resp.get("ups") or {}
+            medidor["ups_kva"] = round(medidor["ups_kw"] / float(ups_cfg.get("fp_carga", 0.9)), 3)
+            if ups_cfg.get("potencia_kva"):
+                medidor["ups_carga_pct"] = round(100.0 * medidor["ups_kva"] / float(ups_cfg["potencia_kva"]), 1)
             medidor["ups_min"] = round(ups_min if gen_on else max(0.0, ups_min - corte.transcurrido), 1)
         if self.eventos:
             medidor["eventos"] = sorted({ev.tipo for ev in self.eventos.values()})

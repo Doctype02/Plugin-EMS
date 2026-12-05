@@ -149,6 +149,9 @@ def generar(cfg: dict) -> tuple[str, dict]:
         "latitude": num(e.get("latitud", 8.97)),
         "longitude": num(e.get("longitud", -79.5)),
         "timeZone": e.get("zona_horaria", "America/Panama"),
+        # rango de fechas que se pueden simular (barra de tiempo del panel 3D)
+        "simDateMin": str(e.get("fecha_sim_min", "2011-01-01")),
+        "simDateMax": str(e.get("fecha_sim_max", "2027-12-31")),
     }
     floors = [
         {"level": i, "name": nombre_planta(cortos[i], i), "short": cortos[i],
@@ -244,7 +247,8 @@ def generar(cfg: dict) -> tuple[str, dict]:
         "band": num(m["banda_histeresis_c"]), "spOccupied": num(m["setpoint_ocupado_c"]),
         "spUnoccupied": num(m["setpoint_desocupado_c"]), "spBaseline": num(m.get("setpoint_baseline_c", 22)),
         "tProtMax": num(m.get("t_proteccion_max_c", 32)), "tProtReturn": num(m.get("t_proteccion_retorno_c", 30)),
-        "setpointRampCh": num(m.get("rampa_setpoint_c_h", 0)), "startsPerStep": num(m.get("arranques_max_paso", 0)),
+        "setpointRampCh": num(m.get("rampa_setpoint_c_h", 0)),
+        "occupancyRampMin": num(cfg["edificio"].get("rampa_ocupacion_min", 0)), "startsPerStep": num(m.get("arranques_max_paso", 0)),
         "scheduleTransitionMin": num(cfg["horarios"].get("transicion_min", 0)),
         "precoolMin": num(m["precool_min"]),
         # encendido escalonado por planta (None = pre-enfriamiento por temperatura)
@@ -293,10 +297,13 @@ def generar(cfg: dict) -> tuple[str, dict]:
     g, u, em = r.get("generador") or {}, r.get("ups") or {}, r.get("emergencia") or {}
     backup = {
         "enabled": bool(g.get("habilitado", False)), "genKw": num(g.get("potencia_kw", 0)),
+        "genKva": num(g.get("potencia_kva", 0)), "genPrimeKva": num(g.get("potencia_continua_kva", 0)),
+        "genPf": num(g.get("fp_nominal", 0.8)),
         "loadMax": num(g.get("carga_max", 0.8)), "loadMin": num(g.get("carga_min", 0.3)),
         "startSeconds": num(g.get("arranque_s", 15)), "idleLPerHKw": num(g.get("consumo_vacio_l_h_kw", 0.03)),
         "lPerKwh": num(g.get("consumo_l_kwh", 0.24)), "tankL": num(g.get("tanque_l", 0)),
-        "upsKw": num(u.get("potencia_kw", 0)), "upsMinutes": num(u.get("autonomia_min", 30)),
+        "upsKw": num(u.get("potencia_kw", 0)), "upsKva": num(u.get("potencia_kva", 0)), "upsPf": num(u.get("fp_carga", 0.9)),
+        "upsMinutes": num(u.get("autonomia_min", 30)),
         "pvReconnectMin": num(r.get("fv_reconexion_min", 5)), "restartMin": num(r.get("rearranque_min", 3)), "setpoint": num(em.get("setpoint_c", 25)),
         "setpointMin": num(em.get("setpoint_min_c", 24)), "lights": num(em.get("luces_nivel", 0.7)),
         "noHvacTypes": list(em.get("tipos_sin_hvac") or []),
@@ -334,6 +341,8 @@ def main() -> None:
     a = ap.parse_args()
     with open(a.config, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
+    from ems.config import _potencia_generador
+    _potencia_generador(cfg)   # potencia del generador en kW a partir de sus kVA
     codigo, ref = generar(cfg)
     salida = Path(a.salida)
     (salida / "modelData.ts").write_text(codigo, encoding="utf-8")

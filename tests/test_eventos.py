@@ -268,3 +268,13 @@ def test_incendio_crece_y_ascensor_sale_de_servicio(cfg):
     _, _, base, _ = correr(cfg, pasos=1)
     _, _, med, _ = correr(cfg, {"evento": "incendio", "zona": "Z03", "duracion_min": 45}, pasos=2)
     assert med["p_fija_kw"] < 0.2 * base["p_fija_kw"]        # retorno de emergencia de los ascensores
+
+
+def test_generador_en_kva(cfg):
+    """La planta se especifica en kVA a fp 0.8: 150 kVA de placa (120 kW) y 137.5 kVA continuos (110 kW)."""
+    g = cfg["respaldo"]["generador"]
+    assert g["potencia_kva"] == 150 and g["potencia_placa_kw"] == 120 and g["potencia_kw"] == 110
+    _, _, med, _ = correr(cfg, {"evento": "corte_energia", "duracion_min": 120}, pasos=3)
+    assert med["s_gen_kva"] >= med["p_gen_kw"] > 0
+    assert 0 < med["gen_fp"] <= 1
+    assert med["gen_carga_kva_pct"] == pytest.approx(100 * med["s_gen_kva"] / g["potencia_continua_kva"], abs=0.1)

@@ -80,7 +80,23 @@ def cargar(ruta: str | Path | None = None, sobrescribir: dict | None = None) -> 
         cfg = yaml.safe_load(f)
     if sobrescribir:
         cfg = aplicar(cfg, sobrescribir)
+    _potencia_generador(cfg)
     return cfg
+
+
+def _potencia_generador(cfg: dict) -> None:
+    """El generador se especifica en kVA (placa y continua) a fp nominal 0.8. Los límites del EMS y la curva de
+    diésel usan la potencia activa continua: potencia_kw = potencia_continua_kva × fp_nominal."""
+    g = (cfg.get("respaldo") or {}).get("generador")
+    if not g or "potencia_continua_kva" not in g:
+        return
+    fp = float(g.get("fp_nominal", 0.8))
+    def _num(x: float) -> float | int:
+        x = round(x, 3)
+        return int(x) if x == int(x) else x
+    g["potencia_kw"] = _num(float(g["potencia_continua_kva"]) * fp)
+    g.setdefault("potencia_kva", g["potencia_continua_kva"])
+    g["potencia_placa_kw"] = _num(float(g["potencia_kva"]) * fp)
 
 
 def aplicar(cfg: dict, sobrescribir: dict) -> dict:

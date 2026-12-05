@@ -1113,7 +1113,7 @@
         "spec": {
           "id": 18,
           "title": "UPS durante cortes",
-          "description": "Potencia y autonomía del UPS; sólo hay datos durante un corte de red.",
+          "description": "Potencia del UPS en kW y en kVA (el UPS se especifica en kVA: 3 kVA), su carga y su autonomía; sólo hay datos durante un corte de red.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1130,7 +1130,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"ups_kw\" or r._field == \"ups_min\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"ups_kw\" or r._field == \"ups_kva\" or r._field == \"ups_carga_pct\" or r._field == \"ups_min\")\n  |> timeShift(duration: off)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
                       }
                     },
                     "refId": "A",
@@ -1279,6 +1279,68 @@
                           ],
                           "fill": "dash"
                         }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "ups_kva"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Potencia aparente del UPS"
+                      },
+                      {
+                        "id": "unit",
+                        "value": "kvoltamp"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 2
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#FF9830"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "ups_carga_pct"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Carga del UPS (sobre 3 kVA)"
+                      },
+                      {
+                        "id": "unit",
+                        "value": "percent"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 0
+                      },
+                      {
+                        "id": "max",
+                        "value": 100
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "mode": "fixed",
+                          "fixedColor": "#73BF69"
+                        }
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "right"
                       }
                     ]
                   }

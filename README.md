@@ -13,7 +13,7 @@ Qué incluye:
   masa por zona, compresores inverter con rampa y pico de arranque, medidor trifásico con las tres líneas.
 - **EMS por reglas** (19 reglas, idénticas en Python y Node-RED): horario y ocupación, encendido escalonado por
   planta, rampa de consigna, luz natural, apagado de luces en zonas vacías, límite de demanda, protecciones y modo emergencia.
-- **Planta de respaldo**: generador diésel de 110 kW con transferencia automática, UPS de los servidores y
+- **Planta de respaldo**: generador diésel de 150 kVA (137,5 kVA / 110 kW continuos) con transferencia automática, UPS de los servidores y
   paneles solares en paralelo durante un corte, con toma de carga escalonada.
 - **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): seis dashboards con pestañas y un panel 3D propio.
 - **Resultados y negocio**: escenarios comparados, pronóstico, KPIs técnico-económicos (VPN, TIR, recuperación).
@@ -67,7 +67,9 @@ pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo 
 **Una sola simulación para todos los dashboards.** Lo que se elige en el Edificio 3D (día, hora, velocidad,
 eventos, controles manuales, personas) se guarda en el servicio `ems-demo` del servidor, que corre el mismo
 simulador y escribe los datos en InfluxDB: «Tiempo real», «Zonas» y «Alarmas» muestran exactamente lo que se ve en
-el 3D y, arriba, «Qué se está simulando» (día, hora y velocidad).
+el 3D y, arriba, «Qué se está simulando» (día, hora y velocidad). La demostración sigue las mismas reglas y tiempos
+que el gemelo en Python (planta de 1 min, vuelta a la red secuencial, rampas, 25 % de luz en servidores). El
+gemelo (`ems-simulador`) también puede alimentar los dashboards, pero nunca los dos a la vez.
 
 El edificio 3D muestra el **consumo total** del edificio. Para lo que se paga (energía pagada, costo, demanda
 facturable y resultados) se resta lo que producen los paneles solares: consumo − FV = importación de red, que es
@@ -225,7 +227,7 @@ Python ⇄ Node-RED en 2016 pasos. Detalle en `resultados/RESUMEN.md`.
   26–28 °C. El gemelo opera con **27 °C** (`edificio.t_suelo_c`) y sólo usa 18 °C para compararse con E+
   (`edificio.t_suelo_energyplus_c`); conviene corregirlo también en OpenStudio.
 - Tarifa única de **0,15672 USD/kWh** a todas las horas (`tarifa`), más el cargo por demanda.
-- La planta de respaldo (110 kW, tanque de 600 L, UPS de 3 kVA) está dimensionada con la simulación del día de
+- La planta de respaldo (150 kVA, 137,5 kVA / 110 kW continuos, tanque de 600 L, UPS de 3 kVA) está dimensionada con la simulación del día de
   diseño; ver `docs/PLANTA_RESPALDO.md` para sus limitaciones (baja carga de noche y en fin de semana).
 - Tarifas, CAPEX, factor de emisión y área de oficinas de Panamá son **supuestos documentados** en
   `config/edificio.yaml` y `ems/kpi.py`; deben contrastarse con el pliego tarifario ASEP vigente, cotizaciones
