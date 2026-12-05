@@ -60,6 +60,9 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const TZ_OFFSET = -5 * HOUR; // America/Panama (sin horario de verano)
 const FIRE_KW = 150;
+/** Crecimiento t² del fuego (NFPA 72/92, «rápido»: α = 0,01172 kW/s²) hasta los 150 kW, igual que ems/eventos.py. */
+const FIRE_ALPHA = 0.01172;
+const fireKw = (ms: number) => Math.min(FIRE_KW, FIRE_ALPHA * Math.max(0, ms / 1000) ** 2);
 
 /**
  * Fin efectivo de un corte para el edificio: al volver la red la transferencia automática la verifica
@@ -169,20 +172,44 @@ const forceOf = (s: SensorOverride): SensorForce => {
   return f;
 };
 
+/** La gente forzada por el operador entra y sale poco a poco: toda la capacidad de la zona en este tiempo. */
+const OCC_RAMP = (EMS_RULES.occupancyRampMin ?? 0) * MIN;
+
+/** Ajuste de ocupación vigente o que todavía se está deshaciendo (la gente sale durante `OCC_RAMP`). */
 function activeOcc(key: string, t: number, opts: SimOptions): OccupancyOverride | undefined {
   const o = opts.occupancy?.[key];
-  return o && t >= o.since && t < o.until ? o : undefined;
+  return o && t >= o.since && t < o.until + OCC_RAMP ? o : undefined;
+}
+
+/**
+ * Personas que llegan a cambiar desde el horario hacia el valor forzado: como mucho la capacidad de la zona
+ * cada `OCC_RAMP` (mismo límite que ems/edificio.py); al vencer el ajuste vuelven al horario igual de despacio.
+ */
+function occupancyRamp(z: Zone, o: OccupancyOverride, sched: number, target: number, t: number): number {
+  if (OCC_RAMP <= 0) {
+    return t < o.until ? target : sched;
+  }
+  const cap = Math.max(z.occupants, 1);
+  const up = (cap * (Math.min(t, o.until) - o.since)) / OCC_RAMP;
+  const diff = Math.max(-up, Math.min(up, target - sched));
+  const down = t < o.until ? 0 : (cap * (t - o.until)) / OCC_RAMP;
+  const left = Math.max(0, Math.abs(diff) - down) * Math.sign(diff);
+  return Math.round(sched + left);
 }
 
 /** Personas en la zona según el horario, con el ajuste del operador (zona fija > % del edificio). */
 function plannedOccupants(z: Zone, t: number, c: Clock, opts: SimOptions): number {
+  const noise = 1 + EMS_RULES.noise * (hash(z.id, Math.floor(t / (5 * MIN))) - 0.5);
+  const sched = occupancyFraction(z, c) * z.occupants * noise;
   const fixed = activeOcc(z.id, t, opts);
   if (fixed?.people !== undefined && z.occupants > 0) {
-    return fixed.people;
+    return occupancyRamp(z, fixed, sched, fixed.people, t);
   }
-  const noise = 1 + EMS_RULES.noise * (hash(z.id, Math.floor(t / (5 * MIN))) - 0.5);
-  const pct = activeOcc('*', t, opts)?.pct ?? 100;
-  return Math.round(occupancyFraction(z, c) * z.occupants * noise * (pct / 100));
+  const all = activeOcc('*', t, opts);
+  if (all?.pct !== undefined) {
+    return occupancyRamp(z, all, sched, (sched * all.pct) / 100, t);
+  }
+  return Math.round(sched);
 }
 
 export function activeOverride(zone: Zone, t: number, opts: SimOptions): ZoneOverride | undefined {
@@ -735,7 +762,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     // sin enfriamiento (falla, incendio o corte): libre flotación desde el inicio del evento
     const hours = (t - ev.noCoolingSince) / HOUR;
     // conato de incendio: 150 kW de calor en la zona (mismo valor que ems/eventos.py)
-    const gains = occupants * Q_PERSON + pLights + pPlugs + solar * 2 + (ev.fire ? FIRE_KW : 0);
+    const gains = occupants * Q_PERSON + pLights + pPlugs + solar * 2 + (ev.fire ? fireKw(t - ev.fire.start) : 0);
     // parte de la temperatura que tenía la zona: la de consigna si estaba climatizada, o la de deriva si el
     // aire ya estaba apagado por horario (así el corte no produce un salto)
     const scheduledOff = !occupied && !precool && !workHours && z.fixedSetpoint === undefined && !baseline;
@@ -1053,6 +1080,63 @@ function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
   };
 }
 
+/** Diésel (L) que gasta la planta mientras lleva la carga de un corte, integrado por tramos de hasta 10 min. */
+function genFuelUsedL(outage: SimEvent, end: number, opts: SimOptions): number {
+  const from = outage.start + BACKUP.startSeconds * 1000;
+  if (end <= from) {
+    return 0;
+  }
+  const n = Math.min(12, Math.ceil((end - from) / (10 * MIN)));
+  const dt = (end - from) / n;
+  let litres = 0;
+  for (let i = 0; i < n; i++) {
+    const k = core(from + (i + 0.5) * dt, opts);
+    const pv = Math.max(0, Math.min(k.pPv, k.pTotal - BACKUP.loadMin * BACKUP.genKw));
+    const pGen = Math.max(0, k.pTotal - pv);
+    litres += ((BACKUP.idleLPerHKw * BACKUP.genKw + BACKUP.lPerKwh * pGen) * dt) / HOUR;
+  }
+  return litres;
+}
+
+/** Planta más alta: la última en reconectar sus tomacorrientes al volver a la red. */
+const MAX_FLOOR = Math.max(0, ...ZONES.map((z) => z.floor));
+
+/** Medianoche local (Panamá) siguiente a `t`: hora en que se repone el diésel gastado. */
+const nextMidnight = (t: number) => (Math.floor((t + TZ_OFFSET) / DAY) + 1) * DAY - TZ_OFFSET;
+
+/**
+ * Último corte que llevó la planta y cuyo diésel aún no se repuso (se repone a medianoche, como en
+ * ems/edificio.py), con el instante en que el edificio volvió a la red.
+ */
+function lastPlantOutage(events: SimEvent[] | undefined, t: number): { ev: SimEvent; back: number } | undefined {
+  let best: { ev: SimEvent; back: number } | undefined;
+  for (const e of events ?? []) {
+    if (e.kind !== 'corte_energia') {
+      continue;
+    }
+    const back = effEnd(e, events);
+    if (back > t || back === e.end || t >= nextMidnight(back) || (best && back < best.back)) {
+      continue;
+    }
+    best = { ev: e, back };
+  }
+  return best;
+}
+
+/** Códigos numéricos de la transferencia y del estado de la planta (mismos que ems/influx.py). */
+export const TRANSFER_CODES = {
+  red: 0,
+  arranque_planta: 1,
+  planta: 2,
+  verificando_red: 3,
+  reconexion_por_plantas: 4,
+  ups: 5,
+  sin_energia: 6,
+} as const;
+export const GEN_STATE_CODES = { apagada: 0, arrancando: 1, en_carga: 2, enfriamiento: 3, falla: 4 } as const;
+export type TransferPhase = keyof typeof TRANSFER_CODES;
+export type GenState = keyof typeof GEN_STATE_CODES;
+
 /** `lite` omite la energía acumulada del día (para series históricas). */
 export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const now = core(t, opts);
@@ -1096,9 +1180,51 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   }
   const pvUsed = backup ? Math.max(0, Math.min(now.pPv, pTotal - BACKUP.loadMin * BACKUP.genKw)) : dark ? 0 : now.pPv;
   const pGen = backup ? pTotal - pvUsed : 0;
-  const lPerH = backup ? BACKUP.idleLPerHKw * BACKUP.genKw + BACKUP.lPerKwh * pGen : 0;
-  // sin estado: el diésel gastado se estima con el consumo actual durante lo que lleva el corte
-  const fuelL = outage && backup ? Math.max(0, BACKUP.tankL - (lPerH * (t - outage.start)) / HOUR) : BACKUP.tankL;
+  // vuelta a la red: la planta se enfría en vacío `cooldownMin` antes de apagarse (NFPA 110)
+  const prev = !outage ? lastPlantOutage(opts.events, t) : undefined;
+  const coolingDown = !!prev && t < prev.back + (BACKUP.cooldownMin ?? 0) * MIN;
+  const idleLPerH = BACKUP.idleLPerHKw * BACKUP.genKw;
+  const lPerH = backup ? idleLPerH + BACKUP.lPerKwh * pGen : coolingDown ? idleLPerH : 0;
+  // sin estado: el diésel gastado se integra con la carga de cada tramo del corte (o, en series históricas, con
+  // el consumo actual); lo gastado no vuelve hasta que se repone a medianoche
+  const usedL =
+    outage && backup
+      ? lite
+        ? (lPerH * (t - outage.start - BACKUP.startSeconds * 1000)) / HOUR
+        : genFuelUsedL(outage, t, opts)
+      : prev
+        ? genFuelUsedL(prev.ev, prev.back, opts) +
+          (idleLPerH * Math.min(t - prev.back, (BACKUP.cooldownMin ?? 0) * MIN)) / HOUR
+        : 0;
+  const fuelL = Math.max(0, BACKUP.tankL - Math.max(0, usedL));
+  const genFault = act.some((e) => e.kind === 'falla_generador');
+  const starting = !!outage && !backup && BACKUP.enabled && !genFault && t - outage.start < BACKUP.startSeconds * 1000;
+  const back = !outage ? lastReturn(opts.events, t) : undefined;
+  const reconnecting = back !== undefined && t < back + MAX_FLOOR * (BACKUP.floorStepMin ?? 0) * MIN;
+  const upsOk = !!outage && (t - outage.start) / MIN < BACKUP.upsMinutes;
+  const transfer: TransferPhase = outage
+    ? backup
+      ? gridBack
+        ? 'verificando_red'
+        : 'planta'
+      : starting
+        ? 'arranque_planta'
+        : upsOk
+          ? 'ups'
+          : 'sin_energia'
+    : reconnecting
+      ? 'reconexion_por_plantas'
+      : 'red';
+  const genState: GenState = starting
+    ? 'arrancando'
+    : backup
+      ? 'en_carga'
+      : coolingDown
+        ? 'enfriamiento'
+        : genFault
+          ? 'falla'
+          : 'apagada';
+  const upsKva = outage ? upsKw / (BACKUP.upsPf || 0.9) : 0;
   // medidor general en la acometida: mide la importación de la red (carga − paneles); sin red, cero
   const pMeter = outage ? 0 : pTotal - now.pPv;
   const qMeter = outage ? 0 : q;
@@ -1155,6 +1281,9 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
     pL3: lines.p[2],
     unbalancePct: lines.unbalancePct,
     upsKw: outage ? upsKw : undefined,
+    // potencia aparente que entrega el UPS (kVA, como se especifica) y su carga sobre la nominal
+    upsKva: outage ? upsKva : undefined,
+    upsLoadPct: outage && BACKUP.upsKva ? (100 * upsKva) / BACKUP.upsKva : undefined,
     upsMinutes: outage
       ? backup
         ? BACKUP.upsMinutes
@@ -1167,6 +1296,11 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
           sGenKva: backup ? Math.hypot(pGen, q) : 0,
           genLoadKvaPct: backup ? (100 * Math.hypot(pGen, q)) / BACKUP.genPrimeKva : 0,
           genPf: backup && pGen > 0 ? pGen / Math.hypot(pGen, q) : 1,
+          transfer,
+          transferCode: TRANSFER_CODES[transfer],
+          genState,
+          genStateCode: GEN_STATE_CODES[genState],
+          genStartLeftS: starting ? Math.round(BACKUP.startSeconds - (t - outage!.start) / 1000) : 0,
           genFuelL: fuelL,
           genFuelPct: (100 * fuelL) / BACKUP.tankL,
           genAutonomyH: lPerH > 0 ? fuelL / lPerH : 0,

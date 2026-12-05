@@ -176,5 +176,57 @@ describe('simulador del edificio', () => {
       expect(d10).toBeGreaterThan(0.3);
       expect(d10).toBeLessThan(1);
     });
+
+    it('la transferencia pasa por arranque, planta, verificación, reconexión por plantas y red', () => {
+      const fin = t0 + 30 * 60_000;
+      const fase = (t: number) => simulate(t, ev).meter!;
+      expect(fase(t0 + 20_000).transfer).toBe('arranque_planta');
+      expect(fase(t0 + 20_000).genState).toBe('arrancando');
+      expect(fase(t0 + 20_000).genStartLeftS).toBe(40);
+      expect(fase(t0 + 5 * 60_000).transfer).toBe('planta');
+      expect(fase(fin + 2 * 60_000).transfer).toBe('verificando_red');
+      expect(fase(fin + 6 * 60_000).transfer).toBe('reconexion_por_plantas');
+      expect(fase(fin + 6 * 60_000).genState).toBe('enfriamiento');
+      expect(fase(fin + 30 * 60_000).transfer).toBe('red');
+      expect(fase(fin + 30 * 60_000).genState).toBe('apagada');
+      expect(fase(fin + 30 * 60_000).transferCode).toBe(0);
+    });
+
+    it('el diésel gastado no vuelve hasta la medianoche', () => {
+      const fin = t0 + 30 * 60_000;
+      const durante = simulate(fin, ev).meter!.genFuelL!;
+      const despues = simulate(fin + 2 * 60 * 60_000, ev).meter!.genFuelL!;
+      expect(durante).toBeLessThan(600);
+      expect(despues).toBeLessThan(durante); // la verificación y el enfriamiento también gastan
+      expect(simulate(at(1, 0, 4), ev).meter!.genFuelL).toBe(600);
+    });
+
+    it('el UPS se muestra en kVA sobre su potencia nominal', () => {
+      const sinPlanta = { ...ev, events: [corte, newEvent('falla_generador', t0, 30)] };
+      const m = simulate(t0 + 5 * 60_000, sinPlanta).meter!;
+      expect(m.upsKva!).toBeCloseTo(m.upsKw! / 0.9);
+      expect(m.upsLoadPct!).toBeCloseTo((100 * m.upsKva!) / 3);
+    });
+
+    it('la gente forzada por el operador entra y sale poco a poco', () => {
+      const z = ZONES.find((x) => x.id === 'Z02')!;
+      const occ = { Z02: { people: z.occupants * 2, since: t0, until: t0 + 60 * 60_000, user: 'op' } };
+      const o = { ...opts, demoIncidents: false, occupancy: occ };
+      const base = simulate(t0, { ...opts, demoIncidents: false }).zones.Z02.occupants;
+      const a5 = simulate(t0 + 5 * 60_000, o).zones.Z02.occupants;
+      expect(a5).toBeGreaterThan(base);
+      expect(a5).toBeLessThan(z.occupants * 2);
+      expect(simulate(t0 + 40 * 60_000, o).zones.Z02.occupants).toBe(z.occupants * 2);
+      const salida = simulate(t0 + 65 * 60_000, o).zones.Z02.occupants;
+      expect(salida).toBeLessThan(z.occupants * 2);
+      expect(salida).toBeGreaterThan(base);
+    });
+
+    it('el fuego crece con t² hasta 150 kW', () => {
+      const f = { ...opts, demoIncidents: false, events: [newEvent('incendio', t0, 30, { zone: 'Z02' })] };
+      const t30s = simulate(t0 + 30_000, f).zones.Z02.temp;
+      const t5m = simulate(t0 + 5 * 60_000, f).zones.Z02.temp;
+      expect(t5m - t30s).toBeGreaterThan(1);
+    });
   });
 });

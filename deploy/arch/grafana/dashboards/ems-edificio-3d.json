@@ -167,7 +167,7 @@
                 "defaultFloor": "auto",
                 "defaultView": "status",
                 "demoController": "reglas_dr",
-                "demoMode": false,
+                "demoMode": true,
                 "demoSpeed": 1,
                 "exploded": true,
                 "limitKw": 170,
