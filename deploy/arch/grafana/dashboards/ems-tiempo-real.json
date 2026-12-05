@@ -1044,6 +1044,236 @@
           }
         }
       },
+      "panel-27": {
+        "kind": "Panel",
+        "spec": {
+          "id": 27,
+          "title": "Factor de potencia y potencia aparente (kVA)",
+          "description": "Factor de potencia en la acometida (1 = ideal) con la potencia aparente (kVA) y la reactiva (kvar) que entrega la red: transformadores, acometidas y protecciones se dimensionan en kVA. Con mucho sol el fp baja, porque los paneles dan sólo potencia activa y la reactiva sigue llegando de la red. Rango: selector de tiempo; en «Hoy», el día del Edificio 3D.",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Si cae dentro de hoy (lo predeterminado «Hoy», o unas horas de\n// hoy) se muestra ese tramo del día que se simula en el Edificio 3D (variables dia0/ahora); con cualquier otro\n// rango (p. ej. 1–7 mar 2015) se muestra ese rango tal cual. Ver docs/RANGO_DE_TIEMPO.md.\nhoy0 = date.truncate(t: now(), unit: 1d)\nini_r = int(v: v.timeRangeStart) - int(v: hoy0)\nfin_r = int(v: v.timeRangeStop) - int(v: hoy0)\nsigue3d = ini_r > -60000000000 and fin_r <= int(v: 1d) + 60000000000\ndia3d = time(v: \"${dia0}\")\ndia0 = if sigue3d then date.add(d: duration(v: if ini_r < 0 then 0 else ini_r), to: dia3d) else v.timeRangeStart\ndia1 = if sigue3d then date.add(d: duration(v: if fin_r > int(v: 1d) then int(v: 1d) else fin_r), to: dia3d) else v.timeRangeStop\nahora_sim = int(v: time(v: \"${ahora}\"))\nahora = time(v: if ahora_sim < int(v: dia0) + 1000000000 then int(v: dia0) + 1000000000 else if ahora_sim > int(v: dia1) then int(v: dia1) else ahora_sim)\n// paso de agregación según la longitud del rango (un día: el dato tal cual)\nlargo = int(v: dia1) - int(v: dia0)\npaso_linea = if largo > int(v: 3d) then 1h else 5m\npaso_barra = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\n// en el día del 3D sus datos se dibujan sobre el eje de hoy; con otro rango, en su fecha real\noff = if sigue3d then duration(v: int(v: hoy0) - int(v: dia3d)) else 0s\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: dia1)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"fp\" or r._field == \"s_kva\" or r._field == \"q_kvar\")\n  |> timeShift(duration: off)\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: median, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "timeseries",
+            "version": "",
+            "spec": {
+              "options": {
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "mode": "multi",
+                  "sort": "desc"
+                }
+              },
+              "fieldConfig": {
+                "defaults": {
+                  "unit": "none",
+                  "decimals": 2,
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "value": null,
+                        "color": "transparent"
+                      }
+                    ]
+                  },
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "noValue": "Sin datos en el rango",
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "drawStyle": "line",
+                    "fillOpacity": 10,
+                    "gradientMode": "opacity",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "stepAfter",
+                    "lineStyle": {
+                      "fill": "solid"
+                    },
+                    "lineWidth": 2,
+                    "pointSize": 4,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "never",
+                    "spanNulls": 1800000,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  }
+                },
+                "overrides": [
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "fp"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Factor de potencia"
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#5794F2",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "unit",
+                        "value": "none"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 2
+                      },
+                      {
+                        "id": "min",
+                        "value": 0.5
+                      },
+                      {
+                        "id": "max",
+                        "value": 1
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "left"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "s_kva"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Potencia aparente"
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#FF9830",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "unit",
+                        "value": "kvoltamp"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "min",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "right"
+                      }
+                    ]
+                  },
+                  {
+                    "matcher": {
+                      "id": "byName",
+                      "options": "q_kvar"
+                    },
+                    "properties": [
+                      {
+                        "id": "displayName",
+                        "value": "Potencia reactiva"
+                      },
+                      {
+                        "id": "color",
+                        "value": {
+                          "fixedColor": "#B877D9",
+                          "mode": "fixed"
+                        }
+                      },
+                      {
+                        "id": "unit",
+                        "value": "kvoltampreact"
+                      },
+                      {
+                        "id": "decimals",
+                        "value": 1
+                      },
+                      {
+                        "id": "min",
+                        "value": 0
+                      },
+                      {
+                        "id": "custom.axisPlacement",
+                        "value": "right"
+                      },
+                      {
+                        "id": "custom.lineStyle",
+                        "value": {
+                          "dash": [
+                            10,
+                            6
+                          ],
+                          "fill": "dash"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
       "panel-3": {
         "kind": "Panel",
         "spec": {
@@ -2297,6 +2527,19 @@
                       "spec": {
                         "x": 0,
                         "y": 153,
+                        "width": 24,
+                        "height": 9,
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-27"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "GridLayoutItem",
+                      "spec": {
+                        "x": 0,
+                        "y": 162,
                         "width": 12,
                         "height": 7,
                         "element": {
@@ -2309,7 +2552,7 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 153,
+                        "y": 162,
                         "width": 12,
                         "height": 7,
                         "element": {
