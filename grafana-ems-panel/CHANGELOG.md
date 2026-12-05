@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.17.0
+
+- Tiempo real: arrastrar sobre una gráfica elige un tramo de horas **del día que simula el Edificio 3D** (variables
+  h0/h1), sin pasar por el calendario de Grafana, que confundía el día simulado con el de hoy; el selector de tiempo
+  vuelve a estar oculto. En Resultados, arrastrar elige un tramo dentro de 2026.
+- Eje de tiempo con una marca por hora en tramos de hasta 8 h.
+
 ## 1.16.1
 
 - Modo «Gráfica»: arrastrar sobre la gráfica elige ese tramo de tiempo (p. ej. 08:00–12:00 en «Consumo del día»);

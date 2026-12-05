@@ -8,7 +8,7 @@ import { SimSyncBar } from './SimSyncBar';
 import { ChartPanel } from './ChartPanel';
 import { useNewVersion } from './useNewVersion';
 import { locationService } from '@grafana/runtime';
-import { activeZoom, rangeFor, saveZoom } from './chartRange';
+import { activeZoom, hoursFor, rangeFor, saveZoom } from './chartRange';
 
 const aviso = css`
   position: absolute;
@@ -31,6 +31,18 @@ function horaSimulada(v: string): number | undefined {
   return Number.isFinite(t) ? t : undefined;
 }
 
+function tramoHoras(a: string, b: string): { h0: number; h1: number } | undefined {
+  const h0 = Number(a);
+  const h1 = Number(b);
+  return a.includes('$') || !Number.isFinite(h0) || !Number.isFinite(h1) ? undefined : { h0, h1 };
+}
+
+/** Tiempo real: arrastrar fija las horas del día simulado (no toca el calendario de Grafana). */
+function elegirHoras(t0: number, t1: number) {
+  const { h0, h1 } = hoursFor(t0, t1);
+  locationService.partial({ 'var-h0': String(h0), 'var-h1': String(h1) }, true);
+}
+
 /** Arrastrar sobre una gráfica: fija ese tramo en el selector de tiempo (y recuerda el rango anterior). */
 function elegirTramo(t0: number, t1: number, from: number, to: number) {
   const q = locationService.getSearchObject();
@@ -49,6 +61,8 @@ function elegirTramo(t0: number, t1: number, from: number, to: number) {
 export const EmsRoot: React.FC<PanelProps<EmsOptions>> = (props) => {
   const nueva = useNewVersion();
   const q = locationService.getSearchObject();
+  // Tiempo real: tramo de horas del día que simula el 3D (variables h0/h1), independiente del calendario de Grafana
+  const horas = tramoHoras(props.replaceVariables('${h0}'), props.replaceVariables('${h1}'));
   const zoom = activeZoom(locationService.getLocation().pathname, String(q.from ?? ''), String(q.to ?? ''));
   const body =
     props.options.mode === 'sincronizacion' ? (
@@ -60,8 +74,20 @@ export const EmsRoot: React.FC<PanelProps<EmsOptions>> = (props) => {
         height={props.height}
         options={props.options}
         now={horaSimulada(props.replaceVariables('${ahora}'))}
-        onSelectRange={(t0, t1) => elegirTramo(t0, t1, props.timeRange.from.valueOf(), props.timeRange.to.valueOf())}
-        onResetRange={zoom ? () => locationService.partial({ from: zoom.prevFrom, to: zoom.prevTo }) : undefined}
+        onSelectRange={(t0, t1) =>
+          horas
+            ? elegirHoras(t0, t1)
+            : elegirTramo(t0, t1, props.timeRange.from.valueOf(), props.timeRange.to.valueOf())
+        }
+        onResetRange={
+          horas
+            ? horas.h0 > 0 || horas.h1 < 24
+              ? () => locationService.partial({ 'var-h0': '0', 'var-h1': '24' }, true)
+              : undefined
+            : zoom
+              ? () => locationService.partial({ from: zoom.prevFrom, to: zoom.prevTo })
+              : undefined
+        }
       />
     ) : (
       <EmsPanel {...props} />

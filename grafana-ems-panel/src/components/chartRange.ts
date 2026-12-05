@@ -55,3 +55,12 @@ export function activeZoom(path: string, from: string, to: string): Zoom | undef
     return undefined;
   }
 }
+
+/** Horas (0–24) del día simulado para el tramo [t0, t1] del eje (Tiempo real: variables h0/h1). */
+export function hoursFor(t0: number, t1: number): { h0: number; h1: number } {
+  const d0 = dayStart(t0);
+  const r = (h: number) => Math.round(Math.min(Math.max(h, 0), 24) * 12) / 12; // a 5 min
+  const h0 = r((t0 - d0) / 3_600_000);
+  const h1 = r((t1 - d0) / 3_600_000);
+  return { h0, h1: h1 > h0 ? h1 : Math.min(24, h0 + 1 / 12) };
+}

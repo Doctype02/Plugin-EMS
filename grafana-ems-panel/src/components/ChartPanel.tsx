@@ -171,7 +171,8 @@ export function timeTicks(t0: number, t1: number): number[] {
   const span = t1 - t0;
   const out: number[] = [];
   if (span <= 2.5 * 86_400_000) {
-    const h3 = 3 * 3_600_000;
+    // cada hora en tramos cortos (hasta 8 h), cada 3 h en un día
+    const h3 = (span <= 8 * 3_600_000 ? 1 : 3) * 3_600_000;
     for (let t = Math.ceil((t0 - OFF) / h3) * h3 + OFF; t <= t1; t += h3) {
       out.push(t);
     }

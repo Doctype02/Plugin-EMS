@@ -6,17 +6,20 @@ quien la escriba (personas u otras sesiones de Claude Code).
 
 ## Cómo se comporta
 
-| Dashboard | Rango del selector | Qué muestran las gráficas |
+| Dashboard | Cómo se elige | Qué muestran las gráficas |
 |---|---|---|
-| Tiempo real | **Hoy** (predeterminado) | El día que se simula en el Edificio 3D, conectado a su reloj (variables ocultas `dia0` y `ahora`) |
-| Tiempo real | Unas horas de hoy (p. ej. arrastrar sobre una gráfica para ampliar, o 08:00–12:00) | Ese mismo tramo horario del día del Edificio 3D |
-| Tiempo real | Cualquier otro rango (p. ej. 1–7 mar 2015, en el calendario del selector) | Ese rango tal cual, con lo que la demostración haya simulado en esas fechas |
-| Resultados | El predeterminado (2–8 nov 2026, el de «Semana tipo») | Año 2026 completo, por meses |
-| Resultados | Cualquier otro rango | Ese rango; los datos anuales (medida `anual`) cubren 2026 |
+| Tiempo real | Nada (predeterminado) | El día completo que se simula en el Edificio 3D (variables ocultas `dia0` y `ahora`) |
+| Tiempo real | Arrastrar sobre una gráfica (p. ej. 08:00–12:00) | Ese tramo de horas **del día del Edificio 3D** (variables ocultas `h0` y `h1`, 0–24); «Ver todo» vuelve al día completo |
+| Resultados | Nada (predeterminado: 2–8 nov 2026) | Año 2026 completo |
+| Resultados | Arrastrar sobre una gráfica, o el selector de tiempo | Ese tramo de 2026 (días u horas); «Ver todo» vuelve al rango anterior |
+
+En Tiempo real **el selector de tiempo de Grafana está oculto**: el día que se simula no tiene por qué ser el de hoy
+(el 3D puede estar en el 2 de diciembre mientras hoy es 5), y el calendario de Grafana confundía los dos. El tramo de
+horas es siempre del día simulado y se mantiene al cambiar de día en la franja «Qué se está simulando».
 
 El paso se adapta a la longitud del rango para que las barras sigan legibles: horas en ≤ 3 días, días en ≤ 62 días y
-meses en rangos más largos (la potencia media del consumo semanal pasa a días o meses del mismo modo). Los
-indicadores del instante de Tiempo real (Consumo, Solar, Energía hoy, Costo de hoy…) no cambian con el selector.
+meses en rangos más largos. Los indicadores del instante de Tiempo real (Consumo, Solar, Energía hoy, Costo de hoy…)
+no cambian con el tramo.
 
 ## Bloque para una gráfica nueva
 
@@ -25,12 +28,10 @@ Después del bloque se consulta `range(start: dia0, stop: dia1)` (o `stop: ahora
 
 ```flux
 hoy0 = date.truncate(t: now(), unit: 1d)
-ini_r = int(v: v.timeRangeStart) - int(v: hoy0)
-fin_r = int(v: v.timeRangeStop) - int(v: hoy0)
-sigue3d = ini_r > -60000000000 and fin_r <= int(v: 1d) + 60000000000
+sigue3d = true
 dia3d = time(v: "${dia0}")
-dia0 = if sigue3d then date.add(d: duration(v: if ini_r < 0 then 0 else ini_r), to: dia3d) else v.timeRangeStart
-dia1 = if sigue3d then date.add(d: duration(v: if fin_r > int(v: 1d) then int(v: 1d) else fin_r), to: dia3d) else v.timeRangeStop
+dia0 = date.add(d: duration(v: int(v: float(v: "${h0}") * 3600000000000.0)), to: dia3d)
+dia1 = date.add(d: duration(v: int(v: float(v: "${h1}") * 3600000000000.0)), to: dia3d)
 ahora_sim = int(v: time(v: "${ahora}"))
 ahora = time(v: if ahora_sim < int(v: dia0) + 1000000000 then int(v: dia0) + 1000000000 else if ahora_sim > int(v: dia1) then int(v: dia1) else ahora_sim)
 largo = int(v: dia1) - int(v: dia0)
