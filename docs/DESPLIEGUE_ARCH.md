@@ -189,18 +189,16 @@ sudo install -m 644 /opt/Plugin-EMS/deploy/arch/node-red-ems.service /etc/system
 sudo systemctl daemon-reload && sudo systemctl enable --now node-red-ems
 ```
 
-**Simulación de demostración (fuente de los datos en vivo).** El servicio `ems-demo` corre en el servidor el mismo
-simulador que el panel 3D, con el estado que elige el operador (reloj, día, velocidad, eventos, controles), y
-escribe los datos en InfluxDB; sustituye a `ems-simulador`:
+**Fuente de los datos en vivo: siempre el gemelo digital (`ems-simulador`).** El panel 3D y los dashboards
+muestran el gemelo en Python (física 2R2C, planta de respaldo con arranque de 1 min, retransferencia secuencial y
+rampas; ver docs/PLANTA_RESPALDO.md). Lo que el operador elige en el 3D (reloj, día, velocidad, eventos,
+controles, personas) llega al gemelo por Node-RED (`/ems/control` → MQTT `sim/control`). El servicio `ems-demo`
+(el simulador simplificado del navegador corriendo en el servidor) ya no se usa: no lo actives junto con el gemelo,
+porque los dos escribirían la medida `live` en InfluxDB. Si estaba activo:
 
 ```bash
-cd /opt/Plugin-EMS/grafana-ems-panel && npm run build:server
-sudo install -m 644 /opt/Plugin-EMS/deploy/arch/ems-demo.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl disable --now ems-simulador && sudo systemctl enable --now ems-demo
+sudo systemctl disable --now ems-demo && sudo systemctl enable --now ems-simulador
 ```
-
-En la red local agrega `EMS_DEMO_HOST=0.0.0.0` a `/etc/ems/ems.env` (el panel llega por `http://host:1881`); con
-HTTPS queda en 127.0.0.1 y Caddy lo publica en `/ems/demo` sólo con sesión de Grafana.
 
 Para que los controles manuales, los parámetros (límite de demanda, consigna) y el estado de las reglas sigan
 vigentes tras un reinicio, activa el contexto en disco en `/var/lib/node-red-ems/settings.js`:

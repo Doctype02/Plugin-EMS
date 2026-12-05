@@ -116,8 +116,8 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
       path: 'demoMode',
       name: 'Datos de demostración',
       description:
-        'Simula el edificio en el navegador. Apagado, usa las consultas del panel (InfluxDB, docs/CONTRATO.md)',
-      defaultValue: true,
+        'Simula el edificio en el navegador (sólo para pruebas sin servidor). Apagado (recomendado), muestra el gemelo digital en vivo con las consultas del panel (InfluxDB, docs/CONTRATO.md)',
+      defaultValue: false,
     })
     .addBooleanSwitch({
       path: 'syncDemo',
