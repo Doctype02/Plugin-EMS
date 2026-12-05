@@ -12,6 +12,8 @@ export const BUILDING = {
   latitude: 8.97,
   longitude: -79.5,
   timeZone: 'America/Panama',
+  simDateMin: '2011-01-01',
+  simDateMax: '2027-12-31',
 } as const;
 
 export const FLOORS: Floor[] = [

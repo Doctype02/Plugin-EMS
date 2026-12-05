@@ -10,6 +10,9 @@ edificio:
   latitud: 8.97                # EPW Panamá-Albrook
   longitud: -79.5
   paso_min: 5
+  # fechas que se pueden simular desde el panel 3D (barra de tiempo, Node-RED y gemelo)
+  fecha_sim_min: "2011-01-01"
+  fecha_sim_max: "2027-12-31"
   plantas: 5                   # PB, P1, P2, P3, P4
   nombres_plantas: [PB, P1, P2, P3, P4]
   altura_piso_m: 3.0           # floorplan.json: floor_to_ceiling 3 m (losa de techo FV a 15.3 m)

@@ -219,16 +219,27 @@ class Puente:
             print(f"[live] reloj inválido: {data}")
             return
         if f or str(data.get("hora") or "").strip():
-            if abs((nuevo - ahora).days) > 3660:
-                print(f"[live] fecha fuera de rango: {nuevo}")
+            fmin, fmax = self._rango_fechas()
+            if not (fmin <= nuevo <= fmax):
+                print(f"[live] fecha fuera de rango ({fmin.date()} a {fmax.date()}): {nuevo}")
                 return
             self._salto = nuevo.floor(f"{paso}min")
+            if getattr(self, "_fin_rango", False) and data.get("pausa") is None:
+                self.pausado, self._fin_rango = False, False   # se eligió otra fecha: el reloj vuelve a andar
         if data.get("velocidad") is not None:
             self.velocidad = float(min(max(float(data["velocidad"]), 1.0), 3600.0))
         if data.get("pausa") is not None:
             self.pausado = bool(data["pausa"])
         ed.dia_usuario = str(data.get("usuario") or "")
         print(f"[live] reloj: {(self._salto or base)} ×{self.velocidad:g}{' (pausa)' if self.pausado else ''}")
+
+    def _rango_fechas(self) -> tuple[pd.Timestamp, pd.Timestamp]:
+        """Fechas que se pueden simular (config/edificio.yaml → fecha_sim_min/fecha_sim_max: 2011 a finales de 2027)."""
+        e = self.cfg["edificio"]
+        fmin = pd.Timestamp(str(e.get("fecha_sim_min", "2011-01-01"))).tz_localize(self.tz)
+        fmax = pd.Timestamp(str(e.get("fecha_sim_max", "2027-12-31"))).tz_localize(self.tz) + pd.Timedelta(days=1) \
+            - pd.Timedelta(minutes=e["paso_min"])
+        return fmin, fmax
 
     def _controlador(self, ed: Edificio, t, data: dict):
         """Ajuste de una unidad VRF/PTAC o forzado del sensor de una zona (ems/controladores.py)."""
@@ -375,6 +386,13 @@ class Puente:
                 self._despertar.clear()
                 continue
             t_sim = self.t_sim
+            fmin, fmax = self._rango_fechas()
+            if t_sim > fmax or t_sim < fmin:
+                # fuera del rango simulable (p. ej. al llegar al 31/12/2027): el reloj se queda en el borde, en pausa
+                self.t_sim, self.pausado = min(max(t_sim, fmin), fmax), True
+                self._fin_rango = True
+                print(f"[live] fin del rango de fechas simulables: {self.t_sim}")
+                continue
             self._corte_programado(ed, t_sim)
             if ctrl is not None and tel is not None:
                 t0 = time.perf_counter()

@@ -149,6 +149,9 @@ def generar(cfg: dict) -> tuple[str, dict]:
         "latitude": num(e.get("latitud", 8.97)),
         "longitude": num(e.get("longitud", -79.5)),
         "timeZone": e.get("zona_horaria", "America/Panama"),
+        # rango de fechas que se pueden simular (barra de tiempo del panel 3D)
+        "simDateMin": str(e.get("fecha_sim_min", "2011-01-01")),
+        "simDateMax": str(e.get("fecha_sim_max", "2027-12-31")),
     }
     floors = [
         {"level": i, "name": nombre_planta(cortos[i], i), "short": cortos[i],

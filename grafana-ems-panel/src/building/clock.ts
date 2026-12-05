@@ -2,6 +2,8 @@
  * Reloj de la simulación: el operador elige el día y la hora y la velocidad a la que avanza.
  * Funciones puras (el componente sólo guarda el estado y refresca la pantalla).
  */
+import { BUILDING } from './modelData';
+
 const MIN = 60_000;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
@@ -26,16 +28,37 @@ export const SPEEDS = [
 export const WEEKDAYS = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
+/** Primer y último instante que se pueden simular (00:00 del primer día y 23:59:59 del último, hora de Panamá). */
+const isoStart = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return Date.UTC(y, m - 1, d) - TZ;
+};
+export const SIM_DATE_MIN = BUILDING.simDateMin;
+export const SIM_DATE_MAX = BUILDING.simDateMax;
+export const SIM_MIN_MS = isoStart(SIM_DATE_MIN);
+export const SIM_MAX_MS = isoStart(SIM_DATE_MAX) + DAY - 1000;
+
+/** Lleva un instante al rango de fechas que se pueden simular (2011 a finales de 2027). */
+export function clampSim(t: number): number {
+  return Math.min(Math.max(t, SIM_MIN_MS), SIM_MAX_MS);
+}
+
+/** ¿La fecha AAAA-MM-DD está dentro del rango que se puede simular? */
+export function inSimRange(iso: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) && iso >= SIM_DATE_MIN && iso <= SIM_DATE_MAX;
+}
+
 export function initialClock(real: number, speed: number): ClockState {
   return { anchorReal: real, anchorSim: real, speed: Math.max(1, speed || 1), playing: true };
 }
 
 export function simNow(s: ClockState, real: number): number {
-  return s.playing ? s.anchorSim + (real - s.anchorReal) * s.speed : s.anchorSim;
+  // al llegar al final del rango (31/12/2027) el reloj se queda ahí
+  return clampSim(s.playing ? s.anchorSim + (real - s.anchorReal) * s.speed : s.anchorSim);
 }
 
 export function setTime(s: ClockState, t: number, real: number): ClockState {
-  return { ...s, anchorSim: t, anchorReal: real };
+  return { ...s, anchorSim: clampSim(t), anchorReal: real };
 }
 
 export function setSpeed(s: ClockState, speed: number, real: number): ClockState {

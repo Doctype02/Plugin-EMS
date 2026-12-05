@@ -77,6 +77,8 @@ def _listas(codigo: str) -> str:
         "UNIDADES_CRITICAS": [s["id"] for s in cfg.get("sistemas_vrf", [])
                               if any(z["id"] in s["zonas"] and z.get("critica") for z in zs)],
         "LIMITE_KW": [round(lim * 0.25), round(lim * 3.3)],
+        "FECHAS_SIM": [str(cfg["edificio"].get("fecha_sim_min", "2011-01-01")),
+                       str(cfg["edificio"].get("fecha_sim_max", "2027-12-31"))],
     }
     for k, v in listas.items():
         codigo = re.sub(rf"/\*@{k}@\*/.*?/\*@FIN@\*/", f"/*@{k}@*/{json.dumps(v)}/*@FIN@*/", codigo, flags=re.S)

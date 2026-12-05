@@ -86,6 +86,9 @@ def test_lazo_en_vivo_guarda_estado_y_alarmas_y_respeta_overrides(monkeypatch):
             def selecciones(self, ts, sels, escenario="live"):
                 registro.setdefault("selecciones", []).append(sels)
 
+            def reloj(self, *a, **k):
+                pass
+
             def flush(self, forzar=False):
                 pass
 
@@ -154,7 +157,10 @@ def test_modo_continuo_reloj_simulado_desde_el_panel(monkeypatch, tmp_path):
                 self.edificio = "edificio1"
 
             def medidor(self, ts, m, escenario="live"):
-                med.append((ts, m["ts_sim"], m["velocidad"], m["t_ext_c"]))
+                if escenario == "live":   # el escenario «sim» repite el paso con la hora simulada
+                    med.append((ts, m["ts_sim"], m["velocidad"], m["t_ext_c"]))
+
+            def reloj(self, *a, **k): pass
 
             def zona(self, *a, **k): pass
             def unidad(self, *a, **k): pass

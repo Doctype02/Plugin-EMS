@@ -10,6 +10,9 @@
   ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
 - La planta de respaldo se muestra en kVA, como se especifican los grupos electrógenos: «Planta 150 kVA · en espera» y,
   en marcha, la potencia aparente con la activa entre paréntesis.
+- La barra de tiempo sólo permite simular fechas del 01/01/2011 al 31/12/2027 (selector con mínimo y máximo, fecha
+  escrita a mano fuera del rango ignorada y reloj que se detiene en el borde); Node-RED y el gemelo rechazan
+  también fechas fuera de ese rango.
 - El Edificio 3D muestra siempre el gemelo digital en vivo: «Datos de demostración» queda apagado por defecto y en
   el dashboard aprovisionado (sólo para pruebas sin servidor); el servicio `ems-demo` deja de usarse.
 
