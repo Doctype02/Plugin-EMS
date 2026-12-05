@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.0
+
+- Pestañas del panel 3D rediseñadas: control segmentado con icono y nombre, sin cortar «Simular» en 330–380 px;
+  la pestaña activa resalta con fondo, icono naranja y subrayado; insignias con color por gravedad (rojo si hay
+  alarmas críticas, ámbar si hay avisos o simulaciones en curso); barra fija arriba al desplazar el contenido;
+  el contenido vuelve arriba al cambiar de pestaña; teclado completo (flechas, Inicio, Fin) y anillo de foco
+  visible; objetivos táctiles de 44 px; en el panel flotante el botón de cerrar va en la misma barra.
+
 ## 1.13.0
 
 - Arranque escalonado de los lunes: tras el fin de semana con el aire apagado, una planta por hora desde las 3:00

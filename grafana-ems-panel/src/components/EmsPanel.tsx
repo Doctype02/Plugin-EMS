@@ -1,7 +1,7 @@
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import { css, cx } from '@emotion/css';
-import { Button, IconButton, Tab, TabsBar, useStyles2, useTheme2 } from '@grafana/ui';
+import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { config } from '@grafana/runtime';
 import { EmsOptions } from 'types';
 import { BUILDING, FLOORS, LIMIT_KW, VRF_UNITS, VrfUnit, ZONES, ZONE_BY_ID, Zone } from 'building/model';
@@ -55,6 +55,7 @@ import { TimeBar } from './TimeBar';
 import { SimulatePanel } from './SimulatePanel';
 import { EmergencyBanner, emergencyMessage } from './EmergencyBanner';
 import { HelpOverlay } from './HelpOverlay';
+import { SideTabs, panelId, tabId } from './SideTabs';
 import { VrfTooltip } from './VrfTooltip';
 import { OverviewPanel } from './OverviewPanel';
 import { SceneCompass } from './SceneCompass';
@@ -630,6 +631,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
   const [unitHover, setUnitHover] = useState<{ id: string; x: number; y: number; w: number; h: number }>();
   const [statusFilter, setStatusFilter] = useState<Status>();
   const [sideTab, setSideTab] = useState<'overview' | 'alarms' | 'control' | 'controllers' | 'simulate'>('overview');
+  const sideId = `ems-side${useId().replace(/:/g, '')}`;
   const [help, setHelp] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState<Set<string>>(() => new Set());
@@ -899,103 +901,127 @@ export const EmsPanel: React.FC<Props> = (props) => {
     />
   ) : (
     <div className={styles.sideContent}>
-      <TabsBar className={cx(styles.sideTabs, sidebarWidth < 380 && styles.sideTabsNarrow)}>
-        <Tab label="Resumen" active={sideTab === 'overview'} onChangeTab={() => setSideTab('overview')} />
-        <Tab
-          label="Alarmas"
-          active={sideTab === 'alarms'}
-          counter={snapshot.alarms.length || null}
-          onChangeTab={() => setSideTab('alarms')}
-        />
-        <Tab
-          label="Control"
-          active={sideTab === 'control'}
-          counter={manual.size || null}
-          onChangeTab={() => setSideTab('control')}
-        />
-        <Tab
-          label="Controladores"
-          active={sideTab === 'controllers'}
-          counter={nControllers || null}
-          onChangeTab={() => setSideTab('controllers')}
-        />
-        <Tab
-          label="Simular"
-          active={sideTab === 'simulate'}
-          counter={activeEventCount || null}
-          onChangeTab={() => setSideTab('simulate')}
-        />
-      </TabsBar>
-      {sideTab === 'overview' ? (
-        <OverviewPanel
-          snapshot={snapshot}
-          statuses={statuses}
-          statusColors={statusColors}
-          limitKw={params.limitKw}
-          dayCurve={dayCurve}
-          paidCurve={pvVisible ? paidCurve : undefined}
-          pvCurve={pvVisible ? pvCurve : undefined}
-          lineCurves={lineCurves}
-          now={shownNow}
-          onSelectZone={selectZone}
-          meter={<MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />}
-        />
-      ) : sideTab === 'simulate' ? (
-        <SimulatePanel
-          now={now}
-          snapshot={snapshot}
-          sim={sim}
-          events={shownEvents}
-          demoIncidents={demoIncidents}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onDemoIncidents={setDemoIncidents}
-        />
-      ) : sideTab === 'controllers' ? (
-        <ControllersPanel
-          snapshot={snapshot}
-          now={now}
-          units={activeUnits}
-          sensors={activeSensors}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          busy={busy}
-          feedback={feedback}
-          onDismissFeedback={() => setFeedback(undefined)}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onSelectZone={selectZone}
-        />
-      ) : sideTab === 'control' ? (
-        <BuildingControl
-          params={params}
-          overrides={activeOverrides}
-          occupancy={activeOccupancy}
-          log={log}
-          snapshot={snapshot}
-          now={now}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          busy={busy}
-          feedback={feedback}
-          onDismissFeedback={() => setFeedback(undefined)}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onSelectZone={selectZone}
-        />
-      ) : sideTab === 'alarms' ? (
-        <AlarmList
-          alarms={snapshot.alarms}
-          acknowledged={acknowledged}
-          onSelectZone={selectZone}
-          onAcknowledge={(k) => setAcknowledged((s) => new Set(s).add(k))}
-          onAcknowledgeAll={() => setAcknowledged(new Set(snapshot.alarms.map(alarmKey)))}
-        />
-      ) : (
-        <MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />
-      )}
+      <SideTabs
+        idPrefix={sideId}
+        width={docked ? sidebarWidth - 26 : Math.min(380, canvasWidth - 16) - 66}
+        active={sideTab}
+        onChange={setSideTab}
+        onClose={docked ? undefined : () => setOverlayOpen(false)}
+        items={[
+          { key: 'overview', label: 'Resumen', icon: 'apps' },
+          {
+            key: 'alarms',
+            label: 'Alarmas',
+            icon: 'bell',
+            count: snapshot.alarms.length,
+            countLabel: `${snapshot.alarms.length} alarmas activas`,
+            tone: snapshot.alarms.some((a) => a.level === 'crit')
+              ? 'error'
+              : snapshot.alarms.some((a) => a.level === 'warn')
+                ? 'warning'
+                : 'neutral',
+          },
+          {
+            key: 'control',
+            label: 'Control',
+            icon: 'sliders-v-alt',
+            count: manual.size,
+            countLabel: `${manual.size} zonas en manual`,
+          },
+          {
+            key: 'controllers',
+            label: 'Controladores',
+            icon: 'cog',
+            count: nControllers,
+            countLabel: `${nControllers} controladores ajustados`,
+          },
+          {
+            key: 'simulate',
+            label: 'Simular',
+            icon: 'flask',
+            count: activeEventCount,
+            countLabel: `${activeEventCount} simulaciones en curso`,
+            tone: activeEventCount ? 'warning' : 'neutral',
+          },
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id={panelId(sideId, sideTab)}
+        aria-labelledby={tabId(sideId, sideTab)}
+        className={styles.sidePanel}
+      >
+        {sideTab === 'overview' ? (
+          <OverviewPanel
+            snapshot={snapshot}
+            statuses={statuses}
+            statusColors={statusColors}
+            limitKw={params.limitKw}
+            dayCurve={dayCurve}
+            paidCurve={pvVisible ? paidCurve : undefined}
+            pvCurve={pvVisible ? pvCurve : undefined}
+            lineCurves={lineCurves}
+            now={shownNow}
+            onSelectZone={selectZone}
+            meter={<MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />}
+          />
+        ) : sideTab === 'simulate' ? (
+          <SimulatePanel
+            now={now}
+            snapshot={snapshot}
+            sim={sim}
+            events={shownEvents}
+            demoIncidents={demoIncidents}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onDemoIncidents={setDemoIncidents}
+          />
+        ) : sideTab === 'controllers' ? (
+          <ControllersPanel
+            snapshot={snapshot}
+            now={now}
+            units={activeUnits}
+            sensors={activeSensors}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            busy={busy}
+            feedback={feedback}
+            onDismissFeedback={() => setFeedback(undefined)}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onSelectZone={selectZone}
+          />
+        ) : sideTab === 'control' ? (
+          <BuildingControl
+            params={params}
+            overrides={activeOverrides}
+            occupancy={activeOccupancy}
+            log={log}
+            snapshot={snapshot}
+            now={now}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            busy={busy}
+            feedback={feedback}
+            onDismissFeedback={() => setFeedback(undefined)}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onSelectZone={selectZone}
+          />
+        ) : sideTab === 'alarms' ? (
+          <AlarmList
+            alarms={snapshot.alarms}
+            acknowledged={acknowledged}
+            onSelectZone={selectZone}
+            onAcknowledge={(k) => setAcknowledged((s) => new Set(s).add(k))}
+            onAcknowledgeAll={() => setAcknowledged(new Set(snapshot.alarms.map(alarmKey)))}
+          />
+        ) : (
+          <MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />
+        )}
+      </div>
     </div>
   );
 
@@ -1228,16 +1254,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
                 />
               )}
             </div>
-            {!docked && (selected || overlayOpen) && (
-              <aside className={styles.overlay}>
-                {!selected && (
-                  <div className={styles.overlayClose}>
-                    <IconButton name="times" tooltip="Cerrar" onClick={() => setOverlayOpen(false)} />
-                  </div>
-                )}
-                {sidebar}
-              </aside>
-            )}
+            {!docked && (selected || overlayOpen) && <aside className={styles.overlay}>{sidebar}</aside>}
             {unitHover && (
               <VrfTooltip
                 unit={VRF_UNITS.find((u) => u.id === unitHover.id)!}
@@ -1397,42 +1414,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
     box-shadow: ${theme.shadows.z3};
     z-index: 3;
   `,
-  overlayClose: css`
-    position: absolute;
-    top: ${theme.spacing(1)};
-    right: ${theme.spacing(1)};
-  `,
   sideContent: css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing(1)};
   `,
-  sideTabs: css`
-    margin: ${theme.spacing(-0.5, -1.5, 0)};
-    padding: ${theme.spacing(0, 1)};
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    & [role='tablist'] {
-      flex-wrap: nowrap;
-    }
-    & [role='tablist'] {
-      gap: ${theme.spacing(0.5)};
-    }
-    & [role='tablist'] > div {
-      margin: 0;
-      padding: 0;
-    }
-    & [role='tab'] {
-      padding: ${theme.spacing(0, 0.75)};
-      font-size: ${theme.typography.bodySmall.fontSize};
-      white-space: nowrap;
-    }
-  `,
-  sideTabsNarrow: css`
-    & [role='tab'] {
-      padding: ${theme.spacing(0, 0.5)};
-      font-size: 11.5px;
-    }
+  sidePanel: css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing(1)};
+    min-width: 0;
   `,
 });
