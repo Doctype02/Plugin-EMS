@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0
+
+- Modo «Gráfica», barras: una serie «Demanda máx…» ya no es un grupo de barras más; se dibuja como línea de referencia
+  discontinua (un escalón por grupo) con su máximo rotulado, aparece en el cuadro emergente y en la leyenda. La usa
+  «Consumo del edificio en el año», que pasa a barras por mes.
+
 ## 1.15.1
 
 - Planta y UPS en kVA, fechas simulables del 01/01/2011 al 31/12/2027 y la demostración como fuente de los datos

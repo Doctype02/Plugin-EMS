@@ -6,8 +6,9 @@
  * Datos (cualquier consulta): un campo de tiempo o de texto (eje x) y campos numéricos (series).
  *  - «Grupo · Parte»   → barras apiladas por grupo (p. ej. «Línea base · HVAC», «Con EMS · HVAC»).
  *  - «Serie [etiqueta]» → texto que se escribe dentro de la barra (o del grupo) «Serie».
- *  - En líneas, «Demanda máx…» es una línea de referencia discontinua, y las series con «pronóstico» o «base» van
- *    discontinuas; «Consumo real», «Paneles» e «Irradiación» llevan relleno suave.
+ *  - «Demanda máx…» es una línea de referencia discontinua (en barras, un escalón que pasa por cada grupo); en
+ *    líneas, las series con «pronóstico» o «base» van discontinuas y «Consumo real», «Paneles» e «Irradiación»
+ *    llevan relleno suave.
  * Con `now` (hora simulada) se marca el instante y se sombrea lo que aún es pronóstico.
  */
 import React, { useMemo, useState } from 'react';
@@ -216,7 +217,11 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
     return <div className={styles.empty}>Sin datos</div>;
   }
   const visible = (s: Series) => !hidden.has(s.name) && !hidden.has(s.name.split(' · ')[1] ?? '');
-  const series = data.series.filter(visible);
+  const isRef = (s: Series) => /^demanda m/i.test(s.name);
+  // en barras, la demanda máxima no es una barra más: se dibuja como línea de referencia sobre los grupos
+  const refs = bars ? data.series.filter((s) => isRef(s) && visible(s)) : [];
+  const series = data.series.filter((s) => visible(s) && !(bars && isRef(s)));
+  const barSeries = bars ? data.series.filter((s) => !isRef(s)) : data.series;
 
   // grupos de barras: «Grupo · Parte» se apila dentro del grupo
   const groups: Array<{ name: string; parts: Series[] }> = [];
@@ -229,9 +234,9 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
     }
     grp.parts.push(part ? { ...s, name: part } : s);
   }
-  const allParts = [...new Set(data.series.map((s) => s.name.split(' · ')[1]).filter(Boolean) as string[])];
+  const allParts = [...new Set(barSeries.map((s) => s.name.split(' · ')[1]).filter(Boolean) as string[])];
   const stacked = allParts.length > 0;
-  const groupNames = [...new Set(data.series.map((s) => s.name.split(' · ')[0]))];
+  const groupNames = [...new Set(barSeries.map((s) => s.name.split(' · ')[0]))];
 
   const legendH = 26;
   const pad = { l: 52, r: 14, t: 22, b: 24 };
@@ -249,6 +254,9 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
           g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0)
         );
       }
+    }
+    for (const s of refs) {
+      s.points.forEach((v) => (yMax = Math.max(yMax, v)));
     }
   } else {
     for (const s of series) {
@@ -321,6 +329,12 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
           tipRows.push({ name: '   energía consumida', color: 'transparent', value: lbl, energy: true });
         }
       }
+      refs.forEach((s, si) => {
+        const v = s.points.get(x);
+        if (v !== undefined) {
+          tipRows.push({ name: s.name, color: colorFor(s.name, si), value: v });
+        }
+      });
     } else {
       tipRows = series
         .map((s, si) => ({ name: s.name, color: colorFor(s.name, si), value: s.points.get(x) ?? NaN }))
@@ -412,6 +426,34 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                   </g>
                 );
               });
+            })}
+
+          {bars &&
+            refs.map((s, si) => {
+              // escalón: cada valor cubre el ancho de su grupo de barras
+              const slot = iw / n;
+              const segs: string[] = [];
+              let lastY = 0;
+              xs.forEach((x, i) => {
+                const v = s.points.get(x);
+                if (v !== undefined) {
+                  lastY = sy(v);
+                  segs.push(`M${(pad.l + i * slot).toFixed(1)},${lastY.toFixed(1)}h${slot.toFixed(1)}`);
+                }
+              });
+              if (!segs.length) {
+                return null;
+              }
+              const c = colorFor(s.name, si);
+              const vals = [...s.points.values()];
+              return (
+                <g key={s.name}>
+                  <path d={segs.join('')} fill="none" stroke={c} strokeWidth={1.8} strokeDasharray="8 5" />
+                  <text x={W - pad.r - 2} y={lastY - 4} textAnchor="end" fontSize={11} fill={c}>
+                    máx {fmt(Math.max(...vals), dec)} {unit}
+                  </text>
+                </g>
+              );
             })}
 
           {!bars &&
@@ -604,18 +646,20 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               {name}
             </button>
           ))}
-        {(bars && stacked ? allParts : bars ? [] : data.series.map((s) => s.name)).map((name, i) => (
-          <button
-            key={name}
-            type="button"
-            className={styles.legendItem}
-            style={{ opacity: hidden.has(name) ? 0.4 : 1 }}
-            onClick={() => toggle(name)}
-            title="Mostrar u ocultar"
-          >
-            <i style={{ background: colorFor(name, i), height: bars ? 9 : 3 }} /> {name}
-          </button>
-        ))}
+        {(bars && stacked ? allParts : bars ? [] : data.series.map((s) => s.name))
+          .concat(bars ? data.series.filter(isRef).map((s) => s.name) : [])
+          .map((name, i) => (
+            <button
+              key={name}
+              type="button"
+              className={styles.legendItem}
+              style={{ opacity: hidden.has(name) ? 0.4 : 1 }}
+              onClick={() => toggle(name)}
+              title="Mostrar u ocultar"
+            >
+              <i style={{ background: colorFor(name, i), height: bars && !/^demanda m/i.test(name) ? 9 : 3 }} /> {name}
+            </button>
+          ))}
       </div>
     </div>
   );

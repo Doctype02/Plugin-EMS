@@ -75,6 +75,11 @@ El edificio 3D muestra el **consumo total** del edificio. Para lo que se paga (e
 facturable y resultados) se resta lo que producen los paneles solares: consumo − FV = importación de red, que es
 lo que mide el medidor general de la acometida («Balance energético de hoy» muestra la resta).
 
+**Rango de tiempo.** Las gráficas de «Tiempo real» y de «Año 2026» (Resultados) siguen el selector de tiempo de
+Grafana: en «Hoy», Tiempo real muestra el día del Edificio 3D; con otro rango (p. ej. una semana de 2015), ese rango.
+En Resultados, el rango predeterminado muestra el año 2026 por meses y cualquier otro rango lo acota. Convención para
+gráficas nuevas: [docs/RANGO_DE_TIEMPO.md](docs/RANGO_DE_TIEMPO.md).
+
 ### Capturas
 
 | Tiempo real: consumo en escalones, las tres fuentes y las 3 líneas | Respaldo: planta, combustible, UPS y ficha de diseño |
