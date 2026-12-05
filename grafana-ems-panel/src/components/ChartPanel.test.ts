@@ -22,10 +22,12 @@ describe('gráficas del EMS', () => {
 });
 
 describe('marcas del eje de tiempo', () => {
-  it('cada 3 h en un día y cada mes en un año (hora de Panamá)', () => {
+  it('el paso más fino que cabe en el día y cada mes en un año (hora de Panamá)', () => {
     const d0 = Date.UTC(2026, 10, 26, 5); // 26/11 00:00 en Panamá
     const { timeTicks } = jest.requireActual('./ChartPanel');
-    expect(timeTicks(d0, d0 + 86_400_000 - 1)).toHaveLength(8);
+    expect(timeTicks(d0, d0 + 86_400_000 - 1)).toHaveLength(8); // 8 marcas: cada 3 h
+    expect(timeTicks(d0, d0 + 86_400_000 - 1, 30)).toHaveLength(24); // gráfica ancha: cada hora
+    expect(timeTicks(d0 + 8 * 3_600_000, d0 + 12 * 3_600_000, 30)).toHaveLength(25); // 4 h: cada 10 min
     const y = timeTicks(Date.UTC(2026, 0, 1, 5), Date.UTC(2026, 11, 31, 5));
     expect(y).toHaveLength(11);
   });

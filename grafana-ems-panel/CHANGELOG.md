@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.1
+
+- Eje de tiempo con el paso más fino que cabe: cada hora en el día completo y cada 30, 15, 10 o 5 min en tramos
+  cortos, con líneas guía verticales.
+- El tramo sólo se elige y se aplica en las gráficas de líneas; las de barras muestran siempre el periodo completo.
+
 ## 1.17.0
 
 - Tiempo real: arrastrar sobre una gráfica elige un tramo de horas **del día que simula el Edificio 3D** (variables

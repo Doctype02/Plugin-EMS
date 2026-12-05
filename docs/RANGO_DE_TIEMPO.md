@@ -17,6 +17,9 @@ En Tiempo real **el selector de tiempo de Grafana está oculto**: el día que se
 (el 3D puede estar en el 2 de diciembre mientras hoy es 5), y el calendario de Grafana confundía los dos. El tramo de
 horas es siempre del día simulado y se mantiene al cambiar de día en la franja «Qué se está simulando».
 
+**Las gráficas de barras no cambian con el tramo**: en Tiempo real siempre muestran el día completo (por horas) y en
+Resultados siempre el año 2026 (por meses). El tramo sólo se elige y se aplica en las gráficas de líneas.
+
 El paso se adapta a la longitud del rango para que las barras sigan legibles: horas en ≤ 3 días, días en ≤ 62 días y
 meses en rangos más largos. Los indicadores del instante de Tiempo real (Consumo, Solar, Energía hoy, Costo de hoy…)
 no cambian con el tramo.

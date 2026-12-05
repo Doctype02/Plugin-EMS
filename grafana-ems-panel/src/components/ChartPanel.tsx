@@ -142,7 +142,7 @@ const fmt = (v: number, d = 0) => v.toLocaleString('es-PA', { minimumFractionDig
 function timeLabel(t: number, span: number): string {
   const l = new Date(t - OFF);
   if (span <= 2.5 * 86_400_000) {
-    return `${String(l.getUTCHours()).padStart(2, '0')}:${String(l.getUTCMinutes()).padStart(2, '0')}`;
+    return `${l.getUTCHours()}:${String(l.getUTCMinutes()).padStart(2, '0')}`;
   }
   if (span <= 70 * 86_400_000) {
     return `${l.getUTCDate()}/${l.getUTCMonth() + 1}`;
@@ -167,12 +167,13 @@ function tooltipTitle(x: string | number, span: number, time: boolean, bars: boo
 }
 
 /** Marcas del eje de tiempo repartidas por tiempo (no por puntos): cada 3 h en un día, semanas o meses. */
-export function timeTicks(t0: number, t1: number): number[] {
+export function timeTicks(t0: number, t1: number, maxTicks = 8): number[] {
   const span = t1 - t0;
   const out: number[] = [];
   if (span <= 2.5 * 86_400_000) {
-    // cada hora en tramos cortos (hasta 8 h), cada 3 h en un día
-    const h3 = (span <= 8 * 3_600_000 ? 1 : 3) * 3_600_000;
+    // el paso más fino que cabe: 5, 10, 15 o 30 min, o 1, 2, 3, 6 h (un día completo en una gráfica ancha: cada hora)
+    const pasos = [5, 10, 15, 30, 60, 120, 180, 360, 720].map((m) => m * 60_000);
+    const h3 = pasos.find((p) => span / p <= Math.max(maxTicks, 2)) ?? pasos[pasos.length - 1];
     for (let t = Math.ceil((t0 - OFF) / h3) * h3 + OFF; t <= t1; t += h3) {
       out.push(t);
     }
@@ -299,7 +300,8 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
   const every = Math.max(1, Math.ceil(n / Math.max(4, Math.floor(iw / (bars ? 34 : 60)))));
   const xLabel = (i: number) => (time ? timeLabel(Number(xs[i]), span) : String(xs[i]));
 
-  const canSelect = time && !!onSelectRange && n > 1;
+  // el tramo sólo se elige en las gráficas de líneas; las de barras muestran siempre el periodo completo
+  const canSelect = time && !bars && !!onSelectRange && n > 1;
   const pxOf = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return ((e.clientX - r.left) / r.width) * W;
@@ -422,10 +424,13 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
             <rect x={nowX} y={pad.t} width={Math.max(0, W - pad.r - nowX)} height={ih} fill={ink} opacity={0.045} />
           )}
           {!bars && time
-            ? timeTicks(tMin, tMax).map((t) => (
-                <text key={t} x={sxT(t)} y={H - 7} textAnchor="middle" fontSize={11} fill={ink2}>
-                  {timeLabel(t, span)}
-                </text>
+            ? timeTicks(tMin, tMax, Math.floor(iw / 30)).map((t) => (
+                <g key={t}>
+                  <line x1={sxT(t)} x2={sxT(t)} y1={pad.t} y2={pad.t + ih} stroke={grid} strokeOpacity={0.6} />
+                  <text x={sxT(t)} y={H - 7} textAnchor="middle" fontSize={11} fill={ink2}>
+                    {timeLabel(t, span)}
+                  </text>
+                </g>
               ))
             : xs.map((_, i) =>
                 i % every === 0 ? (
@@ -660,7 +665,7 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
             />
           )}
         </svg>
-        {onResetRange && (
+        {onResetRange && !bars && (
           <button type="button" className={styles.reset} onClick={onResetRange} data-testid="ems-chart-reset">
             Ver todo
           </button>
