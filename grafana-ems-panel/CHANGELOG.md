@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+
+- «Consumo del edificio en el año» con los datos de cada hora, sin promediar; la leyenda da la energía de cada línea
+  en el tramo visible (kWh) en vez del promedio.
+
 ## 1.18.0
 
 - Modo «Gráfica», opción «Promedios en la leyenda y banda de ahorro»: la leyenda muestra el promedio de cada línea en

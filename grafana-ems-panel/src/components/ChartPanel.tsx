@@ -25,7 +25,7 @@ export interface ChartOptions {
   labelUnit?: string;
   /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
   monthlyMax?: boolean;
-  /** Líneas: promedio de cada serie en la leyenda y banda de ahorro entre la línea base y «Con EMS». */
+  /** Líneas: energía (o promedio, si no es potencia) de cada serie en la leyenda y banda de ahorro (línea base frente a «Consumo real»). */
   summary?: boolean;
 }
 
@@ -357,11 +357,15 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
 
   const baseS = series.find((x) => /base/i.test(x.name));
   const emsS = series.find((x) => /^(con ems|consumo real)$/i.test(x.name.trim()));
+  // energía de cada línea en el tramo visible: potencia (kW) × horas, con el paso real de los datos
+  const pasoH = time && n > 1 ? span / (n - 1) / 3_600_000 : 1;
+  const energiaUnidad = unit === 'kW' ? 'kWh' : unit;
   const media = (name: string) => {
     const ser = data.series.find((x) => x.name === name);
-    return ser ? meanOf(ser.points) : undefined;
+    const m = ser ? meanOf(ser.points) : undefined;
+    return m === undefined || !ser ? undefined : unit === 'kW' ? m * ser.points.size * pasoH : m;
   };
-  const mBase = baseS ? meanOf(baseS.points) : undefined;
+  const mBase = baseS ? media(baseS.name) : undefined;
   const ink = theme.colors.text.primary;
   const ink2 = theme.colors.text.secondary;
   const grid = theme.colors.border.weak;
@@ -781,7 +785,7 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               {!bars && options.summary && media(name) !== undefined && (
                 <b className={styles.legendValue}>
                   {' '}
-                  {fmt(media(name)!, dec)} {unit}
+                  {fmt(media(name)!, 0)} {energiaUnidad}
                   {/^(con ems|consumo real)$/i.test(name.trim()) && mBase
                     ? ` (${fmt(((media(name)! - mBase) / mBase) * 100, 0)} %)`
                     : ''}
