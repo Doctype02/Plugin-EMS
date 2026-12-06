@@ -432,7 +432,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "currencyUSD"
+                    "value": "suffix: USD"
                   },
                   {
                     "id": "color",
@@ -451,7 +451,7 @@
                 "properties": [
                   {
                     "id": "unit",
-                    "value": "kwatth"
+                    "value": "suffix: kWh"
                   }
                 ]
               }
