@@ -82,25 +82,6 @@ function solidBox(b: ReturnType<typeof rbox>, color: string, key: string, top?: 
   );
 }
 
-/** Auto estilizado a lo largo de x' (carrocería, cabina con vidrios, sombra). */
-function car(x: number, y: number, color: string, cfg: IsoConfig, M: Materials, key: string) {
-  const L = 4.4;
-  const Wd = 1.8;
-  const glass = M.dark ? '#22303f' : '#5d7389';
-  const body = rbox(x, y, x + L, y + Wd, 0.25, 0.95, cfg);
-  const cab = rbox(x + 1.1, y + 0.12, x + 3.3, y + Wd - 0.12, 0.95, 1.45, cfg);
-  const sh = rbox(x - 0.1, y - 0.1, x + L + 0.5, y + Wd + 0.3, 0, 0, cfg);
-  return (
-    <g key={key}>
-      <path d={path(sh.top)} fill="#000" opacity={M.shadowOpacity * 0.9} />
-      {solidBox(body, color, 'b', lit(color, 1.12))}
-      <path d={path(cab.front)} fill={glass} />
-      <path d={path(cab.side)} fill={lit(glass, 0.85)} />
-      <path d={path(cab.top)} fill={lit(color, 1.05)} />
-    </g>
-  );
-}
-
 /** Farola: poste, brazo y luminaria (encendida de noche con su halo en el suelo). */
 function lamp(x: number, y: number, cfg: IsoConfig, M: Materials, night: boolean, idPrefix: string, key: string) {
   const s = cfg.scale;
@@ -230,11 +211,8 @@ export const SiteGround: React.FC<SiteProps> = ({ cfg, M, idPrefix, height, nigh
         strokeWidth={1}
         vectorEffect="non-scaling-stroke"
       />
-      {/* farolas junto a la acera de la calle y autos estacionados / en la vía */}
+      {/* farolas junto a la acera de la calle */}
       {[-28, -18, -8].map((x, i) => lamp(x, roadY0 + 0.6, cfg, M, night, idPrefix, `lp${i}`))}
-      {car(-17, roadY1 + 1.2, M.dark ? '#8e1f2a' : '#b8323e', cfg, M, 'car1')}
-      {car(-10, roadY0 - 3.2, M.dark ? '#c9ccd1' : '#e7e9ec', cfg, M, 'car2')}
-      {car(-26, roadY0 - 3.1, M.dark ? '#2f4f7a' : '#3e6aa5', cfg, M, 'car3')}
       {/* sombra proyectada del volumen (suave) */}
       <path
         d={path(shadow)}
