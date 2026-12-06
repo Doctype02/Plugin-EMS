@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.19.1
+
+- Fachada con parasoles verticales de aluminio, marquesina en el acceso de la planta baja, farolas (encendidas de
+  noche) junto a la calle.
+- Gráficas del panel lateral con aspecto más profesional (mismos datos): áreas con degradado (también la FV), escala
+  con pasos redondos, rejilla fina, punto del valor actual y rótulo «ahora», zona del resto del día atenuada y rótulo
+  del límite en píldora. «Fuentes de energía» con íconos por fuente, esquinas redondeadas, fondo tintado en las
+  activas y pulsos que muestran el sentido del flujo (se detienen con «reducir movimiento»).
+
 ## 1.19.0
 
 - Gemelo digital más realista (sin cambiar datos ni simulación):

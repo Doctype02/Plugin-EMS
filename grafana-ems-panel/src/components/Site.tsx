@@ -10,7 +10,7 @@
 import React from 'react';
 import { BUILDING } from 'building/model';
 import { IsoConfig, Pt, path, project } from 'building/iso';
-import { Materials, lit } from 'building/materials';
+import { Materials, faceColor, lit } from 'building/materials';
 
 /** Dirección de la sombra en el plano rotado (m de desplazamiento por m de altura). Luz desde la izquierda. */
 export const SHADOW_DIR = { x: 0.62, y: 0.3 };
@@ -60,6 +60,72 @@ export function castShadow(x0: number, y0: number, x1: number, y1: number, h: nu
   }
   return hull(pts);
 }
+
+/** Caja en el plano rotado: caras superior, frontal (y' mínimo) y lateral (x' máximo) en pantalla. */
+function rbox(x0: number, y0: number, x1: number, y1: number, z0: number, z1: number, cfg: IsoConfig) {
+  const P = (x: number, y: number, z: number) => project(x, y, z, cfg.scale);
+  return {
+    top: [P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1)],
+    front: [P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)],
+    side: [P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)],
+  };
+}
+
+/** Caja sólida con la luz de la escena. */
+function solidBox(b: ReturnType<typeof rbox>, color: string, key: string, top?: string) {
+  return (
+    <g key={key}>
+      <path d={path(b.front)} fill={faceColor(color, 'front')} />
+      <path d={path(b.side)} fill={faceColor(color, 'side')} />
+      <path d={path(b.top)} fill={top ?? color} />
+    </g>
+  );
+}
+
+/** Farola: poste, brazo y luminaria (encendida de noche con su halo en el suelo). */
+function lamp(x: number, y: number, cfg: IsoConfig, M: Materials, night: boolean, idPrefix: string, key: string) {
+  const s = cfg.scale;
+  const base = project(x, y, 0, s);
+  const top = project(x, y, 5, s);
+  const head = project(x + 0.9, y, 4.9, s);
+  const pole = M.dark ? '#7b828b' : '#6b727b';
+  const pool = project(x + 0.9, y, 0, s);
+  return (
+    <g key={key}>
+      {night && (
+        <ellipse cx={pool.x} cy={pool.y} rx={s * 3} ry={s * 1.5} fill={`url(#${idPrefix}-glow)`} opacity={0.8} />
+      )}
+      <path
+        d={`M${base.x},${base.y}L${top.x},${top.y}L${head.x},${head.y}`}
+        fill="none"
+        stroke={pole}
+        strokeWidth={s * 0.12}
+        strokeLinejoin="round"
+      />
+      <ellipse cx={head.x} cy={head.y + s * 0.08} rx={s * 0.35} ry={s * 0.16} fill={night ? '#ffe9a8' : pole} />
+    </g>
+  );
+}
+
+/**
+ * Marquesina del acceso principal en la fachada frontal de la planta baja: losa delgada de vidrio y acero
+ * sobre dos columnas, frente al camino de entrada.
+ */
+export const Canopy: React.FC<{ cfg: IsoConfig; M: Materials; night: boolean }> = ({ cfg, M, night }) => {
+  const y0 = -HD - 2.4;
+  const y1 = -HD;
+  const steel = M.dark ? '#9aa1aa' : '#d9dcdf';
+  const slab = rbox(-3.2, y0, 3.2, y1, 2.55, 2.75, cfg);
+  const cols = [-2.8, 2.6].map((x) => rbox(x, y0 + 0.3, x + 0.18, y0 + 0.48, 0, 2.55, cfg));
+  const glow = night ? rbox(-3, y0 + 0.2, 3, y1, 2.548, 2.55, cfg) : undefined;
+  return (
+    <g pointerEvents="none" data-testid="ems-canopy">
+      {cols.map((c, i) => solidBox(c, steel, `col${i}`))}
+      {solidBox(slab, steel, 'slab', lit(steel, 1.08))}
+      {glow && <path d={path(glow.front)} fill="#ffe9a8" opacity={0.6} />}
+    </g>
+  );
+};
 
 interface Tree {
   x: number;
@@ -145,6 +211,8 @@ export const SiteGround: React.FC<SiteProps> = ({ cfg, M, idPrefix, height, nigh
         strokeWidth={1}
         vectorEffect="non-scaling-stroke"
       />
+      {/* farolas junto a la acera de la calle */}
+      {[-28, -18, -8].map((x, i) => lamp(x, roadY0 + 0.6, cfg, M, night, idPrefix, `lp${i}`))}
       {/* sombra proyectada del volumen (suave) */}
       <path
         d={path(shadow)}

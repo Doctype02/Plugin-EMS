@@ -28,7 +28,7 @@ import { Rooftop } from './Rooftop';
 import { SLAB, ZoneInterior, tagAnchor } from './ZoneInterior';
 import { SceneDefs, ZoneChip, chipSize, faceQuad, onFace, segments } from './IsoPrimitives';
 import { mo, useMotion } from './motion';
-import { SiteDefs, SiteGround, Trees } from './Site';
+import { Canopy, SiteDefs, SiteGround, Trees } from './Site';
 
 interface Props {
   idPrefix: string;
@@ -293,6 +293,13 @@ export const Building3D: React.FC<Props> = ({
     };
   })();
 
+  // proyección hacia afuera de los parasoles (0.45 m) en pantalla: frente = −y', costado = +x' (plano rotado)
+  const finK = 0.45 * cfg.scale;
+  const finOut = {
+    front: { x: -finK * Math.cos(Math.PI / 6), y: finK * 0.5 },
+    side: { x: finK * Math.cos(Math.PI / 6), y: finK * 0.5 },
+  };
+
   /** Equipo PTAC en la fachada (vista exterior): caja con rejilla en el tercio izquierdo del muro. */
   const ptacOn = (q: Pt[], on: boolean) => {
     const body = faceQuad(q, 0.1, 0.26, 0.08, 0.3);
@@ -382,6 +389,24 @@ export const Building3D: React.FC<Props> = ({
                     />
                   )}
                   <path d={segments(mull)} stroke={M.mullion} strokeWidth={0.7} pointerEvents="none" />
+                  {/* parasoles verticales de aluminio (clima tropical), uno cada dos módulos */}
+                  {Array.from({ length: n + 1 }, (_, i) => i)
+                    .filter((i) => i % 2 === 0)
+                    .map((i) => {
+                      const a = onFace(q, i / n, 0.02);
+                      const b = onFace(q, i / n, 1);
+                      const o = side.facing === 'front' ? finOut.front : finOut.side;
+                      return (
+                        <path
+                          key={`fin${i}`}
+                          d={path([a, { x: a.x + o.x, y: a.y + o.y }, { x: b.x + o.x, y: b.y + o.y }, b])}
+                          fill={side.facing === 'front' ? lit(M.slabBand, 0.92) : lit(M.slabBand, 1.02)}
+                          stroke={lit(M.slabBand, 0.7)}
+                          strokeWidth={0.3}
+                          pointerEvents="none"
+                        />
+                      );
+                    })}
                   <path
                     d={segments([[onFace(q, 0, GL1), onFace(q, 1, GL1)]])}
                     stroke={lit(M.mullion, 1.6)}
@@ -895,6 +920,8 @@ export const Building3D: React.FC<Props> = ({
             })}
         </g>
       ))}
+
+      {mode === 'building' && <Canopy cfg={cfg} M={M} night={night} />}
 
       {riser && (
         <g
