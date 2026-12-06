@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.3
+
+- «Consumo del edificio en el año» por día (kWh/día, en tramos de 3 días o menos por hora) y marcas diarias en el eje
+  al ver una semana.
+
 ## 1.18.2
 
 - Pestaña «Simular»: se quita el evento «Puerta o ventana abierta» (y su alarma `PUERTA_ABIERTA`) del panel, de la
