@@ -18,6 +18,16 @@ def serie_fv(m: pd.DataFrame, cfg: dict) -> pd.Series:
     return m["irr_wm2"].map(lambda g: potencia_fv_kw(cfg, g)) * ok
 
 
+def intervalos_15(m: pd.DataFrame, p_fv: pd.Series) -> pd.DataFrame:
+    """Medición estándar en intervalos de 15 minutos (como el medidor de la distribuidora): promedio de 15 min del
+    consumo y de los paneles; la red y el excedente se calculan sobre esos promedios. Energía = kW × 15/60 h."""
+    q = pd.DataFrame({"total": m["p_total_kw"], "fv": p_fv, "precio": m["precio_usd_kwh"]}).resample("15min").mean()
+    q = q.dropna(subset=["total"])
+    red = q["total"] - q["fv"]
+    q["imp"], q["exp"] = red.clip(lower=0), (-red).clip(lower=0)
+    return q
+
+
 def energeticos(res, cfg: dict, fv: bool | None = None) -> dict:
     """KPIs de una simulación. fv=True: variante con paneles; la energía, el costo y la demanda son los de
     la acometida (importación neta) y la energía inyectada se valora a precio_excedente_usd_kwh."""
@@ -26,13 +36,14 @@ def energeticos(res, cfg: dict, fv: bool | None = None) -> dict:
         fv = "p_fv_kw" in m
     paso_h = cfg["edificio"]["paso_min"] / 60
     p_fv = serie_fv(m, cfg) if fv and cfg.get("fv") else pd.Series(0.0, index=m.index)
-    red = m["p_total_kw"] - p_fv
-    imp, exp_ = red.clip(lower=0), (-red).clip(lower=0)
-    n15 = max(int(round(15 / cfg["edificio"]["paso_min"])), 1)
-    dem15 = imp.rolling(n15, min_periods=1).mean()
-    e = float(imp.sum() * paso_h)
-    costo_e = float((imp * m["precio_usd_kwh"]).sum() * paso_h
-                    - exp_.sum() * paso_h * cfg["tarifa"].get("precio_excedente_usd_kwh", 0.0))
+    imp_inst = (m["p_total_kw"] - p_fv).clip(lower=0)   # potencia instantánea (pico de cada paso)
+    # energía, costo y demanda con el estándar de 15 min (medidor y paneles)
+    q = intervalos_15(m, p_fv)
+    imp, exp_, h15 = q["imp"], q["exp"], 0.25
+    dem15 = imp
+    e = float(imp.sum() * h15)
+    costo_e = float((imp * q["precio"]).sum() * h15
+                    - exp_.sum() * h15 * cfg["tarifa"].get("precio_excedente_usd_kwh", 0.0))
     dias = len(m) * paso_h / 24
     occ = z[z["ocupado"] & ~z["critica"]]
     t = occ["temp_real_c"]
@@ -47,8 +58,8 @@ def energeticos(res, cfg: dict, fv: bool | None = None) -> dict:
         "energia_dia_kwh": e / dias,
         "consumo_kwh": float(m["p_total_kw"].sum() * paso_h),
         "e_fv_kwh": float(p_fv.sum() * paso_h),
-        "e_inyectada_kwh": float(exp_.sum() * paso_h),
-        "pico_kw": float(imp.max()),
+        "e_inyectada_kwh": float(exp_.sum() * h15),
+        "pico_kw": float(imp_inst.max()),
         "demanda_max_15min_kw": float(dem15.max()),
         "p_media_kw": float(imp.mean()),
         "factor_carga": float(imp.mean() / max(dem15.max(), 1e-6)),

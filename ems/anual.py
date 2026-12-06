@@ -13,44 +13,44 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .kpi import serie_fv
+from .kpi import intervalos_15, serie_fv
 from .simulacion import simular
 
 ESCENARIOS = {"base": "baseline", "ems": "reglas_dr"}
 
 
 def horario(cfg: dict, controlador: str, anio: int = 2026, dias: float | None = None) -> pd.DataFrame:
-    """Simula el año (o `dias`) y lo resume por hora (kW medios, kWh, costo, CO₂, demanda máxima de 15 min)."""
+    """Simula el año (o `dias`) en intervalos estándar de 15 min (medidor y paneles) y lo resume por hora (kW medios,
+    kWh = suma de los 4 intervalos × 15/60, costo, CO₂ y demanda máxima de 15 min)."""
     dias = dias or (366 if pd.Timestamp(f"{anio}-12-31").dayofyear == 366 else 365)
     r = simular(cfg, controlador, dias=dias, inicio=f"{anio}-01-01 00:00")
     m = r.medidor.copy()
-    paso_h = cfg["edificio"]["paso_min"] / 60
     fv = serie_fv(m, cfg) if cfg.get("fv") else pd.Series(0.0, index=m.index)
-    red = m["p_total_kw"] - fv
-    imp, exp_ = red.clip(lower=0), (-red).clip(lower=0)
-    n15 = max(int(round(15 / cfg["edificio"]["paso_min"])), 1)
-    dem15 = imp.rolling(n15, min_periods=1).mean()
+    # estándar de medición: intervalos de 15 min para el medidor y los paneles (kpi.intervalos_15)
+    q = intervalos_15(m, fv)
+    c = m[["p_hvac_kw", "p_luces_kw", "p_equipos_kw", "p_fija_kw", "irr_wm2", "t_ext_c"]].resample("15min").mean().loc[q.index]
+    h15 = 0.25
     tar = cfg["tarifa"]
     df = pd.DataFrame({
-        "p_total_kw": m["p_total_kw"],
-        "p_red_kw": imp,
-        "p_fv_kw": fv,
-        "p_hvac_kw": m["p_hvac_kw"],
-        "p_luces_kw": m["p_luces_kw"],
-        "p_equipos_kw": m["p_equipos_kw"] + m["p_fija_kw"],
-        "e_kwh": m["p_total_kw"] * paso_h,
-        "e_red_kwh": imp * paso_h,
-        "e_fv_kwh": fv * paso_h,
-        "e_hvac_kwh": m["p_hvac_kw"] * paso_h,
-        "e_luces_kwh": m["p_luces_kw"] * paso_h,
-        "e_equipos_kwh": (m["p_equipos_kw"] + m["p_fija_kw"]) * paso_h,
+        "p_total_kw": q["total"],
+        "p_red_kw": q["imp"],
+        "p_fv_kw": q["fv"],
+        "p_hvac_kw": c["p_hvac_kw"],
+        "p_luces_kw": c["p_luces_kw"],
+        "p_equipos_kw": c["p_equipos_kw"] + c["p_fija_kw"],
+        "e_kwh": q["total"] * h15,
+        "e_red_kwh": q["imp"] * h15,
+        "e_fv_kwh": q["fv"] * h15,
+        "e_hvac_kwh": c["p_hvac_kw"] * h15,
+        "e_luces_kwh": c["p_luces_kw"] * h15,
+        "e_equipos_kwh": (c["p_equipos_kw"] + c["p_fija_kw"]) * h15,
         # costo de la energía comprada (los excedentes se acreditan) y CO₂ de la energía comprada
-        "costo_energia_usd": (imp * m["precio_usd_kwh"] - exp_ * tar.get("precio_excedente_usd_kwh", 0.0)) * paso_h,
-        "co2_kg": imp * paso_h * tar["factor_co2_kg_kwh"],
-        "dem15_kw": dem15,
-        "irr_wm2": m["irr_wm2"],
-        "t_ext_c": m["t_ext_c"],
-    }, index=m.index)
+        "costo_energia_usd": (q["imp"] * q["precio"] - q["exp"] * tar.get("precio_excedente_usd_kwh", 0.0)) * h15,
+        "co2_kg": q["imp"] * h15 * tar["factor_co2_kg_kwh"],
+        "dem15_kw": q["imp"],   # demanda de 15 min = el promedio del intervalo
+        "irr_wm2": c["irr_wm2"],
+        "t_ext_c": c["t_ext_c"],
+    }, index=q.index)
     agg = {c: ("mean" if c.startswith(("p_", "irr", "t_")) else "max" if c == "dem15_kw" else "sum") for c in df}
     return df.resample("1h").agg(agg)
 
