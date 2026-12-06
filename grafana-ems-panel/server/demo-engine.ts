@@ -414,32 +414,40 @@ export function referenceLines(t: number, opts: SimOptions): string[] {
   const d0 = dayStart(t);
   const out: string[] = [];
   const base: SimOptions = { ...opts, controller: 'baseline' };
+  // estándar de medición: intervalos de 15 min (como el medidor de la distribuidora). Cada punto es el promedio de los
+  // 3 pasos de 5 min del intervalo, para el medidor y para los paneles; la red se calcula sobre esos promedios.
   for (let k = d0; k < d0 + 86_400_000; k += 15 * MIN) {
     const ts = Math.floor(k / 1000);
     for (const [esc, o] of [
       ['sim_base', base],
       ['sim_pron', opts],
     ] as const) {
-      const m = simulate(k, o, true).meter;
-      if (m) {
-        out.push(
-          line(
-            'medidor',
-            { escenario: esc },
-            {
-              p_total_kw: m.pTotal,
-              p_red_kw: m.pPv !== undefined ? Math.max(0, m.pTotal - m.pPv) : m.pTotal,
-              p_fv_kw: m.pPv,
-              p_hvac_kw: m.pHvac,
-              p_luces_kw: m.pLights,
-              p_equipos_kw: m.pPlugs + m.pFixed,
-              precio_usd_kwh: m.price,
-              irr_wm2: m.irr,
-            },
-            ts
-          )
-        );
+      const ms = [0, 5, 10].map((dm) => simulate(k + dm * MIN, o, true).meter).filter((m) => m !== undefined);
+      if (!ms.length) {
+        continue;
       }
+      const prom = (f: (m: (typeof ms)[number]) => number | undefined) =>
+        ms.reduce((a, m) => a + (f(m) ?? 0), 0) / ms.length;
+      const conFv = ms.some((m) => m!.pPv !== undefined);
+      const total = prom((m) => m!.pTotal);
+      const fv = conFv ? prom((m) => m!.pPv) : undefined;
+      out.push(
+        line(
+          'medidor',
+          { escenario: esc },
+          {
+            p_total_kw: total,
+            p_red_kw: fv !== undefined ? Math.max(0, total - fv) : total,
+            p_fv_kw: fv,
+            p_hvac_kw: prom((m) => m!.pHvac),
+            p_luces_kw: prom((m) => m!.pLights),
+            p_equipos_kw: prom((m) => m!.pPlugs + m!.pFixed),
+            precio_usd_kwh: prom((m) => m!.price),
+            irr_wm2: prom((m) => m!.irr),
+          },
+          ts
+        )
+      );
     }
   }
   return out;
