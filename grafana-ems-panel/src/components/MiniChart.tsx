@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { GrafanaTheme2 } from '@grafana/data';
 import { css } from '@emotion/css';
 import { useStyles2 } from '@grafana/ui';
@@ -8,6 +8,8 @@ export interface ChartSeries {
   color: string;
   points: Array<[number, number]>;
   dashed?: boolean;
+  /** Relleno con degradado bajo la serie (además del área de la primera serie). */
+  fill?: boolean;
 }
 
 interface Props {
@@ -56,9 +58,10 @@ export const MiniChart: React.FC<Props> = ({
 }) => {
   const styles = useStyles2(getStyles);
   const [hoverX, setHoverX] = useState<number | undefined>(undefined);
+  const gid = useId().replace(/:/g, '');
   const W = 280;
   const H = height;
-  const pad = { l: 30, r: 8, t: 14, b: 18 };
+  const pad = { l: 30, r: 8, t: 18, b: 18 };
   const xs = series.flatMap((s) => s.points.map((p) => p[0]));
   const ys = [...series.flatMap((s) => s.points.map((p) => p[1])), ...rules.map((r) => r.y)];
   if (!xs.length) {
@@ -67,14 +70,19 @@ export const MiniChart: React.FC<Props> = ({
   const x0 = xDomain ? xDomain[0] : Math.min(...xs);
   const x1 = xDomain ? xDomain[1] : Math.max(...xs);
   const dataMin = Math.min(...ys);
-  let y0 = Math.min(0, dataMin);
-  let y1 = Math.max(...ys);
-  const span = Math.max(y1 - y0, 1);
-  y0 = dataMin >= 0 && y0 === 0 ? 0 : y0 - span * 0.08;
-  y1 += span * 0.08;
+  const dataMax = Math.max(...ys);
+  // escala con pasos «redondos» (1, 2, 2.5, 5 × 10ⁿ) y 4 divisiones: ejes legibles como en un informe
+  const rawSpan = Math.max(dataMax - Math.min(0, dataMin), 1e-6) * 1.06;
+  const mag = 10 ** Math.floor(Math.log10(rawSpan / 4));
+  const stepY = ([1, 2, 2.5, 5, 10].find((k) => k * mag * 4 >= rawSpan) ?? 10) * mag;
+  const y0 = dataMin >= 0 ? 0 : Math.floor(dataMin / stepY) * stepY;
+  const y1 = Math.max(y0 + stepY, Math.ceil((dataMax * 1.04) / stepY) * stepY);
   const sx = (x: number) => pad.l + ((x - x0) / Math.max(x1 - x0, 1e-9)) * (W - pad.l - pad.r);
   const sy = (y: number) => pad.t + (1 - (y - y0) / (y1 - y0)) * (H - pad.t - pad.b);
-  const ticks = [0, 0.5, 1].map((k) => y0 + (y1 - y0) * k);
+  const ticks: number[] = [];
+  for (let v = y0; v <= y1 + stepY * 0.01; v += stepY) {
+    ticks.push(v);
+  }
   const xt = xTicks ?? [0, 0.25, 0.5, 0.75, 1].map((k) => x0 + (x1 - x0) * k);
   // lectura al pasar el cursor: el valor de cada serie en ese instante
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -99,12 +107,28 @@ export const MiniChart: React.FC<Props> = ({
         onMouseMove={onMove}
         onMouseLeave={() => setHoverX(undefined)}
       >
-        {ticks.map((y) => (
+        <defs>
+          {series.map((s, i) => (
+            <linearGradient key={s.name} id={`${gid}-g${i}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={s.color} stopOpacity={0.38} />
+              <stop offset="100%" stopColor={s.color} stopOpacity={0.02} />
+            </linearGradient>
+          ))}
+          <filter id={`${gid}-glow`} x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation={2.2} />
+          </filter>
+        </defs>
+        {xt.map((x) => (
+          <line key={`v${x}`} x1={sx(x)} x2={sx(x)} y1={pad.t} y2={H - pad.b} className={styles.gridV} />
+        ))}
+        {ticks.map((y, i) => (
           <g key={y}>
-            <line x1={pad.l} x2={W - pad.r} y1={sy(y)} y2={sy(y)} className={styles.grid} />
-            <text x={pad.l - 3} y={sy(y) + 3} textAnchor="end" className={styles.axis}>
-              {y.toFixed(span < 5 ? 1 : 0)}
-            </text>
+            <line x1={pad.l} x2={W - pad.r} y1={sy(y)} y2={sy(y)} className={i === 0 ? styles.baseline : styles.grid} />
+            {(ticks.length <= 6 || i % 2 === 0) && (
+              <text x={pad.l - 4} y={sy(y) + 3} textAnchor="end" className={styles.axis}>
+                {y.toFixed(stepY < 1 ? 1 : 0)}
+              </text>
+            )}
           </g>
         ))}
         {xt.map((x, i) => (
@@ -129,46 +153,97 @@ export const MiniChart: React.FC<Props> = ({
               strokeDasharray="4 3"
               strokeWidth={1}
             />
-            <text x={W - pad.r - 2} y={sy(r.y) - 3} textAnchor="end" className={styles.rule} fill={r.color}>
+            <rect
+              x={W - pad.r - 4 - r.label.length * 5.1 - 6}
+              y={sy(r.y) - 13}
+              width={r.label.length * 5.1 + 8}
+              height={11}
+              rx={5.5}
+              fill={r.color}
+              opacity={0.16}
+            />
+            <text x={W - pad.r - 6} y={sy(r.y) - 4.8} textAnchor="end" className={styles.rule} fill={r.color}>
               {r.label}
             </text>
           </g>
         ))}
-        {area && series[0] && series[0].points.length > 1 && (
-          <path
-            d={`M${sx(series[0].points[0][0])},${sy(y0)}L${(step ? stepped(series[0].points) : series[0].points)
-              .map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
-              .join('L')}L${sx(series[0].points[series[0].points.length - 1][0])},${sy(y0)}Z`}
-            fill={series[0].color}
-            opacity={0.14}
-          />
+        {series.map((sr, i) =>
+          (i === 0 ? area : sr.fill) && sr.points.length > 1 ? (
+            <path
+              key={`a${sr.name}`}
+              d={`M${sx(sr.points[0][0])},${sy(Math.min(Math.max(y0, 0), y1))}L${(step ? stepped(sr.points) : sr.points)
+                .map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
+                .join('L')}L${sx(sr.points[sr.points.length - 1][0])},${sy(Math.min(Math.max(y0, 0), y1))}Z`}
+              fill={`url(#${gid}-g${i})`}
+            />
+          ) : null
         )}
         {marker && (
           <g>
+            {/* lo que falta del día, apenas sombreado */}
+            <rect
+              x={sx(marker.x)}
+              y={pad.t}
+              width={Math.max(0, W - pad.r - sx(marker.x))}
+              height={H - pad.b - pad.t}
+              className={styles.future}
+            />
             <line x1={sx(marker.x)} x2={sx(marker.x)} y1={pad.t} y2={H - pad.b} className={styles.marker} />
-            <text
-              x={sx(marker.x) > W - 40 ? sx(marker.x) - 3 : sx(marker.x) + 3}
-              y={H - pad.b - 4}
-              textAnchor={sx(marker.x) > W - 40 ? 'end' : 'start'}
-              className={styles.axis}
-            >
+            <rect
+              x={sx(marker.x) - marker.label.length * 2.6 - 5}
+              y={pad.t - 12}
+              width={marker.label.length * 5.2 + 10}
+              height={11}
+              rx={5.5}
+              className={styles.markerPill}
+            />
+            <text x={sx(marker.x)} y={pad.t - 3.8} textAnchor="middle" className={styles.markerText}>
               {marker.label}
             </text>
           </g>
         )}
-        {series.map((s) => (
-          <polyline
-            key={s.name}
-            fill="none"
-            stroke={s.color}
-            strokeWidth={2}
-            strokeDasharray={s.dashed ? '5 4' : undefined}
-            strokeLinejoin="round"
-            points={(step ? stepped(s.points) : s.points)
-              .map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
-              .join(' ')}
-          />
-        ))}
+        {series.map((s) => {
+          const pts = (step ? stepped(s.points) : s.points)
+            .map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`)
+            .join(' ');
+          return (
+            <g key={s.name}>
+              {!s.dashed && (
+                <polyline
+                  fill="none"
+                  stroke={s.color}
+                  strokeWidth={3}
+                  opacity={0.35}
+                  filter={`url(#${gid}-glow)`}
+                  points={pts}
+                />
+              )}
+              <polyline
+                fill="none"
+                stroke={s.color}
+                strokeWidth={s.dashed ? 1.4 : 1.8}
+                strokeDasharray={s.dashed ? '4 3' : undefined}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity={s.dashed ? 0.8 : 1}
+                points={pts}
+              />
+            </g>
+          );
+        })}
+        {/* punto vivo al final de cada serie continua (valor actual) */}
+        {marker &&
+          series
+            .filter((s) => !s.dashed && s.points.length)
+            .map((s) => {
+              const [lx, ly] = s.points[s.points.length - 1];
+              return (
+                <g key={`end${s.name}`} pointerEvents="none">
+                  <circle cx={sx(lx)} cy={sy(ly)} r={4.5} fill={s.color} opacity={0.25} />
+                  <circle cx={sx(lx)} cy={sy(ly)} r={2.4} fill={s.color} className={styles.dot} />
+                </g>
+              );
+            })}
         <text x={2} y={8} className={styles.axis}>
           {yUnit}
         </text>
@@ -228,10 +303,21 @@ const getStyles = (theme: GrafanaTheme2) => ({
   `,
   grid: css`
     stroke: ${theme.colors.border.weak};
+    stroke-width: 0.6;
+    stroke-dasharray: 2 3;
+  `,
+  gridV: css`
+    stroke: ${theme.colors.border.weak};
+    stroke-width: 0.5;
+    opacity: 0.6;
+  `,
+  baseline: css`
+    stroke: ${theme.colors.border.medium};
     stroke-width: 1;
   `,
   axis: css`
-    font-size: 9px;
+    font-size: 8.5px;
+    font-variant-numeric: tabular-nums;
     fill: ${theme.colors.text.secondary};
   `,
   marker: css`
@@ -239,8 +325,24 @@ const getStyles = (theme: GrafanaTheme2) => ({
     stroke-width: 1;
     stroke-dasharray: 2 2;
   `,
+  future: css`
+    fill: ${theme.colors.text.primary};
+    opacity: 0.03;
+  `,
+  markerPill: css`
+    fill: ${theme.colors.background.canvas};
+    stroke: ${theme.colors.border.medium};
+    stroke-width: 0.8;
+  `,
+  markerText: css`
+    font-size: 8px;
+    font-weight: ${theme.typography.fontWeightMedium};
+    fill: ${theme.colors.text.secondary};
+  `,
   rule: css`
-    font-size: 9px;
+    font-size: 8.5px;
+    font-weight: ${theme.typography.fontWeightMedium};
+    font-variant-numeric: tabular-nums;
   `,
   cross: css`
     stroke: ${theme.colors.text.secondary};
@@ -264,10 +366,11 @@ const getStyles = (theme: GrafanaTheme2) => ({
     }
     i {
       display: inline-block;
-      width: 10px;
-      height: 3px;
-      vertical-align: middle;
-      margin-right: 3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      vertical-align: -1px;
+      margin-right: 4px;
     }
   `,
 });

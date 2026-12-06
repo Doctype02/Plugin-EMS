@@ -89,6 +89,7 @@ export const OverviewPanel: React.FC<Props> = ({
           name: 'FV',
           color: theme.visualization.getColorByName('green'),
           points: pvCurve.filter(([t]) => t <= now),
+          fill: true,
         },
       ]
     : [];
