@@ -1,9 +1,14 @@
 # Changelog
 
-## 1.18.1
+## 1.18.2
 
 - Pestaña «Simular»: se quita el evento «Puerta o ventana abierta» (y su alarma `PUERTA_ABIERTA`) del panel, de la
   demo y del gemelo.
+
+## 1.18.1
+
+- «Consumo del edificio en el año» con los datos de cada hora, sin promediar; la leyenda da la energía de cada línea
+  en el tramo visible (kWh) en vez del promedio.
 
 ## 1.18.0
 

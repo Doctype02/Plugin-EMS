@@ -49,7 +49,7 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
     })
     .addBooleanSwitch({
       path: 'summary',
-      name: 'Promedios en la leyenda y banda de ahorro',
+      name: 'Energía en la leyenda y banda de ahorro',
       defaultValue: false,
       showIf: (c) => c.mode === 'grafica' && c.chartKind === 'lineas',
     })
