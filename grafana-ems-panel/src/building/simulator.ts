@@ -368,7 +368,6 @@ interface ZoneEvents {
   afterBackup: boolean;
   /** El UPS se agotó: las cargas críticas también se apagan. */
   upsDepleted: boolean;
-  doorFlow: number;
   extraKw: number;
   overcrowd: number;
   sensor: boolean;
@@ -459,9 +458,6 @@ function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
         ? restartAt
         : undefined,
     upsDepleted,
-    doorFlow: mine
-      .filter((e) => e.kind === 'puerta_abierta')
-      .reduce((a, e) => a + 0.6 * ((e.intensity ?? 50) / 100), 0),
     // los equipos de un pico de carga entran por partes y la gente de una sobreocupación entra y sale poco a poco
     extraKw: fading(events, 'pico_carga', t)
       .filter((e) => affectsZone(e, z.id))
@@ -742,9 +738,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const envelope = th.ua * (w.tExt - spPhys) - th.uaSky * ENVELOPE.skyDeltaT + (th.gInf + vent) * (w.tExt - spPhys);
   const ground = th.uaGround * (ENVELOPE.tGround - spPhys);
   const internal = occupants * Q_PERSON + pLights + pPlugs + z.fanKw;
-  // puerta o ventana abierta: aire exterior caliente (sensible) — el VRF también debe retirar su humedad
-  const door = ev.doorFlow * ENVELOPE.rhoCp * Math.max(w.tExt - spPhys, 0) * 1.6;
-  const load = Math.max(0, internal + solar + envelope + ground + door + pulldownKw);
+  const load = Math.max(0, internal + solar + envelope + ground + pulldownKw);
   const plr = Math.min(1, load / Math.max(z.hvacKw, 0.01));
   const period = 30 * MIN;
   const phase = (((t / period + hash('fase', z.id)) % 1) + 1) % 1;
@@ -773,7 +767,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
       : ev.afterBackup && !baseline && z.fixedSetpoint === undefined && !ev.outage
         ? Math.max(spBefore, BACKUP.setpoint) // venía de la consigna de emergencia
         : spBefore;
-    temp = freeFloat(z, from, hours, gains, w.tExt, ev.doorFlow * ENVELOPE.rhoCp);
+    temp = freeFloat(z, from, hours, gains, w.tExt);
     if (ev.fire) {
       temp = Math.min(temp, 95);
     } else if (ev.fireAnywhere && z.floor === ZONE_BY_ID[ev.fireAnywhere.zone ?? '']?.floor) {
@@ -838,9 +832,6 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     const k = Math.exp(-(t - ev.recoverSince) / (RECOVERY_MIN * MIN));
     temp += rise * k;
     mod = Math.min(1, mod + 0.5 * k) * Math.min(1, (t - ev.recoverSince) / (10 * MIN));
-  }
-  if (ev.doorFlow > 0) {
-    temp += Math.min(2.5, ev.doorFlow * 3);
   }
   const tempReal = temp;
   if (fault?.kind === 'sensor' || ev.sensor) {
@@ -1626,15 +1617,6 @@ function eventAlarms(t: number, zones: Record<string, ZoneState>, meter: MeterSt
           code: 'FALLA_TERMINAL',
           zone: e.zone!,
           message: 'Terminal VRF sin enfriamiento',
-        });
-        break;
-      case 'puerta_abierta':
-        out.push({
-          ts: e.start + 2 * MIN,
-          level: 'warn',
-          code: 'PUERTA_ABIERTA',
-          zone: e.zone!,
-          message: `Puerta/ventana abierta con HVAC en marcha (${e.intensity ?? 50} %)`,
         });
         break;
       case 'sensor': {

@@ -71,7 +71,7 @@ describe('selecciones guardadas por el gemelo', () => {
     const nuevo = { id: 'corte', kind: 'corte_energia' as const, start: at + 2 * MIN, end: at + 32 * MIN };
     const viejo = {
       id: 'terminado',
-      kind: 'puerta_abierta' as const,
+      kind: 'falla_terminal' as const,
       zone: 'Z01',
       start: at - 60 * MIN,
       end: at - MIN,

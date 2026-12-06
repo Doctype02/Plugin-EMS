@@ -97,12 +97,10 @@ def test_eventos_invalidos(cfg):
     assert ed.iniciar_evento({"evento": "falla_vrf", "unidad": "VRF-Z"})[2]
 
 
-def test_puerta_abierta_y_pico_de_carga_suben_el_consumo(cfg):
+def test_pico_de_carga_sube_el_consumo(cfg):
     _, base, mb, _ = correr(cfg)
     _, tel, med, _ = correr(cfg, {"evento": "pico_carga", "zona": "Z02", "duracion_min": 60, "intensidad": 10})
     assert med["p_total_kw"] > mb["p_total_kw"] + 8
-    _, tel2, _, _ = correr(cfg, {"evento": "puerta_abierta", "zona": "Z03", "duracion_min": 60, "intensidad": 100})
-    assert tel2["Z03"]["q_frio_kw"] > base["Z03"]["q_frio_kw"] or tel2["Z03"]["temp_real_c"] > base["Z03"]["temp_real_c"]
 
 
 def test_ocupacion_forzada_por_zona_y_edificio(cfg):

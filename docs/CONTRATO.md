@@ -212,7 +212,7 @@ el medidor informa `ocupacion_forzada: [zonas]` mientras dure.
 `POST /ems/control` con `{tipo: "evento", accion: "iniciar", id, evento, zona?, unidad?, duracion_min, intensidad?}`
 o `{tipo: "evento", accion: "detener", id | "*"}`. Tipos: `incendio`, `corte_energia` (la planta de respaldo toma el tablero
 de emergencia; ver `docs/PLANTA_RESPALDO.md`), `falla_generador` (la planta no está disponible: en un corte sólo
-queda el UPS de los servidores), `falla_vrf` (unidad: cualquier id de `sistemas_vrf`, incluidos los PTAC), `falla_terminal`, `puerta_abierta` (%), `sensor`,
+queda el UPS de los servidores), `falla_vrf` (unidad: cualquier id de `sistemas_vrf`, incluidos los PTAC), `falla_terminal`, `sensor`,
 `ola_calor` (°C), `sobreocupacion` (% sobre el aforo), `pico_carga` (kW). Alarmas nuevas: `INCENDIO`,
-`CORTE_ENERGIA`, `EN_PLANTA`, `FALLA_GENERADOR`, `EN_UPS`, `UPS_AGOTADO`, `FALLA_VRF`, `FALLA_TERMINAL`, `PUERTA_ABIERTA`, `OLA_CALOR`,
+`CORTE_ENERGIA`, `EN_PLANTA`, `FALLA_GENERADOR`, `EN_UPS`, `UPS_AGOTADO`, `FALLA_VRF`, `FALLA_TERMINAL`, `OLA_CALOR`,
 `SOBREOCUPACION`, `CARGA_EXTRA`, `AJUSTE_CRITICO`. Rango de `limite_kw` en `parametros`: 42–561 kW.
