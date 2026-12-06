@@ -82,6 +82,9 @@ export interface Materials {
   glass: string;
   glassHi: string;
   mullion: string;
+  /** Muro cortina: antepecho opaco (vidrio serigrafiado / aluminio) y canto de losa en fachada. */
+  spandrel: string;
+  slabBand: string;
   /** Mobiliario. */
   deskTop: string;
   deskBase: string;
@@ -123,6 +126,8 @@ const LIGHT_THEME: Materials = {
   glass: '#9fbad3',
   glassHi: '#e9f1f8',
   mullion: '#7d8896',
+  spandrel: '#56606b',
+  slabBand: '#f1f1ef',
   deskTop: '#f4f3f0',
   deskBase: '#b9bdc3',
   chair: '#4b525c',
@@ -160,6 +165,8 @@ const DARK_THEME: Materials = {
   glass: '#5d7d9c',
   glassHi: '#a9c3db',
   mullion: '#2c3138',
+  spandrel: '#2a3038',
+  slabBand: '#a7adb5',
   deskTop: '#a5a9ae',
   deskBase: '#5d636b',
   chair: '#24282e',

@@ -28,6 +28,7 @@ import { Rooftop } from './Rooftop';
 import { SLAB, ZoneInterior, tagAnchor } from './ZoneInterior';
 import { SceneDefs, ZoneChip, chipSize, faceQuad, onFace, segments } from './IsoPrimitives';
 import { mo, useMotion } from './motion';
+import { SiteDefs, SiteGround, Trees } from './Site';
 
 interface Props {
   idPrefix: string;
@@ -87,7 +88,6 @@ export const FLOOR_GAP = 1.1;
 const ROOF_TOP = 1.7;
 /** Altura del anclaje de los rótulos de zona sobre la losa (m), igual que tagAnchor. */
 const TAG_Z = 3.6;
-const PLAZA = 1.6;
 const DEFAULT_INSETS: Insets = { top: 8, right: 8, bottom: 8, left: 8 };
 
 /** Respeta la preferencia del sistema de reducir el movimiento. */
@@ -331,40 +331,73 @@ export const Building3D: React.FC<Props> = ({
       <>
         {sides.map(({ side, key }) => {
           const q = side.points;
-          const wall = faceColor(M.facade, side.facing);
-          const lenPx = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y);
-          const n = Math.max(1, Math.round(lenPx / (cfg.scale * 1.5)));
           const glazed = zone.windows?.includes(side.edge);
+          const wall = faceColor(glazed ? M.spandrel : M.facade, side.facing);
+          const lenPx = Math.hypot(q[1].x - q[0].x, q[1].y - q[0].y);
+          // montantes cada ~1.5 m (módulo de muro cortina); paneles de hormigón cada ~3 m
+          const n = Math.max(1, Math.round(lenPx / (cfg.scale * 1.5)));
+          const GL0 = 0.2;
+          const GL1 = 0.985;
           const mull: Array<[Pt, Pt]> = [];
-          for (let i = 1; i < n; i++) {
-            mull.push([onFace(q, i / n, 0.34), onFace(q, i / n, 0.88)]);
+          const joints: Array<[Pt, Pt]> = [];
+          if (glazed) {
+            for (let i = 1; i < n; i++) {
+              mull.push([onFace(q, i / n, GL0), onFace(q, i / n, GL1)]);
+            }
+            // travesaño (montante horizontal) a la altura de la puerta y remate inferior
+            mull.push([onFace(q, 0, 0.78), onFace(q, 1, 0.78)]);
+          } else {
+            const m = Math.max(1, Math.round(n / 2));
+            for (let i = 1; i < m; i++) {
+              joints.push([onFace(q, i / m, 0), onFace(q, i / m, 1)]);
+            }
+            joints.push([onFace(q, 0, 0.5), onFace(q, 1, 0.5)]);
           }
+          const warm = lightsOn && (night || sky.night > 0.2);
           return (
             <g key={key}>
               <path
                 d={path(q)}
                 fill={wall}
-                stroke={focus ?? lit(M.facade, 0.72)}
+                stroke={focus ?? lit(glazed ? M.spandrel : M.facade, 0.72)}
                 strokeWidth={focus ? 2 : 0.5}
                 vectorEffect="non-scaling-stroke"
               />
-              {mk.tint && mk.tintOpacity > 0 && (
-                <path d={path(q)} fill={mk.tint} fillOpacity={mk.tintOpacity * 0.35} pointerEvents="none" />
+              {!glazed && (
+                <path d={segments(joints)} stroke={lit(M.facade, 0.8)} strokeWidth={0.5} pointerEvents="none" />
               )}
               {glazed && (
                 <>
                   <path
-                    d={path(faceQuad(q, 0, 1, 0.34, 0.88))}
-                    fill={`url(#${idPrefix}-${lightsOn && night ? 'glassLit' : 'glass'})`}
-                    opacity={side.facing === 'front' ? 1 : 0.88}
+                    d={path(faceQuad(q, 0, 1, GL0, GL1))}
+                    fill={`url(#${idPrefix}-${side.facing === 'front' ? 'cwFront' : 'cwSide'})`}
                     pointerEvents="none"
                   />
-                  <path d={segments(mull)} stroke={M.mullion} strokeWidth={0.6} pointerEvents="none" />
+                  {lightsOn && (
+                    <path
+                      d={path(faceQuad(q, 0, 1, GL0, GL1))}
+                      fill={`url(#${idPrefix}-glassLit)`}
+                      opacity={warm ? (night ? 0.82 : 0.4) : 0.1}
+                      pointerEvents="none"
+                    />
+                  )}
+                  <path d={segments(mull)} stroke={M.mullion} strokeWidth={0.7} pointerEvents="none" />
+                  <path
+                    d={segments([[onFace(q, 0, GL1), onFace(q, 1, GL1)]])}
+                    stroke={lit(M.mullion, 1.6)}
+                    strokeWidth={0.6}
+                    opacity={0.6}
+                    pointerEvents="none"
+                  />
                 </>
               )}
+              {mk.tint && mk.tintOpacity > 0 && (
+                <path d={path(q)} fill={mk.tint} fillOpacity={mk.tintOpacity * 0.35} pointerEvents="none" />
+              )}
+              <path d={path(q)} fill={`url(#${idPrefix}-faceShade)`} pointerEvents="none" />
               {bandOpacity > 0 && (
                 <path
-                  d={path(faceQuad(q, 0, 1, 0.04, glazed ? 0.22 : 0.2))}
+                  d={path(faceQuad(q, 0, 1, 0.03, glazed ? 0.17 : 0.2))}
                   fill={side.facing === 'front' ? layer : lit(blend(layer, '#808080', 0.9), 0.82)}
                   opacity={bandOpacity}
                   pointerEvents="none"
@@ -621,7 +654,7 @@ export const Building3D: React.FC<Props> = ({
   const slabEl = (slab: Prism, top: string, key: string) => (
     <g key={key} pointerEvents="none">
       {slab.sides.map((sd, i) => (
-        <path key={i} d={path(sd.points)} fill={faceColor(M.slabEdge, sd.facing)} />
+        <path key={i} d={path(sd.points)} fill={faceColor(mode === 'building' ? M.slabBand : M.slabEdge, sd.facing)} />
       ))}
       <path d={path(slab.top)} fill={top} />
       <path
@@ -769,27 +802,9 @@ export const Building3D: React.FC<Props> = ({
 
       {mode === 'building' && (
         <>
-          {/* terreno: plaza pavimentada alrededor del edificio */}
-          <g transform={planeMatrix(-0.05, cfg)} pointerEvents="none">
-            <rect
-              x={-PLAZA}
-              y={-PLAZA}
-              width={BUILDING.width + 2 * PLAZA}
-              height={BUILDING.depth + 2 * PLAZA}
-              fill={M.ground}
-              stroke={M.groundEdge}
-              strokeWidth={1}
-              vectorEffect="non-scaling-stroke"
-            />
-            <rect
-              x={-PLAZA}
-              y={-PLAZA}
-              width={BUILDING.width + 2 * PLAZA}
-              height={BUILDING.depth + 2 * PLAZA}
-              fill={`url(#${idPrefix}-fl-stone)`}
-            />
-          </g>
-          {shadowFor(0)}
+          <SiteDefs id={idPrefix} M={M} box={projectedBox(cfg, [0, roofZ + ROOF_DECK])} night={night} sky={sky} />
+          <SiteGround cfg={cfg} M={M} idPrefix={idPrefix} height={roofZ + ROOF_DECK} night={night} />
+          <Trees cfg={cfg} M={M} idPrefix={idPrefix} />
         </>
       )}
       {mode !== 'building' && shadowFor(0)}
