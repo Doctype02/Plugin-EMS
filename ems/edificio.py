@@ -463,7 +463,7 @@ class Edificio:
 
     def _efectos(self) -> dict:
         """Efectos agregados de los eventos activos."""
-        ef = {"sin_frio": set(), "fuego": {}, "evac": None, "corte": None, "falla_gen": False, "puerta": {}, "dt_ext": 0.0,
+        ef = {"sin_frio": set(), "fuego": {}, "evac": None, "corte": None, "falla_gen": False, "dt_ext": 0.0,
               "sobre": {}, "extra_kw": {}}
         paso = self.e["paso_min"]
         ef["calor_fuego"] = {}
@@ -482,8 +482,6 @@ class Edificio:
                 ef["sin_frio"].update(self.unidades.get(ev.unidad, []))
             elif ev.tipo == "falla_terminal":
                 ef["sin_frio"].add(ev.zona)
-            elif ev.tipo == "puerta_abierta":
-                ef["puerta"][ev.zona] = ef["puerta"].get(ev.zona, 0.0) + m_ev.CAUDAL_PUERTA_M3S * (ev.intensidad or 50) / 100
             elif ev.tipo in ("ola_calor", "sobreocupacion", "pico_carga"):
                 self._sumar_efecto(ef, ev.tipo, ev.zona, ev.intensidad, m_ev.factor_subida(ev, paso))
         # eventos terminados que todavía se desvanecen (el aire exterior se enfría, la gente sale, el fuego se apaga)
@@ -813,9 +811,8 @@ class Edificio:
             q_int = n * Q_PERSONA_KW + p_luces + p_eq + p_it + p_fan + q_sol + q_opaco
             # el fuego crece como α·t² y, al extinguirse, su calor decae en minutos
             q_int += ef["calor_fuego"].get(z.id, 0.0)
-            g_puerta = ef["puerta"].get(z.id, 0.0) * RHO_CP
             # latente: personas + humedad del aire exterior (ventilación + infiltración)
-            caudal_ext = (g_vent + g_puerta) / RHO_CP + self.e["infiltracion_m3s_m2"] * (sum(z.muros.values()) + z.techo)
+            caudal_ext = g_vent / RHO_CP + self.e["infiltracion_m3s_m2"] * (sum(z.muros.values()) + z.techo)
             q_lat = n * Q_PERSONA_LAT_KW + 1.2 * caudal_ext * H_FG * dw
 
             # --- integración térmica 2R2C (subpasos de 1 min, Euler explícito)
@@ -831,7 +828,7 @@ class Edificio:
             dt = self.paso_h / sub
             t, tm = s.t, (s.t if s.tm is None else s.tm)
             mod_r = s.mod_real if cap > 0 else 0.0
-            g_ext = z.ua_vidrio + z.g_inf + g_vent + g_puerta
+            g_ext = z.ua_vidrio + z.g_inf + g_vent
             sube = rampa_comp * self.e["paso_min"] / sub     # el inverter acelera de forma gradual
             baja = rampa_baja * self.e["paso_min"] / sub
             q_hvac_sens = 0.0

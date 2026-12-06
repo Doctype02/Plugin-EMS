@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18.1
+
+- Pestaña «Simular»: se quita el evento «Puerta o ventana abierta» (y su alarma `PUERTA_ABIERTA`) del panel, de la
+  demo y del gemelo.
+
 ## 1.18.0
 
 - Modo «Gráfica», opción «Promedios en la leyenda y banda de ahorro»: la leyenda muestra el promedio de cada línea en

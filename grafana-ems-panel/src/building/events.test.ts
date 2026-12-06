@@ -81,14 +81,9 @@ describe('eventos simulados', () => {
     expect(s.zones.Z14.events).toBeUndefined();
   });
 
-  it('ola de calor y puerta abierta aumentan el consumo de HVAC', () => {
+  it('la ola de calor sube la temperatura exterior', () => {
     const ok = simulate(at(14), base);
     const calor = simulate(at(14), { ...base, events: [newEvent('ola_calor', at(8), 600, { intensity: 6 })] });
     expect(calor.meter!.tExt).toBeGreaterThan(ok.meter!.tExt + 5);
-    const puerta = simulate(at(14), {
-      ...base,
-      events: [newEvent('puerta_abierta', at(13), 120, { zone: 'Z03', intensity: 100 })],
-    });
-    expect(puerta.zones.Z03.temp).toBeGreaterThan(ok.zones.Z03.temp);
   });
 });

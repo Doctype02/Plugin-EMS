@@ -29,7 +29,7 @@ export interface ZoneState {
   sensorFault?: boolean;
   /** La zona está en control manual (override del operador). */
   override?: boolean;
-  /** Eventos simulados activos en la zona (incendio, falla, puerta abierta…). */
+  /** Eventos simulados activos en la zona (incendio, falla, corte…). */
   events?: string[];
   fire?: boolean;
   /** Sin suministro de red (corte de energía). */

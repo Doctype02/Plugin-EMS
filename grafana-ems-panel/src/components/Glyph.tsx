@@ -6,7 +6,6 @@ export type GlyphName =
   | 'bolt'
   | 'fan'
   | 'wrench'
-  | 'door'
   | 'thermometer'
   | 'sun'
   | 'users'
@@ -32,13 +31,6 @@ const P: Record<GlyphName, React.ReactNode> = {
   ),
   wrench: (
     <path d="M14.5 4.5a4.5 4.5 0 0 0-5.6 5.8L3.5 15.7a1.8 1.8 0 0 0 2.5 2.5l5.4-5.4a4.5 4.5 0 0 0 5.8-5.6l-2.7 2.7-2.4-.4-.4-2.4 2.8-2.6Z" />
-  ),
-  door: (
-    <>
-      <path d="M4 21h16M6 21V3h9v18" />
-      <path d="M15 5l4 1.5V21" />
-      <circle cx="12.5" cy="12" r=".6" fill="currentColor" />
-    </>
   ),
   thermometer: (
     <>
