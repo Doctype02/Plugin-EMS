@@ -1,12 +1,12 @@
 {
   "area_m2": 1980.0,
-  "energia_semana_kwh": 43631.63391666666,
-  "energia_anual_mwh": 568.7695135565476,
-  "eui_kwh_m2_anio": 287.25733007906445,
-  "demanda_max_15min_kw": 131.58599999999998,
-  "factor_carga": 0.4934265549656221,
+  "energia_semana_kwh": 43631.633916666666,
+  "energia_anual_mwh": 568.7695135565477,
+  "eui_kwh_m2_anio": 287.2573300790645,
+  "demanda_max_15min_kw": 131.42600000000002,
+  "factor_carga": 0.49402725991589447,
   "fp_medio": 0.909744164677391,
-  "costo_anual_usd": 112870.40912458215,
-  "co2_anual_t": 176.31854920252974,
+  "costo_anual_usd": 112841.55152458214,
+  "co2_anual_t": 176.31854920252977,
   "confort_pct": 100.0
 }

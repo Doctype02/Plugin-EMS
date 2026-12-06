@@ -3,6 +3,6 @@
   "pruebas_total": 10,
   "confiabilidad_logica_pct": 97.36842105263158,
   "disponibilidad_pct": 100.0,
-  "latencia_media_ms": 2.8311,
-  "latencia_p99_ms": 4.685
+  "latencia_media_ms": 3.8775999999999997,
+  "latencia_p99_ms": 6.463
 }

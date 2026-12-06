@@ -185,6 +185,9 @@ rampa; para compararse con E+ usa el terreno a 18 °C del modelo original y para
 
 Tarifa: 0,15672 USD/kWh, cargo por demanda de 15,03 USD/kW·mes y cargo fijo de 10,03 USD/mes.
 
+Energía, costo y demanda se miden como el medidor de la distribuidora: **promedios de intervalos de 15 min** del
+consumo y de los paneles (la red se calcula sobre esos promedios; kWh = Σ intervalos × 15/60).
+
 **Consumo pagado** = carga del edificio − producción de los paneles solares (55 kWp, 7,3 MWh en las 4 semanas).
 Es lo que entra por la acometida y se factura; los excedentes se acreditan a 0,10 USD/kWh. El ahorro se compara
 contra el mismo edificio sin EMS y con los mismos paneles, así que la inversión es sólo la del EMS:
@@ -194,13 +197,13 @@ contra el mismo edificio sin EMS y con los mismos paneles, así que la inversió
 | Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
 | Reglas | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
 | Reglas + DR (límite 170 kW) | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
-| MPC | 17 446 | 96.2 | 98.7 | 52.0 | 16.0 | 43 595 | 1.4 |
+| MPC | 17 446 | 93.5 | 98.7 | 52.0 | 18.7 | 44 092 | 1.4 |
 
 Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 238 000 USD, TIR 71 %, 76 t de CO₂
 evitadas al año. Los enchufes no se regulan, así que no aportan ahorro (sólo se cortan en contingencia).
 
 Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 236 kWh con Reglas (−46,7 %),
-demanda de 131,6 y 107,9 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
+demanda de 131,4 y 107,9 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
 los ventiladores encendidos), del setpoint de 24 °C con ocupación, y del apagado de luces. Los enchufes no se regulan (siguen su horario de uso con y sin EMS; sólo se cortan en

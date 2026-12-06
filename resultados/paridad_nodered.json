@@ -4,5 +4,5 @@
   "max_dif_kw": 0.0,
   "alarmas_python": 8,
   "alarmas_nodered": 8,
-  "latencia_media_nodered_ms": 1.7551985798488225
+  "latencia_media_nodered_ms": 2.5202115416829787
 }

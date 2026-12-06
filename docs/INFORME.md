@@ -133,16 +133,16 @@ contra el edificio sin EMS con los mismos paneles.
 | Sin EMS | 36 323 | 112,2 | 100,0 | — | — | — |
 | Reglas | 17 580 | 93,0 | 98,5 | 51,6 | 43 907 | 1,4 |
 | Reglas + respuesta a la demanda | 17 580 | 93,0 | 98,5 | 51,6 | 43 907 | 1,4 |
-| Control predictivo (MPC) | 17 446 | 96,2 | 98,7 | 52,0 | 43 595 | 1,4 |
+| Control predictivo (MPC) | 17 446 | 93,5 | 98,7 | 52,0 | 44 092 | 1,4 |
 
 Como referencia, la carga del edificio sin restar los paneles: 43 632 kWh sin EMS, 23 236 kWh con Reglas
-(−46,7 %) y 23 102 kWh con MPC; demanda de 131,6, 107,9 y 113,6 kW.
+(−46,7 %) y 23 102 kWh con MPC; demanda de 131,4, 107,9 y 111,3 kW.
 
 Lectura:
 
 - Las tres estrategias ahorran casi lo mismo en energía. El ahorro viene de dejar de climatizar un edificio
   vacío, no de la sofisticación del algoritmo.
-- El pico baja 19 kW con Reglas y 16 kW con el control predictivo, gracias al encendido escalonado (los lunes
+- El pico baja 19 kW con Reglas y 19 kW con el control predictivo, gracias al encendido escalonado (los lunes
   desde las 3:00).
 - Con el límite de 170 kW, la respuesta a la demanda no llega a actuar. Su funcionamiento se comprueba aparte
   con un límite de 100 kW (prueba P08).
