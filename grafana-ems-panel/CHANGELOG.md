@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.19.0
+
+- Gemelo digital más realista (sin cambiar datos ni simulación):
+  - Edificio: muro cortina de vidrio a toda altura con reflejo del cielo continuo entre plantas, montantes y
+    travesaño, antepechos oscuros, cantos de losa claros, paneles de hormigón con juntas y sombreado vertical de cada
+    paño. De noche, las plantas con luces encendidas brillan detrás del vidrio.
+  - Entorno: terreno que se funde con el fondo, jardines, acera, calle con marcas, accesos, árboles y palmeras, y
+    sombra proyectada del volumen.
+  - Planta de respaldo: bastidor, puertas de servicio y rejilla del radiador en la cabina; tanque de diésel cilíndrico
+    sobre cunas con mirilla de nivel (mismos colores por nivel de combustible); cerca de malla y sombras de los equipos.
+  - Azotea: módulos FV inclinados 10° hacia el sur con soportes y sombra de cada fila.
+  - Interior: ventanales de piso a techo, luz natural que entra por las ventanas, muros con sombreado, escritorios
+    con panel divisorio, teclado, ratón y monitor con pie, y sillas con base de cinco rayos.
+
 ## 1.18.3
 
 - «Consumo del edificio en el año» por día (kWh/día, en tramos de 3 días o menos por hora) y marcas diarias en el eje

@@ -162,6 +162,9 @@ export const ZoneInterior: React.FC<Props> = ({
     const len = Math.hypot(e.b.x - e.a.x, e.b.y - e.a.y);
     const color = e.exterior ? M.wall : blend(M.wall, M.partition, 0.5);
     const out: React.ReactNode[] = boxPaths(e.p, color, `w${e.key}`, { top: M.wallCap });
+    e.p.sides.forEach((sd, k) =>
+      out.push(<path key={`ws${e.key}-${k}`} d={path(sd.points)} fill={`url(#${idPrefix}-faceShade)`} />)
+    );
     if (windows && e.back) {
       // ventanas en el muro de fondo: paños de vidrio con marco (la carpintería es el muro entre paños)
       const n = Math.max(1, Math.round(len / 1.8));
@@ -169,7 +172,7 @@ export const ZoneInterior: React.FC<Props> = ({
       for (let i = 0; i < n; i++) {
         const u0 = (i + 0.08) / n;
         const u1 = (i + 0.92) / n;
-        const pane = faceQuad(q, u0, u1, 0.3, 0.9);
+        const pane = faceQuad(q, u0, u1, 0.06, 0.94);
         out.push(
           <path
             key={`g${e.key}-${i}`}
@@ -184,7 +187,7 @@ export const ZoneInterior: React.FC<Props> = ({
       // travesaño horizontal y reflejo
       const rails: Array<[Pt, Pt]> = [];
       for (let i = 0; i < n; i++) {
-        rails.push([onFace(q, (i + 0.08) / n, 0.72), onFace(q, (i + 0.92) / n, 0.72)]);
+        rails.push([onFace(q, (i + 0.08) / n, 0.78), onFace(q, (i + 0.92) / n, 0.78)]);
       }
       out.push(<path key={`gr${e.key}`} d={segments(rails)} stroke={M.mullion} strokeWidth={0.45} opacity={0.8} />);
     }
@@ -234,7 +237,23 @@ export const ZoneInterior: React.FC<Props> = ({
             : { x: c.x + 0.21, y: c.y - 0.22, w: 0.06, d: 0.44 };
     const back = box(backRect, 0.5, 0.36);
     shadows.push({ x: c.x - 0.28, y: c.y - 0.28, w: 0.56, d: 0.56 });
-    objs.push({ depth: seat.depth, el: <g key={`ch${k}`}>{boxPaths(seat, M.chair, 'c', { edge: false })}</g> });
+    // base de cinco rayos (disco oscuro), columna de gas y asiento tapizado
+    const foot = toScreen(c.x, c.y, zf + 0.04, iso, dy);
+    const neck = toScreen(c.x, c.y, zf + 0.42, iso, dy);
+    objs.push({
+      depth: seat.depth,
+      el: (
+        <g key={`ch${k}`}>
+          {!simple && (
+            <>
+              <ellipse cx={foot.x} cy={foot.y} rx={s * 0.3} ry={s * 0.15} fill={lit(M.chair, 0.7)} />
+              <path d={`M${foot.x},${foot.y}L${neck.x},${neck.y}`} stroke={lit(M.metal, 0.8)} strokeWidth={s * 0.05} />
+            </>
+          )}
+          {boxPaths(seat, M.chair, 'c', { edge: false, top: lit(M.chair, 1.35) })}
+        </g>
+      ),
+    });
     objs.push({ depth: back.depth - 0.001, el: <g key={`cb${k}`}>{boxPaths(back, M.chair, 'b', { edge: false })}</g> });
   };
 
@@ -252,7 +271,35 @@ export const ZoneInterior: React.FC<Props> = ({
           els.push(...boxPaths(leg, M.deskBase, 'l', { edge: false }), ...boxPaths(ped, M.deskBase, 'p'));
         }
         els.push(...boxPaths(top, M.deskTop, 't'));
-        const mon = box({ x: fr.x + fr.w / 2 - 0.3, y: fr.y + fr.d - 0.2, w: 0.6, d: 0.04 }, 0.76, 0.36);
+        els.push(<path key="sh" d={path(top.top)} fill={`url(#${idPrefix}-sheen)`} />);
+        if (!simple) {
+          // panel divisorio tapizado en el borde de atrás, teclado y ratón sobre la cubierta
+          const screenPanel = box({ x: fr.x + 0.04, y: fr.y + fr.d - 0.05, w: fr.w - 0.08, d: 0.04 }, 0.75, 0.4);
+          els.push(...boxPaths(screenPanel, M.fabric, 'dv', { edge: false }));
+          els.push(
+            <g key="kb" transform={planeMatrix(zf + 0.752, iso, dy)}>
+              <rect
+                x={fr.x + fr.w / 2 - 0.22}
+                y={fr.y + 0.14}
+                width={0.44}
+                height={0.14}
+                rx={0.02}
+                fill={lit(M.screen, 1.6)}
+              />
+              <rect
+                x={fr.x + fr.w / 2 + 0.3}
+                y={fr.y + 0.16}
+                width={0.06}
+                height={0.1}
+                rx={0.03}
+                fill={lit(M.screen, 1.6)}
+              />
+            </g>
+          );
+          const neck = box({ x: fr.x + fr.w / 2 - 0.03, y: fr.y + fr.d - 0.24, w: 0.06, d: 0.04 }, 0.75, 0.16);
+          els.push(...boxPaths(neck, lit(M.metal, 0.8), 'mn', { edge: false }));
+        }
+        const mon = box({ x: fr.x + fr.w / 2 - 0.3, y: fr.y + fr.d - 0.22, w: 0.6, d: 0.03 }, 0.86, 0.34);
         els.push(...boxPaths(mon, M.screen, 'm', { edge: false }));
         // pantalla encendida hacia el puesto (cara sur del monitor si se ve)
         const face = mon.sides.find((sd) => sd.edge === 's');
@@ -636,6 +683,21 @@ export const ZoneInterior: React.FC<Props> = ({
         ))}
         <g pointerEvents="none">
           {glow}
+          {edges
+            .filter((e) => e.exterior && zone.windows?.includes(e.side))
+            .map((e) => {
+              const a = aoRect(e, e.t, 2.6);
+              return (
+                <rect
+                  key={`day${e.key}`}
+                  x={a.x}
+                  y={a.y}
+                  width={a.w}
+                  height={a.d}
+                  fill={`url(#${idPrefix}-day-${e.side})`}
+                />
+              );
+            })}
           {edges.map((e) => {
             const a = aoRect(e, e.t, e.exterior ? 0.8 : 0.55);
             return (

@@ -192,6 +192,15 @@ export const Rooftop: React.FC<Props> = ({
   const frame = M.dark ? '#8b9099' : '#b9bec5';
   const PV_Z = z + 0.22;
   const PV_H = 0.08;
+  const PV_TILT = Math.tan((10 * Math.PI) / 180);
+  /** Matriz de un plano inclinado: altura z0 en y = y0 y sube `slope` m por m hacia el norte (+y). */
+  const tiltMatrix = (y0: number, z0: number, slope: number) => {
+    const o = toScreen(0, y0, z0, iso, dy);
+    const ex = toScreen(1, y0, z0, iso, dy);
+    const ey = toScreen(0, y0 + 1, z0 + slope, iso, dy);
+    const f = (n: number) => n.toFixed(4);
+    return `matrix(${f(ex.x - o.x)} ${f(ex.y - o.y)} ${f(ey.x - o.x)} ${f(ey.y - o.y)} ${f(o.x - (ey.x - o.x) * y0)} ${f(o.y - (ey.y - o.y) * y0)})`;
+  };
   const items = [
     ...segments4,
     hatch,
@@ -302,44 +311,70 @@ export const Rooftop: React.FC<Props> = ({
           data-gen={gen.toFixed(2)}
           opacity={compact ? 0.75 : 1}
         >
+          {/* sombra de cada fila sobre la membrana (hacia el norte, detrás del módulo inclinado) */}
+          <g transform={planeMatrix(z + 0.006, iso, dy)}>
+            {rows.map((r, i) => (
+              <rect
+                key={`sh${i}`}
+                x={r.x + 0.1}
+                y={r.y + r.d * 0.35}
+                width={r.w}
+                height={r.d * 0.85}
+                fill="#000"
+                opacity={M.shadowOpacity * 0.7}
+              />
+            ))}
+          </g>
           {rows.map((r, i) => {
+            // módulos inclinados ~10° hacia el sur (latitud de Panamá ≈ 9°): borde norte más alto
+            const rise = r.d * PV_TILT;
             const p = prism(r, PV_Z, PV_H, iso, 0, dy);
+            const m = tiltMatrix(r.y, PV_Z + PV_H, rise / r.d);
+            const legN = [
+              toScreen(r.x + 0.2, r.y + r.d - 0.05, z, iso, dy),
+              toScreen(r.x + 0.2, r.y + r.d - 0.05, PV_Z + rise, iso, dy),
+            ];
+            const legN2 = [
+              toScreen(r.x + r.w - 0.2, r.y + r.d - 0.05, z, iso, dy),
+              toScreen(r.x + r.w - 0.2, r.y + r.d - 0.05, PV_Z + rise, iso, dy),
+            ];
             return (
               <g key={i}>
                 {p.sides.map((sd, j) => (
                   <path key={j} d={path(sd.points)} fill={faceColor(frame, sd.facing)} />
                 ))}
+                <path
+                  d={`M${legN[0].x},${legN[0].y}L${legN[1].x},${legN[1].y}M${legN2[0].x},${legN2[0].y}L${legN2[1].x},${legN2[1].y}`}
+                  stroke={lit(frame, 0.8)}
+                  strokeWidth={0.8}
+                />
+                <g transform={m}>
+                  <rect
+                    x={r.x}
+                    y={r.y}
+                    width={r.w}
+                    height={r.d}
+                    fill={`url(#${idPrefix}-pvcell)`}
+                    stroke={frame}
+                    strokeWidth={0.04}
+                  />
+                  {gen > 0.02 && (
+                    <rect
+                      key={`s${animate ? 'a' : ''}`}
+                      x={r.x}
+                      y={r.y}
+                      width={r.w}
+                      height={r.d}
+                      fill={`url(#${idPrefix}-pvsheen)`}
+                      {...(animate
+                        ? mo({ attr: 'opacity', values: [0.6, 1, 0.6], dur: 4, offset: -((i * 0.37) % 4) })
+                        : {})}
+                    />
+                  )}
+                </g>
               </g>
             );
           })}
-          <g transform={planeMatrix(PV_Z + PV_H, iso, dy)}>
-            {rows.map((r, i) => (
-              <rect
-                key={i}
-                x={r.x}
-                y={r.y}
-                width={r.w}
-                height={r.d}
-                fill={`url(#${idPrefix}-pvcell)`}
-                stroke={frame}
-                strokeWidth={0.04}
-              />
-            ))}
-            {gen > 0.02 &&
-              rows.map((r, i) => (
-                <rect
-                  key={`s${i}${animate ? 'a' : ''}`}
-                  x={r.x}
-                  y={r.y}
-                  width={r.w}
-                  height={r.d}
-                  fill={`url(#${idPrefix}-pvsheen)`}
-                  {...(animate
-                    ? mo({ attr: 'opacity', values: [0.6, 1, 0.6], dur: 4, offset: -((i * 0.37) % 4) })
-                    : {})}
-                />
-              ))}
-          </g>
         </g>
       ))}
       {items.map((it, k) => {
