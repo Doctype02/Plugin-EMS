@@ -191,7 +191,8 @@ export function timeTicks(t0: number, t1: number, maxTicks = 8): number[] {
       out.push(t);
     }
   } else if (span <= 70 * 86_400_000) {
-    const w = 7 * 86_400_000;
+    // cada día si cabe (una semana), cada 2 días o cada semana
+    const w = [1, 2, 7].map((k) => k * 86_400_000).find((p) => span / p <= Math.max(maxTicks, 2)) ?? 7 * 86_400_000;
     for (let t = Math.ceil((t0 - OFF) / 86_400_000) * 86_400_000 + OFF; t <= t1; t += w) {
       out.push(t);
     }
@@ -363,7 +364,13 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
   const media = (name: string) => {
     const ser = data.series.find((x) => x.name === name);
     const m = ser ? meanOf(ser.points) : undefined;
-    return m === undefined || !ser ? undefined : unit === 'kW' ? m * ser.points.size * pasoH : m;
+    return m === undefined || !ser
+      ? undefined
+      : unit === 'kW'
+        ? m * ser.points.size * pasoH
+        : unit === 'kWh'
+          ? m * ser.points.size // energía de cada día u hora: el total es la suma
+          : m;
   };
   const mBase = baseS ? media(baseS.name) : undefined;
   const ink = theme.colors.text.primary;
