@@ -17,7 +17,11 @@ export type GlyphName =
   | 'building'
   | 'sliders'
   | 'alert'
-  | 'cursor';
+  | 'cursor'
+  | 'pylon'
+  | 'generator'
+  | 'battery'
+  | 'switch';
 
 const P: Record<GlyphName, React.ReactNode> = {
   fire: <path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.2 1-3.7 2.3-5 .2 1.6 1 2.6 2.2 3 .3-3-.5-5.5.5-8Z" />,
@@ -85,6 +89,21 @@ const P: Record<GlyphName, React.ReactNode> = {
     </>
   ),
   cursor: <path d="M5 3l14 7-6 1.8L10.5 18 5 3Z" />,
+  pylon: <path d="M12 2 7 22M12 2l5 20M8.5 15h7M9.5 10h5M4 6h16M6 6l6 4 6-4M8 22l7.5-7M16 22l-7.5-7" />,
+  generator: (
+    <>
+      <rect x="3" y="7" width="16" height="11" rx="1.5" />
+      <path d="M19 10h2v5h-2M7 18v2M15 18v2M7 4h4v3" />
+      <path d="M11.5 9.5 9 13h3l-1 3" />
+    </>
+  ),
+  battery: (
+    <>
+      <rect x="3" y="7" width="16" height="10" rx="2" />
+      <path d="M21 10.5v3M6.5 10v4M10 10v4M13.5 10v4" />
+    </>
+  ),
+  switch: <path d="M3 12h5M16 12h5M8 12l7-5M15.5 12a.5.5 0 1 0 1 0 .5.5 0 1 0-1 0" />,
 };
 
 interface Props {
