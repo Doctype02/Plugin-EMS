@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- Modo «Gráfica», opción «Promedios en la leyenda y banda de ahorro»: la leyenda muestra el promedio de cada línea en
+  el tramo visible (y el % del consumo real frente a la línea base) y se sombrea en verde el ahorro del EMS. La usa
+  «Consumo del edificio en el año». El eje anual marca también enero.
+
 ## 1.17.1
 
 - Eje de tiempo con el paso más fino que cabe: cada hora en el día completo y cada 30, 15, 10 o 5 min en tramos

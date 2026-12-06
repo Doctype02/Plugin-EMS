@@ -11,6 +11,8 @@ export interface EmsOptions {
   labelUnit?: string;
   /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
   monthlyMax?: boolean;
+  /** Líneas: promedios en la leyenda y banda de ahorro (línea base frente a «Con EMS»). */
+  summary?: boolean;
   demoMode: boolean;
   /** Guarda la demostración en el servidor (servicio ems-demo) para que la vean «Tiempo real» y los demás. */
   syncDemo?: boolean;

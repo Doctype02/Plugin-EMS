@@ -112,7 +112,7 @@
           "id": 201,
           "type": "doctype02-ems-panel",
           "title": "Consumo del edificio en el año",
-          "description": "Potencia media (kW) de la línea base (sin EMS) y con EMS, con lo que da la red y lo que dan los paneles. Con el rango predeterminado se ve todo 2026 (media de cada semana). Arrastra sobre la gráfica para ver un tramo del año (días u horas); «Ver todo» vuelve al año completo.",
+          "description": "Potencia media (kW) sin EMS (línea base) y el consumo real con EMS, y de dónde viene la energía con EMS (red y paneles). En verde, el ahorro del EMS; en la leyenda, el promedio de cada línea en el tramo visible. Con el rango predeterminado se ve todo 2026 (media de cada semana); arrastra sobre la gráfica para ver un tramo del año y «Ver todo» para volver.",
           "datasource": {
             "type": "influxdb",
             "uid": "ems-influx"
@@ -130,7 +130,7 @@
                 "type": "influxdb",
                 "uid": "ems-influx"
               },
-              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = if por_defecto then 2026-01-01T05:00:00Z else v.timeRangeStart\nfin = if por_defecto then 2027-01-01T05:00:00Z else v.timeRangeStop\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Con EMS\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: paso_semana, f: mean),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+              "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = if por_defecto then 2026-01-01T05:00:00Z else v.timeRangeStart\nfin = if por_defecto then 2027-01-01T05:00:00Z else v.timeRangeStop\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"p_total_kw\", nombre: \"Línea base\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_total_kw\", nombre: \"Consumo real\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_red_kw\", nombre: \"Red\", cada: paso_semana, f: mean),\n    serie(esc: \"ems\", campo: \"p_fv_kw\", nombre: \"Paneles solares\", cada: paso_semana, f: mean),\n])\n  // sin el último tramo incompleto (p. ej. la semana que sólo tiene el 31 de diciembre), que falsea la media\n  |> filter(fn: (r) => int(v: date.add(d: paso_semana, to: r._time)) <= int(v: fin))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
             }
           ],
           "options": {
@@ -139,7 +139,8 @@
             "yUnit": "kW",
             "decimals": 0,
             "labelUnit": "kWh",
-            "monthlyMax": false
+            "monthlyMax": false,
+            "summary": true
           },
           "fieldConfig": {
             "defaults": {},
@@ -334,6 +335,127 @@
           "fieldConfig": {
             "defaults": {},
             "overrides": []
+          }
+        },
+        {
+          "id": 207,
+          "type": "doctype02-ems-panel",
+          "title": "Generación fotovoltaica y ahorro por mes",
+          "description": "Lo que ahorran los paneles solares (55 kWp) cada mes con el EMS, en USD: la energía solar que se consume en el edificio deja de comprarse a 0,15672 USD/kWh y la que sobra se acredita a 0,10 USD/kWh. Dentro de la barra, la energía generada (kWh).",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 38,
+            "w": 16,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Año 2026 con EMS y paneles (medida «anual»). Ahorro de cada hora: la energía FV que se consume en el edificio\n// deja de comprarse a la tarifa y la que sobra se acredita como excedente (config/edificio.yaml, `tarifa`).\nini = 2026-01-01T05:00:00Z\nfin = 2027-01-01T05:00:00Z\nprecio = 0.15672\nexcedente = 0.10\nh = from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == \"ems\" and (r._field == \"e_fv_kwh\" or r._field == \"e_kwh\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      auto = if r.e_fv_kwh < r.e_kwh then r.e_fv_kwh else r.e_kwh\n      return {r with usd: auto * precio + (r.e_fv_kwh - auto) * excedente}\n  })\nmes = (col, nombre) => h\n  |> map(fn: (r) => ({r with _value: if col == \"usd\" then r.usd else r.e_fv_kwh, _field: nombre}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\", \"_start\", \"_stop\"])\n  |> aggregateWindow(every: 1mo, fn: sum, timeSrc: \"_start\", createEmpty: false)\nunion(tables: [mes(col: \"usd\", nombre: \"Ahorro por los paneles\"), mes(col: \"kwh\", nombre: \"Ahorro por los paneles [etiqueta]\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n"
+            }
+          ],
+          "options": {
+            "mode": "grafica",
+            "chartKind": "barras",
+            "yUnit": "USD",
+            "decimals": 0,
+            "labelUnit": "kWh",
+            "monthlyMax": false
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          }
+        },
+        {
+          "id": 208,
+          "type": "stat",
+          "title": "Paneles solares en 2026",
+          "description": "Total del año con EMS: lo que ahorran los paneles (USD) y la energía que generan (kWh).",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "gridPos": {
+            "x": 16,
+            "y": 38,
+            "w": 8,
+            "h": 9
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "influxdb",
+                "uid": "ems-influx"
+              },
+              "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Año 2026 con EMS y paneles (medida «anual»). Ahorro de cada hora: la energía FV que se consume en el edificio\n// deja de comprarse a la tarifa y la que sobra se acredita como excedente (config/edificio.yaml, `tarifa`).\nini = 2026-01-01T05:00:00Z\nfin = 2027-01-01T05:00:00Z\nprecio = 0.15672\nexcedente = 0.10\nh = from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == \"ems\" and (r._field == \"e_fv_kwh\" or r._field == \"e_kwh\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      auto = if r.e_fv_kwh < r.e_kwh then r.e_fv_kwh else r.e_kwh\n      return {r with usd: auto * precio + (r.e_fv_kwh - auto) * excedente}\n  })\nh\n  |> map(fn: (r) => ({r with _value: r.usd}))\n  |> keep(columns: [\"_time\", \"_value\", \"e_fv_kwh\"])\n  |> group()\n  |> reduce(identity: {usd: 0.0, kwh: 0.0}, fn: (r, accumulator) => ({usd: accumulator.usd + r._value, kwh: accumulator.kwh + r.e_fv_kwh}))\n  |> map(fn: (r) => ({\"Ahorro en el año\": r.usd, \"Energía solar del año\": r.kwh}))"
+            }
+          ],
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "orientation": "vertical",
+            "textMode": "value_and_name",
+            "colorMode": "value",
+            "graphMode": "none",
+            "justifyMode": "center",
+            "wideLayout": true
+          },
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "#E8B10C"
+              },
+              "decimals": 0
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Ahorro en el año"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "currencyUSD"
+                  },
+                  {
+                    "id": "color",
+                    "value": {
+                      "mode": "fixed",
+                      "fixedColor": "#73BF69"
+                    }
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Energía solar del año"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "kwatth"
+                  }
+                ]
+              }
+            ]
           }
         }
       ]

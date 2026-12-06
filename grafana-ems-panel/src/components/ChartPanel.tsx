@@ -25,6 +25,19 @@ export interface ChartOptions {
   labelUnit?: string;
   /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
   monthlyMax?: boolean;
+  /** Líneas: promedio de cada serie en la leyenda y banda de ahorro entre la línea base y «Con EMS». */
+  summary?: boolean;
+}
+
+/** Promedio de una serie en el eje visible. */
+export function meanOf(s: Map<string | number, number>): number | undefined {
+  let a = 0;
+  let k = 0;
+  s.forEach((v) => {
+    a += v;
+    k++;
+  });
+  return k ? a / k : undefined;
 }
 
 /** Índice del máximo de cada mes (hora de Panamá) de una serie. */
@@ -184,7 +197,9 @@ export function timeTicks(t0: number, t1: number, maxTicks = 8): number[] {
     }
   } else {
     const d = new Date(t0 - OFF);
-    for (let y = d.getUTCFullYear(), m = d.getUTCMonth() + 1; ; m++) {
+    // el primer mes también se marca si el eje empieza en su primer día (p. ej. «ene» en el año completo)
+    const desde = d.getUTCDate() === 1 ? d.getUTCMonth() : d.getUTCMonth() + 1;
+    for (let y = d.getUTCFullYear(), m = desde; ; m++) {
       const t = Date.UTC(y, m, 1) + OFF;
       if (t > t1) {
         break;
@@ -340,6 +355,13 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
     setHover({ i: best, px: e.clientX - r.left, py: e.clientY - r.top });
   };
 
+  const baseS = series.find((x) => /base/i.test(x.name));
+  const emsS = series.find((x) => /^(con ems|consumo real)$/i.test(x.name.trim()));
+  const media = (name: string) => {
+    const ser = data.series.find((x) => x.name === name);
+    return ser ? meanOf(ser.points) : undefined;
+  };
+  const mBase = baseS ? meanOf(baseS.points) : undefined;
   const ink = theme.colors.text.primary;
   const ink2 = theme.colors.text.secondary;
   const grid = theme.colors.border.weak;
@@ -515,6 +537,27 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               );
             })}
 
+          {!bars && options.summary && baseS && emsS && (
+            <path
+              d={(() => {
+                const comun = xs
+                  .map((x, i) => [i, baseS.points.get(x), emsS.points.get(x)] as const)
+                  .filter(([, b, e]) => b !== undefined && e !== undefined);
+                if (comun.length < 2) {
+                  return '';
+                }
+                const ida = comun.map(([i, , e], k) => `${k ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(e!).toFixed(1)}`);
+                const vuelta = comun
+                  .slice()
+                  .reverse()
+                  .map(([i, b]) => `L${sx(i).toFixed(1)},${sy(b!).toFixed(1)}`);
+                return ida.join('') + vuelta.join('') + 'Z';
+              })()}
+              fill="#73BF69"
+              opacity={0.13}
+              data-testid="ems-chart-ahorro"
+            />
+          )}
           {!bars &&
             series.map((s, si) => {
               const pts: Array<[number, number]> = [];
@@ -529,7 +572,8 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               }
               const ref = /^demanda m/i.test(s.name);
               const dashed = ref || /pron|base/i.test(s.name);
-              const fill = /real|paneles|irrad/i.test(s.name) && !/tendencia/i.test(s.name);
+              const fill =
+                /real|paneles|irrad/i.test(s.name) && !/tendencia/i.test(s.name) && !(options.summary && s === emsS);
               const c = colorFor(s.name, si);
               const d = pts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
               const last = pts[pts.length - 1];
@@ -734,8 +778,22 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
               title="Mostrar u ocultar"
             >
               <i style={{ background: colorFor(name, i), height: bars && !/^demanda m/i.test(name) ? 9 : 3 }} /> {name}
+              {!bars && options.summary && media(name) !== undefined && (
+                <b className={styles.legendValue}>
+                  {' '}
+                  {fmt(media(name)!, dec)} {unit}
+                  {/^(con ems|consumo real)$/i.test(name.trim()) && mBase
+                    ? ` (${fmt(((media(name)! - mBase) / mBase) * 100, 0)} %)`
+                    : ''}
+                </b>
+              )}
             </button>
           ))}
+        {!bars && options.summary && baseS && emsS && (
+          <span className={styles.legendItem}>
+            <i style={{ background: '#73BF69', opacity: 0.5, height: 9 }} /> Ahorro del EMS
+          </span>
+        )}
       </div>
     </div>
   );
@@ -820,6 +878,11 @@ const getStyles = (theme: GrafanaTheme2) => ({
       vertical-align: middle;
       margin-right: 2px;
     }
+  `,
+  legendValue: css`
+    color: ${theme.colors.text.primary};
+    font-weight: ${theme.typography.fontWeightMedium};
+    font-variant-numeric: tabular-nums;
   `,
   legendGroup: css`
     display: inline-flex;

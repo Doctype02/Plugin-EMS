@@ -29,7 +29,7 @@ describe('marcas del eje de tiempo', () => {
     expect(timeTicks(d0, d0 + 86_400_000 - 1, 30)).toHaveLength(24); // gráfica ancha: cada hora
     expect(timeTicks(d0 + 8 * 3_600_000, d0 + 12 * 3_600_000, 30)).toHaveLength(25); // 4 h: cada 10 min
     const y = timeTicks(Date.UTC(2026, 0, 1, 5), Date.UTC(2026, 11, 31, 5));
-    expect(y).toHaveLength(11);
+    expect(y).toHaveLength(12); // de enero a diciembre
   });
 });
 
@@ -54,5 +54,21 @@ describe('máximo de cada mes', () => {
       [xs[3], 100],
     ]);
     expect(monthlyMaxima(xs, pts)).toEqual([1, 2]);
+  });
+});
+
+describe('promedio de una serie', () => {
+  it('promedia los puntos visibles', () => {
+    const { meanOf } = jest.requireActual('./ChartPanel');
+    expect(
+      meanOf(
+        new Map([
+          [1, 10],
+          [2, 20],
+          [3, 30],
+        ])
+      )
+    ).toBe(20);
+    expect(meanOf(new Map())).toBeUndefined();
   });
 });

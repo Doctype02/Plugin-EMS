@@ -47,6 +47,12 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
       defaultValue: false,
       showIf: (c) => c.mode === 'grafica' && c.chartKind === 'lineas',
     })
+    .addBooleanSwitch({
+      path: 'summary',
+      name: 'Promedios en la leyenda y banda de ahorro',
+      defaultValue: false,
+      showIf: (c) => c.mode === 'grafica' && c.chartKind === 'lineas',
+    })
     .addRadio({
       path: 'defaultView',
       name: 'Vista inicial',
