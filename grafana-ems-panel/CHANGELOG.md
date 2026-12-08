@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.19.4
+
+- Sobreocupación: el aire sube su consumo para sostener la consigna. Antes, en la sobreocupación diaria de la demo
+  (Z03, 2:00 a 3:30 PM) la temperatura subía hasta +3 °C de forma ficticia mientras el VRF seguía a carga parcial.
+  Ahora la carga de las personas sube la modulación del compresor, la sala se queda en su consigna (unas décimas de
+  desfase mientras la gente entra o sale) y la gente entra y sale en 15 min. La alarma pasa a «Sobreocupación».
+- El limitador de demanda nunca recorta el aire de una zona por encima de su aforo.
+
 ## 1.19.3
 
 - El calendario de la barra de tiempo se ve también con el panel en pantalla completa: antes se montaba fuera del
