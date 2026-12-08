@@ -188,6 +188,9 @@ ems:
   confort_max_c: 26.0
   confort_min_c: 21.0
   alarma_servidor_c: 27.0
+  # alertas de ocupación (personas / aforo de diseño de la zona): alerta por encima del aforo, crítica muy por encima
+  aforo_alerta_pct: 100            # > 100 % del aforo → alerta (OCUPACION_ALTA)
+  aforo_critico_pct: 125           # ≥ 125 % del aforo → crítica (OCUPACION_CRITICA)
   mpc_horizonte_pasos: 6
   mpc_niveles: [0.0, 0.25, 0.5, 0.75, 1.0]
   mpc_peso_confort: 25.0

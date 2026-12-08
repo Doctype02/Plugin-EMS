@@ -170,9 +170,17 @@ La leyenda de abajo explica los colores de la capa activa y cuenta cuántas zona
 
 ### Alarmas
 
-Lista de alarmas activas con su nivel (**Crítica**, **Alerta**, **Info**), zona y hora. Haz clic en una alarma para ir
-a su zona. **Reconocer** (o **Reconocer todas**) las marca como vistas; la alarma sigue mientras dure la causa. La
-pestaña lleva un número con las alarmas activas y se pone roja si hay alguna crítica.
+Histórico de incidencias del día (al estilo de los «problemas» de Zabbix): cada alarma aparece una vez, con su nivel
+(**Crítica**, **Alerta**, **Info**), su estado (**ACTIVA** o **RESUELTA**), la hora de inicio, la de recuperación y
+la duración. Arriba se filtra por estado (**Todas · Activas · Resueltas**) y por gravedad. Haz clic en la zona para
+ir a ella. **Reconocer** abre una nota opcional (causa, acción tomada) y la incidencia queda marcada con la hora y el
+usuario; **Reconocer las activas** marca todas las activas de una vez. Los reconocimientos se guardan en el
+navegador. La pestaña lleva un número con las alarmas activas y se pone roja si hay alguna crítica.
+
+**Alertas de ocupación:** si una zona pasa de su aforo de diseño durante 15 minutos seguidos se abre
+`OCUPACION_ALTA` (alerta); desde el 125 % del aforo, `OCUPACION_CRITICA` (crítica, por la evacuación). Si todo el
+edificio supera su aforo se abre `OCUPACION_EDIFICIO`. Los umbrales están en `config/edificio.yaml`
+(`aforo_alerta_pct`, `aforo_critico_pct`).
 
 ---
 

@@ -15,6 +15,7 @@ const P = Object.assign({
     luces_desocupado: 0.0, retardo_vacancia_min: 15,
     limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_margen_confort: 0.75,
     confort_max: 26.0, confort_min: 21.0, alarma_servidor: 27.0,
+    aforo_alerta: 100, aforo_critico: 125,   // % del aforo de diseño: alerta (>) y crítica (≥), sostenido 15 min
     plr_min: 0.15, banda_prop: 2.0,
     // planta de respaldo (modo emergencia): límite = gen_kw × gen_carga_max
     gen_kw: 100, gen_carga_max: 0.8, sp_emergencia: 25.0, sp_emergencia_min: 24.0, luces_emergencia: 0.7,
@@ -29,6 +30,8 @@ const P = Object.assign({
 const HVAC = P.hvac || /*@HVAC@*/{"Z01": [5.76, 1.72, 0.147], "Z02": [19.41, 1.72, 0.435], "Z03": [13.36, 1.72, 0.269], "Z04": [17.04, 2.08, 0.433], "Z05": [16.13, 2.08, 0.397], "Z06": [15.31, 2.08, 0.37], "Z07": [14.54, 2.08, 0.341], "Z08": [3.55, 2.08, 0.099], "Z09": [2.89, 3.08, 0.086], "Z10": [0.16, 1.72, 0.003]}/*@FIN@*/;
 // Planta de cada zona (la genera build_flows.py; se puede reemplazar con flow "parametros" → plantas)
 const PLANTAS = P.plantas || /*@PLANTAS@*/{}/*@FIN@*/;
+// Aforo de diseño (personas) de cada zona con puestos (lo genera build_flows.py)
+const AFORO = P.aforo || /*@AFORO@*/{}/*@FIN@*/;
 // capacidad pedida por el terminal (ley proporcional, igual que ems/edificio.py: fraccion_carga)
 const fraccionCarga = (t, sp) => Math.min(1, Math.max(P.plr_min, (t - sp + P.banda) / P.banda_prop));
 
@@ -85,6 +88,28 @@ function cond(clave, activa, pasos) {
 }
 function alarma(nivel, codigo, zona, mensaje, valor) {
     alarmas.push({ ts: med.ts, nivel, codigo, zona, mensaje, valor: valor === undefined ? null : valor, origen: "nodered" });
+}
+
+// ---------------------------------------------------------------- alertas de ocupación (igual que ems/control.py)
+{
+    const pasosOcup = Math.max(1, Math.floor(15 / P.paso_min));
+    let personas = 0, aforoTotal = 0;
+    for (const zid of Object.keys(zonas)) {
+        const cap = AFORO[zid], n = zonas[zid].ocupantes;
+        if (!cap || typeof n !== "number") continue;
+        personas += n;
+        aforoTotal += cap;
+        const pct = 100 * n / cap;
+        const texto = `${n} personas en ${zid} (aforo ${cap}, ${pct.toFixed(0)} %)`;
+        if (cond(zid + ":OCUP_CRIT", pct >= P.aforo_critico, pasosOcup)) alarma("crit", "OCUPACION_CRITICA", zid, texto, n);
+        if (cond(zid + ":OCUP_ALTA", pct > P.aforo_alerta && pct < P.aforo_critico, pasosOcup)) alarma("warn", "OCUPACION_ALTA", zid, texto, n);
+    }
+    if (aforoTotal) {
+        const pct = 100 * personas / aforoTotal;
+        if (cond("EDIF:OCUP", pct > P.aforo_alerta))
+            alarma(pct >= P.aforo_critico ? "crit" : "warn", "OCUPACION_EDIFICIO", "EDIF",
+                `${personas} personas en el edificio (aforo ${aforoTotal}, ${pct.toFixed(0)} %)`, personas);
+    }
 }
 
 // ---------------------------------------------------------------- validación de sensores + alarmas
