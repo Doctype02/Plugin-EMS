@@ -33,6 +33,12 @@ interface Props {
 type View = 'days' | 'months' | 'years';
 
 const POP_W = 296;
+
+/** Contenedor del calendario: el elemento a pantalla completa que contiene el botón, o el body. */
+export function portalHost(trigger: Element | null, doc: Document = document): Element {
+  const fs = doc.fullscreenElement;
+  return fs && (!trigger || fs.contains(trigger)) ? fs : doc.body;
+}
 const MARGIN = 8;
 
 export interface PopoverPos {
@@ -86,6 +92,11 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
   const [typed, setTyped] = useState('');
   const [typedError, setTypedError] = useState(false);
   const [today, setToday] = useState<string | undefined>(undefined);
+  /**
+   * Dónde se monta el calendario: en el body o, si el panel está en pantalla completa (Fullscreen API), dentro del
+   * elemento a pantalla completa, porque el navegador sólo pinta ese elemento y lo que cuelga de él.
+   */
+  const [host, setHost] = useState<Element | null>(null);
   const [pos, setPos] = useState<PopoverPos>({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -118,6 +129,7 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
     setTyped(formatDmy(value));
     setTypedError(false);
     setToday(getToday?.());
+    setHost(portalHost(triggerRef.current));
     focusGrid.current = true;
     setOpen(true);
   };
@@ -156,7 +168,11 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('resize', place);
     window.addEventListener('scroll', place, true);
+    // al entrar o salir de pantalla completa el calendario quedaría en el sitio equivocado: se cierra
+    const onFullscreen = () => close(false);
+    document.addEventListener('fullscreenchange', onFullscreen);
     return () => {
+      document.removeEventListener('fullscreenchange', onFullscreen);
       window.removeEventListener('pointerdown', onDown, true);
       window.removeEventListener('resize', place);
       window.removeEventListener('scroll', place, true);
@@ -280,6 +296,7 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
       </button>
 
       {open &&
+        host &&
         createPortal(
           <div
             ref={popRef}
@@ -480,7 +497,7 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
                 : `De ${formatDmy(min)} a ${formatDmy(max)}`}
             </div>
           </div>,
-          document.body
+          host
         )}
     </>
   );

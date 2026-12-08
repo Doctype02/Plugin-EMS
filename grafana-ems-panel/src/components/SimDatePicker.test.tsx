@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SimDatePicker, placePopover } from './SimDatePicker';
+import { SimDatePicker, placePopover, portalHost } from './SimDatePicker';
 
 const Harness = ({ start = '2026-12-05', onChange }: { start?: string; onChange?: (v: string) => void }) => {
   const [v, setV] = useState(start);
@@ -114,5 +114,25 @@ describe('placePopover', () => {
 
   it('no se sale por la derecha', () => {
     expect(placePopover({ top: 100, bottom: 128, left: 1200 }, 346, 1280, 900).left).toBe(1280 - 296 - 8);
+  });
+});
+
+describe('pantalla completa', () => {
+  afterEach(() => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: null });
+  });
+
+  it('monta el calendario dentro del elemento a pantalla completa', () => {
+    const panel = document.createElement('div');
+    document.body.appendChild(panel);
+    render(<Harness />, { container: panel });
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: panel });
+    open();
+    expect(panel.contains(screen.getByTestId('ems-date-picker'))).toBe(true);
+    expect(portalHost(screen.getByTestId('ems-sim-day-input'))).toBe(panel);
+  });
+
+  it('sin pantalla completa lo monta en el body', () => {
+    expect(portalHost(null)).toBe(document.body);
   });
 });

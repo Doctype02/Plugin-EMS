@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.3
+
+- El calendario de la barra de tiempo se ve también con el panel en pantalla completa: antes se montaba fuera del
+  elemento a pantalla completa y el navegador no lo pintaba. Ahora se monta dentro de él, y se cierra al entrar o
+  salir de pantalla completa.
+
 ## 1.19.2
 
 - El calendario de la barra de tiempo se abre siempre dentro de la ventana: en portátiles de 14" (1366×768 o
