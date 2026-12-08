@@ -628,10 +628,8 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const inc = incident(t, opts.demoIncidents !== false);
   const ev = zoneEvents(z, t, opts.events);
   const occupants = zoneOccupants(z, t, opts);
-  const crowd =
-    activeOcc(z.id, t, opts)?.people === undefined && inc?.zone === z.id && inc.kind === 'sobreocupacion'
-      ? crowdRamp(inc, c.h)
-      : undefined;
+  const forced = activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0;
+  const crowd = !forced && inc?.zone === z.id && inc.kind === 'sobreocupacion' ? crowdRamp(inc, c.h) : undefined;
   // el pasillo no tiene aforo: se considera ocupado (tránsito) cuando hay gente en el edificio
   const occupiedReal = occupants > 0 || (z.type === 'pasillo' && buildingOccupied);
   // el EMS y el terminal usan el detector de presencia (que puede estar forzado o congelado)
@@ -927,10 +925,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     events: ev.kinds.length ? ev.kinds : undefined,
     fire: !!ev.fire,
     noPower: sinRed,
-    peopleForced:
-      (activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0) ||
-      activeOcc('*', t, opts)?.pct !== undefined ||
-      undefined,
+    peopleForced: forced || activeOcc('*', t, opts)?.pct !== undefined || undefined,
     override: !!ov,
     updatedAt: t,
     wantsCooling: hvacOn,
@@ -1478,15 +1473,6 @@ function demoAlarms(
         zone: inc.zone,
         message: `${z.temp.toFixed(1)} °C > 26 °C con ocupación (falla de HVAC)`,
         value: z.temp,
-      });
-    } else if (inc.kind === 'sobreocupacion' && z.occupants > (ZONE_BY_ID[inc.zone]?.occupants ?? Infinity)) {
-      out.push({
-        ts: startOf(inc.from),
-        level: 'warn',
-        code: 'SOBREOCUPACION',
-        zone: inc.zone,
-        message: `${z.occupants} personas (aforo ${ZONE_BY_ID[inc.zone]?.occupants}): el aire sube su consumo para sostener ${z.setpoint.toFixed(1)} °C`,
-        value: z.occupants,
       });
     }
   }

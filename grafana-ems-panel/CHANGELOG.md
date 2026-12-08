@@ -1,12 +1,13 @@
 # Changelog
 
-## 1.20.0
+## 1.19.4
 
-- Pestaña «Alarmas» del Edificio 3D como histórico del día: incidencias activas y resueltas (inicio, recuperación,
-  duración, estado), filtros por estado y gravedad, y reconocimiento con nota opcional.
-- Alarmas de ocupación OCUPACION_ALTA, OCUPACION_CRITICA y OCUPACION_EDIFICIO (sostenidas 15 min sobre el aforo).
-- Sobreocupación: el aire sube su modulación con la carga de las personas y sostiene la consigna; la gente entra y
-  sale en 15 min; el limitador de demanda no recorta el aire de una sala sobreocupada.
+- Sobreocupación: el aire sube su consumo para sostener la consigna. Antes, en la sobreocupación diaria de la demo
+  (Z03, 2:00 a 3:30 PM) la temperatura subía hasta +3 °C de forma ficticia mientras el VRF seguía a carga parcial.
+  Ahora la carga de las personas sube la modulación del compresor, la sala se queda en su consigna (unas décimas de
+  desfase mientras la gente entra o sale) y la gente entra y sale en 15 min. La alarma de esa sala es ahora la de
+  ocupación alta (ya no «Temperatura alta»).
+- El limitador de demanda nunca recorta el aire de una zona por encima de su aforo.
 
 ## 1.19.3
 
