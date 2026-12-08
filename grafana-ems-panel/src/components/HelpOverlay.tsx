@@ -23,7 +23,7 @@ const STEPS: Array<[GlyphName, string, string]> = [
   [
     'fire',
     'Simula',
-    'Pestaña Simular: incendio, corte de energía, fallas… y «¿qué pasaría si?» una temperatura se mantiene horas.',
+    'Pestaña Simular: incendio, corte de energía, fallas… y «¿qué pasaría si?» una temperatura se mantiene horas. Las fallas no quedan guardadas en el día: al cambiar de día se borran, salvo que uses «Guardar fallas del día» («Eliminar fallas del día» las quita).',
   ],
   [
     'building',

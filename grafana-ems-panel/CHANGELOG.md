@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.19.6
+
+- Las fallas simuladas ya no quedan guardadas en el día por defecto. Antes, una falla (incendio, corte, falla de VRF…)
+  seguía en la simulación al cambiar de fecha y volvía a aparecer al regresar a ese día. Ahora, al pasar a otro día
+  (calendario, barra de tiempo o medianoche) se olvidan las que no se guardaron; una falla en curso que cruza la
+  medianoche sigue hasta terminar.
+- Pestaña Simular, «Fallas del día»: dice cuántas hay sin guardar y guardadas, con dos botones: «Guardar fallas del
+  día» (quedan en esa fecha y vuelven a aparecer al regresar) y «Eliminar fallas del día» (con confirmación; el día se
+  rehace como si no hubieran ocurrido). Las guardadas llevan la etiqueta «guardada».
+- Crear una falla nueva ya no borra de la historia del día las fallas que ya terminaron ese día.
+- La etiqueta de la cabecera dice «Simulado · sincronizado» en lugar de «Simulación guardada»: indica que el servidor
+  comparte la simulación con los demás dashboards, no que las fallas queden guardadas.
+
 ## 1.19.5
 
 - La capacidad de las unidades de aire se muestra en BTU/h en lugar de kW térmicos (54,18 kW → 184 900 BTU/h):

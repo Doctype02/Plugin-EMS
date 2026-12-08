@@ -1,4 +1,4 @@
-import { newEvent } from './events';
+import { deleteDayEvents, eventsOfDay, forgetUnsaved, newEvent, saveDayEvents } from './events';
 import { BACKUP } from './model';
 import { simulate } from './simulator';
 
@@ -85,5 +85,35 @@ describe('eventos simulados', () => {
     const ok = simulate(at(14), base);
     const calor = simulate(at(14), { ...base, events: [newEvent('ola_calor', at(8), 600, { intensity: 6 })] });
     expect(calor.meter!.tExt).toBeGreaterThan(ok.meter!.tExt + 5);
+  });
+});
+
+describe('fallas del día: guardar y eliminar', () => {
+  const H = 3_600_000;
+  // 8 dic 2026, 00:00 de Panamá (UTC−5)
+  const d8 = Date.UTC(2026, 11, 8, 5);
+  const d9 = d8 + 24 * H;
+  const a = newEvent('incendio', d8 + 10 * H, 45, { zone: 'Z09' });
+  const b = newEvent('corte_energia', d8 + 23.5 * H, 60); // cruza la medianoche
+  const c = { ...newEvent('ola_calor', d9 + 9 * H, 60), saved: true };
+
+  it('por defecto las fallas no quedan guardadas', () => {
+    expect(a.saved).toBeUndefined();
+  });
+
+  it('al cambiar de día se olvidan las no guardadas (salvo la que cruza la medianoche)', () => {
+    expect(forgetUnsaved([a, b, c], d9).map((e) => e.id)).toEqual([b.id, c.id]);
+    expect(forgetUnsaved([a, b, c], d9 + 24 * H).map((e) => e.id)).toEqual([c.id]);
+  });
+
+  it('guardar marca sólo las del día y así sobreviven al cambio de día', () => {
+    const saved = saveDayEvents([a, b, c], d8);
+    expect(saved.filter((e) => e.saved).map((e) => e.id)).toEqual([a.id, b.id, c.id]);
+    expect(forgetUnsaved(saved, d9 + 24 * H).map((e) => e.id)).toEqual([a.id, b.id, c.id]);
+    expect(eventsOfDay(saved, d8).map((e) => e.id)).toEqual([a.id, b.id]);
+  });
+
+  it('eliminar quita todas las del día, guardadas o no', () => {
+    expect(deleteDayEvents(saveDayEvents([a, b, c], d8), d8).map((e) => e.id)).toEqual([c.id]);
   });
 });

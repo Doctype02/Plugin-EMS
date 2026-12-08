@@ -73,7 +73,7 @@ export const Header: React.FC<Props> = ({
                 className={cx(styles.demo, syncState === 'ok' && styles.demoSaved)}
                 title={
                   syncState === 'ok'
-                    ? 'Simulación guardada en el servidor: «Tiempo real» y los demás dashboards muestran estos mismos datos'
+                    ? 'Simulación sincronizada con el servidor: «Tiempo real» y los demás dashboards muestran estos mismos datos. Las fallas simuladas no quedan guardadas en el día salvo que uses «Guardar fallas del día» (pestaña Simular)'
                     : syncState === 'error'
                       ? 'No se pudo guardar en el servidor: los cambios sólo se ven en este navegador'
                       : 'Simulación del navegador'
@@ -81,7 +81,7 @@ export const Header: React.FC<Props> = ({
                 data-testid="ems-sync-badge"
               >
                 {syncState === 'ok'
-                  ? 'Simulación guardada'
+                  ? 'Simulado · sincronizado'
                   : syncState === 'error'
                     ? 'Simulado · sin guardar'
                     : 'Simulado'}

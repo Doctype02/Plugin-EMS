@@ -35,6 +35,11 @@ export interface SimEvent {
   end: number;
   /** Intensidad según el tipo (°C, kW, %, minutos de autonomía…). */
   intensity?: number;
+  /**
+   * Guardada en el día por el operador («Guardar fallas del día»). Sin guardar, la falla es temporal: se olvida al
+   * cambiar de día y no vuelve a aparecer al regresar a esa fecha.
+   */
+  saved?: boolean;
 }
 
 export interface EventDef {
@@ -137,6 +142,36 @@ export const EVENTS: Record<EventKind, EventDef> = {
 
 export function isActive(e: SimEvent, t: number): boolean {
   return t >= e.start && t < e.end;
+}
+
+const DAY_MS = 86_400_000;
+
+/** ¿Ocurre el evento (aunque sea en parte) en el día que empieza en `dayStart` (00:00 de Panamá)? */
+export function inDay(e: SimEvent, dayStart: number): boolean {
+  return e.start < dayStart + DAY_MS && e.end > dayStart;
+}
+
+/** Fallas y eventos simulados del día. */
+export function eventsOfDay(events: SimEvent[], dayStart: number): SimEvent[] {
+  return events.filter((e) => inDay(e, dayStart));
+}
+
+/** «Guardar fallas del día»: las del día quedan guardadas y vuelven a aparecer al regresar a esa fecha. */
+export function saveDayEvents(events: SimEvent[], dayStart: number): SimEvent[] {
+  return events.map((e) => (inDay(e, dayStart) && !e.saved ? { ...e, saved: true } : e));
+}
+
+/** «Eliminar fallas del día»: se quitan todas las del día (guardadas o no), como si no hubieran ocurrido. */
+export function deleteDayEvents(events: SimEvent[], dayStart: number): SimEvent[] {
+  return events.filter((e) => !inDay(e, dayStart));
+}
+
+/**
+ * Al pasar a otro día se olvidan las fallas sin guardar que no tocan ese día (por defecto no se guardan). Una falla
+ * en curso que cruza la medianoche sigue hasta terminar.
+ */
+export function forgetUnsaved(events: SimEvent[], dayStart: number): SimEvent[] {
+  return events.filter((e) => e.saved || inDay(e, dayStart));
 }
 
 export function activeEvents(events: SimEvent[] | undefined, t: number): SimEvent[] {
