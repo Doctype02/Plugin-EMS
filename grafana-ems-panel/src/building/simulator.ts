@@ -323,6 +323,25 @@ function baseWeather(t: number) {
   return { tExt, irr, rh };
 }
 
+/** Sobrecalentamiento máximo (°C) mientras entra la gente, antes de que el VRF alcance la nueva carga. */
+const CROWD_LAG_C = 0.4;
+/** Minutos que tarda la gente en entrar o salir en la sobreocupación de la demo. */
+const CROWD_RAMP_MIN = 15;
+
+/**
+ * Rampa de la sobreocupación de la demo: `f` es la fracción de la gente extra que ya está en la sala (sube
+ * en 15 min al empezar y baja en 15 min antes de terminar) y `lag` el desfase térmico del control (positivo
+ * mientras entra, negativo mientras sale, 0 con la carga estable).
+ */
+function crowdRamp(inc: { from: number; to: number }, h: number): { f: number; lag: number } {
+  const r = CROWD_RAMP_MIN / 60;
+  const up = Math.min(1, Math.max(0, (h - inc.from) / r));
+  const down = Math.min(1, Math.max(0, (inc.to - h) / r));
+  const f = Math.min(up, down);
+  const bell = 4 * f * (1 - f);
+  return { f, lag: up < 1 ? bell : down < 1 ? -bell : 0 };
+}
+
 /** Incidente de demostración del día (rota cada día). */
 export function incident(
   t: number,
@@ -587,8 +606,10 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const ev = zoneEvents(z, t, opts.events);
   const forced = activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0;
   let occupants = plannedOccupants(z, t, c, opts);
-  if (!forced && inc?.zone === z.id && inc.kind === 'sobreocupacion') {
-    occupants = Math.round(z.occupants * 1.2);
+  // sobreocupación de la demo: la gente entra y sale poco a poco (15 min), nunca de golpe
+  const crowd = !forced && inc?.zone === z.id && inc.kind === 'sobreocupacion' ? crowdRamp(inc, c.h) : undefined;
+  if (crowd) {
+    occupants = Math.round(occupants + (Math.round(z.occupants * 1.2) - occupants) * crowd.f);
   }
   if (!forced && ev.overcrowd > 0 && z.occupants > 0) {
     occupants = Math.round(z.occupants * (1 + ev.overcrowd));
@@ -804,8 +825,11 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
         ? spPhys + BAND - (2 * BAND * phase) / duty
         : spPhys - BAND + (2 * BAND * (phase - duty)) / (1 - duty);
     }
-    if (fault?.kind === 'sobreocupacion') {
-      temp += Math.min(2.8, (c.h - fault.from) * 3.5);
+    if (crowd) {
+      // el VRF sube su modulación con la carga de las personas y sostiene la consigna; mientras la gente
+      // entra la zona se calienta unas décimas hasta que el compresor alcanza la nueva carga (y al salir
+      // se enfría un poco de más hasta que baja), luego vuelve a la consigna
+      temp += CROWD_LAG_C * crowd.lag;
     }
   } else if (ov?.hvac === 'off') {
     const mins = (t - ov.since) / MIN;
@@ -1435,14 +1459,14 @@ function demoAlarms(
         message: `${z.temp.toFixed(1)} °C > 26 °C con ocupación (falla de HVAC)`,
         value: z.temp,
       });
-    } else if (inc.kind === 'sobreocupacion' && z.temp > 26) {
+    } else if (inc.kind === 'sobreocupacion' && z.occupants > (ZONE_BY_ID[inc.zone]?.occupants ?? Infinity)) {
       out.push({
-        ts: startOf(inc.from + 0.6),
+        ts: startOf(inc.from),
         level: 'warn',
-        code: 'TEMP_ALTA',
+        code: 'SOBREOCUPACION',
         zone: inc.zone,
-        message: `${z.temp.toFixed(1)} °C > 26 °C: sala sobre su aforo (${z.occupants} personas)`,
-        value: z.temp,
+        message: `${z.occupants} personas (aforo ${ZONE_BY_ID[inc.zone]?.occupants}): el aire sube su consumo para sostener ${z.setpoint.toFixed(1)} °C`,
+        value: z.occupants,
       });
     }
   }

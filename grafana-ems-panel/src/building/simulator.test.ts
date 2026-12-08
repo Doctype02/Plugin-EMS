@@ -82,6 +82,35 @@ describe('simulador del edificio', () => {
     }
   });
 
+  it('con sobreocupación el aire sube su consumo y sostiene la consigna, sin saltos', () => {
+    let day = 2;
+    while (incident(at(14, 30, day))?.kind !== 'sobreocupacion') {
+      day++;
+    }
+    const withCrowd = { ...opts, limitKw: 1000 };
+    const without = { ...withCrowd, demoIncidents: false };
+    let prevOcc: number | undefined;
+    for (let m = 13 * 60 + 50; m <= 15 * 60 + 40; m += 5) {
+      const s = simulate(at(0, m, day), withCrowd).zones.Z03;
+      const b = simulate(at(0, m, day), without).zones.Z03;
+      // la gente entra y sale poco a poco
+      if (prevOcc !== undefined) {
+        expect(Math.abs(s.occupants - prevOcc)).toBeLessThanOrEqual(3);
+      }
+      prevOcc = s.occupants;
+      // la temperatura nunca se aleja más de unas décimas de la consigna
+      expect(Math.abs(s.temp - s.setpoint)).toBeLessThan(0.8);
+      if (m >= 14 * 60 + 15 && m < 15 * 60 + 15) {
+        expect(s.occupants).toBe(Math.round(ZONES.find((z) => z.id === 'Z03')!.occupants * 1.2));
+        // el compresor trabaja más que sin la gente extra para sostener la consigna
+        expect(s.pHvac).toBeGreaterThan(b.pHvac + 0.2);
+      }
+    }
+    const s = simulate(at(14, 30, day), withCrowd);
+    expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'SOBREOCUPACION')).toBe(true);
+    expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'TEMP_ALTA')).toBe(false);
+  });
+
   it('línea base del modelo E+: setpoints de horario 24 h, pico ≈ 110–140 kW y sin limitador', () => {
     const o = { ...opts, demoIncidents: false, controller: 'baseline' as const };
     let peak = 0;
