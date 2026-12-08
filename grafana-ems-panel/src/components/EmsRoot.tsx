@@ -66,7 +66,7 @@ export const EmsRoot: React.FC<PanelProps<EmsOptions>> = (props) => {
   const zoom = activeZoom(locationService.getLocation().pathname, String(q.from ?? ''), String(q.to ?? ''));
   const body =
     props.options.mode === 'sincronizacion' ? (
-      <SimSyncBar controlUrl={props.options.controlUrl} />
+      <SimSyncBar controlUrl={props.options.controlUrl} pdf={props.options.pdfReport ? props.data.series : undefined} />
     ) : props.options.mode === 'grafica' ? (
       <ChartPanel
         frames={props.data.series}

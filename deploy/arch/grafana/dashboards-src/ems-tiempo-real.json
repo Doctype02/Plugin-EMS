@@ -196,13 +196,75 @@
       },
       "options": {
         "mode": "sincronizacion",
-        "controlUrl": "http://{host}:1880/ems/control"
+        "controlUrl": "http://{host}:1880/ems/control",
+        "pdfReport": true
       },
       "fieldConfig": {
         "defaults": {},
         "overrides": []
       },
-      "targets": []
+      "targets": [
+        {
+          "refId": "ENERGIA",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> aggregateWindow(every: 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({r with _field: \"p_neto_kw\", _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group(columns: [\"_start\", \"_stop\"])\n  |> integral(unit: 1h)\n  |> keep(columns: [\"_value\"])"
+        },
+        {
+          "refId": "SOLAR_KWH",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Botón «Descargar PDF»: energía que produjeron hoy los paneles (kWh) hasta la hora simulada.\n// Estándar de 15 min: promedio de cada intervalo × 15/60 h.\ndia0 = time(v: \"${dia0}\")\nahora = time(v: \"${ahora}\")\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"p_fv_kw\")\n  |> aggregateWindow(every: 15m, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _value: if r._value > 0.0 then r._value * 0.25 else 0.0}))\n  |> group()\n  |> sum()\n  |> keep(columns: [\"_value\"])"
+        },
+        {
+          "refId": "COMPRA",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"p_total_kw\" or r._field == \"p_red_kw\" or r._field == \"precio_usd_kwh\")\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      red = if exists r.p_red_kw then r.p_red_kw else r.p_total_kw\n      return {r with _value: if red > 0.0 then red * r.precio_usd_kwh else 0.0}\n  })\n  |> integral(unit: 1h)\n  |> map(fn: (r) => ({_time: now(), _value: r._value, _field: \"Compra a la red\"}))\n  |> group(columns: [\"_field\"])"
+        },
+        {
+          "refId": "CREDITO",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\")\n  |> filter(fn: (r) => r._field == \"p_total_kw\" or r._field == \"p_red_kw\" or r._field == \"precio_usd_kwh\")\n  // Mediana de 15 min (3 muestras de 5 min): quita el pico aislado de ~120 kW que deja cada\n  // reinicio del simulador sin recortar picos reales (pico físico de 28 días: 137,9 kW tras el filtro)\n  |> aggregateWindow(every: 15m, fn: median, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      red = if exists r.p_red_kw then r.p_red_kw else r.p_total_kw\n      return {r with _value: if red < 0.0 then -red * 0.1 else 0.0}\n  })\n  |> integral(unit: 1h)\n  |> map(fn: (r) => ({_time: now(), _value: r._value, _field: \"Crédito solar\"}))\n  |> group(columns: [\"_field\"])"
+        },
+        {
+          "refId": "CONSUMO",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"math\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_total_kw\" or r._field == \"p_fv_kw\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _value: math.mMax(x: r.p_total_kw - (if exists r.p_fv_kw then r.p_fv_kw else 0.0), y: 0.0)}))\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+        },
+        {
+          "refId": "SOLAR",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"p_fv_kw\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
+        },
+        {
+          "refId": "RED",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "ems-influx"
+          },
+          "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// día que se está simulando en el Edificio 3D (variables del dashboard dia0/ahora, leídas una vez por refresco del reloj\n// de la simulación): sus datos se dibujan sobre el eje de hoy\ndia0 = time(v: \"${dia0}\")\ndia1 = date.add(d: 1d, to: dia0)\nahora = time(v: \"${ahora}\")\noff = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"modo_energia_cod\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
+        }
+      ],
+      "datasource": {
+        "type": "influxdb",
+        "uid": "ems-influx"
+      }
     },
     {
       "type": "gauge",

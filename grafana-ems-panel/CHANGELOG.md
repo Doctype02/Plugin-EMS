@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.20.0
+
+- Tiempo real: botón «Descargar PDF» en la franja «Qué se está simulando». Descarga un reporte (A4 apaisado) del día
+  que se está simulando en el Edificio 3D: día y hora hasta la que hay datos, resumen en cifras (energía hoy,
+  producción de los paneles en kWh, compra a la red, crédito solar, costo neto, consumo y solar en este momento,
+  estado de la red), los indicadores y las gráficas del Resumen (Consumo del día, Consumo por tipo y hora, Costo de
+  operación por hora, CO₂ del día, Irradiación solar del día) tal como se ven en pantalla.
+- Las cifras salen de consultas de la propia franja, copiadas de los indicadores del dashboard, para que coincidan
+  con lo que se ve. La producción solar del día es nueva: promedio de cada intervalo de 15 min × 15/60 h.
+- Opción nueva del panel en modo «Sincronización»: «Botón «Descargar PDF»» (apagada por defecto).
+
 ## 1.19.6
 
 - Las fallas simuladas ya no quedan guardadas en el día por defecto. Antes, una falla (incendio, corte, falla de VRF…)

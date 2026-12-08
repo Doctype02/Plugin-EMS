@@ -4,6 +4,11 @@ import { ViewMode } from 'building/views';
 export interface EmsOptions {
   /** «edificio» (panel 3D) o «sincronizacion» (franja que mantiene un dashboard en el día simulado del 3D). */
   mode?: 'edificio' | 'sincronizacion' | 'grafica';
+  /**
+   * Franja de sincronización: botón «Descargar PDF» con el resumen del día simulado. Las cifras salen de las
+   * consultas de la propia franja (refId ENERGIA, SOLAR_KWH, COMPRA, CREDITO, CONSUMO, SOLAR, RED).
+   */
+  pdfReport?: boolean;
   /** Modo «Gráfica»: líneas o barras, unidad del eje y y decimales. */
   chartKind?: 'lineas' | 'barras';
   yUnit?: string;

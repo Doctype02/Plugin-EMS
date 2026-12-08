@@ -1,6 +1,6 @@
 {
   "name": "ems-panel",
-  "version": "1.19.6",
+  "version": "1.20.0",
   "scripts": {
     "build": "webpack -c ./.config/webpack/webpack.config.ts --env production",
     "dev": "webpack -w -c ./.config/webpack/webpack.config.ts --env development",
@@ -76,6 +76,8 @@
     "@grafana/runtime": "13.2.3",
     "@grafana/schema": "13.2.3",
     "@grafana/ui": "13.2.3",
+    "html-to-image": "^1.11.13",
+    "jspdf": "^4.2.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

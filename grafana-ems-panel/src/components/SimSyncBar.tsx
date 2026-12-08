@@ -8,12 +8,13 @@
  *    usan vuelven a ejecutarse al momento, aunque la pestaña esté en segundo plano.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { GrafanaTheme2 } from '@grafana/data';
+import { DataFrame, GrafanaTheme2 } from '@grafana/data';
 import { config, locationService } from '@grafana/runtime';
 import { css } from '@emotion/css';
-import { useStyles2 } from '@grafana/ui';
+import { Button, useStyles2, useTheme2 } from '@grafana/ui';
 import { WEEKDAYS, atHour, atWeekday, localParts, setTime, simNow } from 'building/clock';
 import { DemoState, demoFromJson, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
+import { GRAFICAS, INDICADORES, capturarPaneles, descargarPdf, resumenDe } from './pdfReport';
 
 export const DEMO_CHANNEL = 'ems-demo';
 /** Hora del navegador (fuera del render). */
@@ -46,10 +47,15 @@ export function simLabel(t: number, speed: number, playing: boolean): string {
 
 interface Props {
   controlUrl: string;
+  /** Datos de las consultas de la franja: si se pasan, aparece el botón «Descargar PDF» (Tiempo real). */
+  pdf?: DataFrame[];
 }
 
-export const SimSyncBar: React.FC<Props> = ({ controlUrl }) => {
+export const SimSyncBar: React.FC<Props> = ({ controlUrl, pdf }) => {
   const styles = useStyles2(getStyles);
+  const theme = useTheme2();
+  const root = useRef<HTMLDivElement>(null);
+  const [pdfEstado, setPdfEstado] = useState<'listo' | 'generando' | 'error'>('listo');
   const [state, setState] = useState<DemoState | undefined>();
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -139,8 +145,30 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl }) => {
 
   const t = state ? simNow(state.clock, now) : undefined;
   const parts = t !== undefined ? localParts(t) : undefined;
+
+  const generarPdf = async () => {
+    if (!pdf || pdfEstado === 'generando') {
+      return;
+    }
+    setPdfEstado('generando');
+    try {
+      // hora simulada al pulsar (sin conexión con la simulación: la variable «ahora» del dashboard)
+      const tSim = t ?? (Date.parse(locationService.getSearchObject()['var-ahora'] as string) || Date.now());
+      // cifras al pulsar: al desplazar la página para capturar, Grafana puede renovar los datos de la franja
+      const resumen = resumenDe(pdf);
+      const fondo = theme.colors.background.primary;
+      const indicadores = await capturarPaneles(INDICADORES, root.current, fondo);
+      const graficas = await capturarPaneles(GRAFICAS, root.current, fondo);
+      await descargarPdf({ tSim, resumen, indicadores, graficas });
+      setPdfEstado('listo');
+    } catch (e) {
+      console.error('EMS: no se pudo generar el PDF', e);
+      setPdfEstado('error');
+    }
+  };
+
   return (
-    <div className={styles.bar} data-testid="ems-sim-sync">
+    <div className={styles.bar} data-testid="ems-sim-sync" ref={root}>
       <span className={styles.title}>Qué se está simulando</span>
       <span className={styles.value}>
         {t !== undefined
@@ -152,6 +180,19 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl }) => {
       <span className={error ? styles.err : styles.ok}>
         {error ? 'sin conexión' : 'sincronizado con el Edificio 3D'}
       </span>
+      {pdf && (
+        <Button
+          size="sm"
+          variant={pdfEstado === 'error' ? 'destructive' : 'secondary'}
+          icon={pdfEstado === 'generando' ? 'spinner' : 'file-alt'}
+          disabled={pdfEstado === 'generando'}
+          onClick={generarPdf}
+          tooltip="Descarga en PDF el resumen del día que se está simulando: cifras de energía y costo, producción de los paneles, indicadores y gráficas"
+          data-testid="ems-sync-pdf"
+        >
+          {pdfEstado === 'generando' ? 'Generando PDF…' : pdfEstado === 'error' ? 'Reintentar PDF' : 'Descargar PDF'}
+        </Button>
+      )}
       {t !== undefined && parts && (
         <span className={styles.controls}>
           <span className={styles.days} role="group" aria-label="Día de la semana">

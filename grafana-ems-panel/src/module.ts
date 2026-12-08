@@ -21,6 +21,14 @@ export const plugin = new PanelPlugin<EmsOptions>(EmsRoot).setPanelOptions((buil
         ],
       },
     })
+    .addBooleanSwitch({
+      path: 'pdfReport',
+      name: 'Botón «Descargar PDF»',
+      description:
+        'Descarga el resumen del día simulado con las gráficas del dashboard. Las cifras salen de las consultas de este panel (refId ENERGIA, SOLAR_KWH, COMPRA, CREDITO, CONSUMO, SOLAR, RED)',
+      defaultValue: false,
+      showIf: (c) => c.mode === 'sincronizacion',
+    })
     .addRadio({
       path: 'chartKind',
       name: 'Tipo de gráfica',
