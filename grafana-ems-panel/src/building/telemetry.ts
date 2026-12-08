@@ -330,6 +330,8 @@ export interface Snapshot {
   meter?: MeterState;
   ems?: EmsState;
   alarms: EmsAlarm[];
+  /** Todos los registros de alarma del rango consultado (para el histórico de incidencias). */
+  alarmLog?: EmsAlarm[];
 }
 
 /** Series por zona (o 'EDIF' para el medidor) y campo, para tendencias. */
@@ -657,6 +659,7 @@ export function snapshotFromFrames(series: DataFrame[]): { snapshot: Snapshot; h
     meter: meter && meter.pTotal !== undefined ? (fillMeter(meter) as MeterState) : undefined,
     ems: ems ? fillEms(ems) : undefined,
     alarms: activeAlarms(alarms, time),
+    alarmLog: alarms,
   };
   return { snapshot, history };
 }

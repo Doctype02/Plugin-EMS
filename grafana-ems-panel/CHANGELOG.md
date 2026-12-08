@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0
+
+- Pestaña «Alarmas» del Edificio 3D como histórico del día: incidencias activas y resueltas (inicio, recuperación,
+  duración, estado), filtros por estado y gravedad, y reconocimiento con nota opcional.
+- Alarmas de ocupación OCUPACION_ALTA, OCUPACION_CRITICA y OCUPACION_EDIFICIO (sostenidas 15 min sobre el aforo).
+- Sobreocupación: el aire sube su modulación con la carga de las personas y sostiene la consigna; la gente entra y
+  sale en 15 min; el limitador de demanda no recorta el aire de una sala sobreocupada.
+
 ## 1.19.3
 
 - El calendario de la barra de tiempo se ve también con el panel en pantalla completa: antes se montaba fuera del

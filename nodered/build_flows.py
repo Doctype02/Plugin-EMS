@@ -29,6 +29,9 @@ def _desde_config(codigo: str) -> str:
                     codigo, flags=re.S)
     codigo = re.sub(r"/\*@PLANTAS@\*/\{.*?\}/\*@FIN@\*/",
                     "/*@PLANTAS@*/" + json.dumps({z.id: z.planta for z in m_config.zonas(cfg)}) + "/*@FIN@*/", codigo, flags=re.S)
+    codigo = re.sub(r"/\*@AFORO@\*/\{.*?\}/\*@FIN@\*/",
+                    "/*@AFORO@*/" + json.dumps({z.id: z.ocupantes for z in m_config.zonas(cfg) if z.ocupantes > 0})
+                    + "/*@FIN@*/", codigo, flags=re.S)
     valores = {
         "banda": e["banda_histeresis_c"], "sp_ocupado": e["setpoint_ocupado_c"], "sp_desocupado": e["setpoint_desocupado_c"],
         "precool_min": e["precool_min"], "entrada": o["hora_entrada"], "salida": o["hora_salida"],
@@ -37,6 +40,7 @@ def _desde_config(codigo: str) -> str:
         "limite_kw": e["limite_demanda_kw"], "dr_hist_kw": e["dr_histeresis_kw"], "dr_luces": e["dr_luces_nivel"],
         "dr_margen_confort": e["dr_margen_confort_c"],
         "confort_max": e["confort_max_c"], "confort_min": e["confort_min_c"], "alarma_servidor": e["alarma_servidor_c"],
+        "aforo_alerta": e.get("aforo_alerta_pct", 100), "aforo_critico": e.get("aforo_critico_pct", 125),
         "plr_min": PLR_MIN, "banda_prop": BANDA_PROPORCIONAL_C,
         "t_prot_max": e["t_proteccion_max_c"], "t_prot_retorno": e["t_proteccion_retorno_c"],
         "rampa_sp_c_h": e["rampa_setpoint_c_h"], "arranques_max": e["arranques_max_paso"],
