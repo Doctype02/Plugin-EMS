@@ -10,7 +10,10 @@ import {
   PV,
   VRF_UNITS,
   ZONES,
+  ZONE_BY_ID,
+  formatBtuh,
   pvPowerKw,
+  systemLabel,
   thermal,
 } from './model';
 import { pvRows } from '../components/Rooftop';
@@ -98,5 +101,13 @@ describe('modelo del edificio (config/edificio.yaml)', () => {
   it('límite de demanda y rango aceptado por Node-RED', () => {
     expect(Math.abs(LIMIT_RANGE[0] - 0.25 * LIMIT_KW)).toBeLessThanOrEqual(0.5);
     expect(Math.abs(LIMIT_RANGE[1] - 3.3 * LIMIT_KW)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('capacidad térmica en BTU/h (la potencia eléctrica sigue en kW)', () => {
+    expect(formatBtuh(54.18)).toBe('184\u00a0900\u00a0BTU/h');
+    expect(formatBtuh(1.53)).toBe('5\u00a0200\u00a0BTU/h');
+    expect(formatBtuh(0)).toBe('0\u00a0BTU/h');
+    expect(systemLabel(ZONE_BY_ID.Z01)).toBe('VRF-PB (VRF, 184\u00a0900\u00a0BTU/h)');
+    expect(systemLabel(ZONE_BY_ID.Z05)).toMatch(/^PTAC-PB \(PTAC de pared, 5\u00a0200\u00a0BTU\/h\)$/);
   });
 });

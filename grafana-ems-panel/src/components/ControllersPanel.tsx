@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { GrafanaTheme2, colorManipulator } from '@grafana/data';
 import { css, cx } from '@emotion/css';
 import { Button, Icon, RadioButtonGroup, useStyles2 } from '@grafana/ui';
-import { CONTROLLER_LIMITS, HVAC_SYSTEMS, HvacSystem, ZONE_BY_ID } from 'building/model';
+import { CONTROLLER_LIMITS, HVAC_SYSTEMS, HvacSystem, ZONE_BY_ID, formatBtuh } from 'building/model';
 import {
   Command,
   CommandResult,
@@ -326,7 +326,7 @@ const UnitEditor: React.FC<Props & { unit: HvacSystem; status: UnitStatus }> = (
         step={5}
         disabled={disabled || !form.on || form.mode === 'ventilacion'}
         onChange={(v) => set('capPct', v)}
-        note={`Tope de ${((form.capPct / 100) * unit.capacityKw).toFixed(1)} de ${unit.capacityKw.toFixed(1)} kW térmicos, repartido entre sus zonas.`}
+        note={`Tope de ${formatBtuh((form.capPct / 100) * unit.capacityKw)} de ${formatBtuh(unit.capacityKw)}, repartido entre sus zonas.`}
         testId={`ems-ctl-cap-${unit.id}`}
       />
       <div className={styles.row}>

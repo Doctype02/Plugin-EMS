@@ -55,7 +55,7 @@ export interface ZoneData {
   occupants: number;
   lpd: number;
   epd: number;
-  /** Capacidad total del terminal VRF o del PTAC (kW térmicos). */
+  /** Capacidad total del terminal VRF o del PTAC (kW térmicos; se muestra en BTU/h con formatBtuh). */
   hvacKw: number;
   /** COP estacional del sistema que atiende la zona (calibrado con E+, incluye factor_cop). */
   cop: number;
@@ -177,13 +177,26 @@ export const HVAC_BY_ID: Record<string, HvacSystem> = Object.fromEntries(HVAC_SY
 export const VRF_BY_ID: Record<string, VrfUnit> = Object.fromEntries(VRF_UNITS.map((s) => [s.id, s]));
 export const PTAC_BY_ZONE: Record<string, PtacUnit> = Object.fromEntries(PTAC_UNITS.map((s) => [s.zone, s]));
 
+/** BTU/h por kW térmico (1 W = 3,412 142 BTU/h). */
+export const BTUH_PER_KW = 3412.142;
+
+/**
+ * Capacidad o carga térmica en BTU/h, como se rotulan los equipos de aire en Panamá
+ * (p. ej. 54,18 kW → «184 900 BTU/h»). Redondea a 100 BTU/h y agrupa los miles con espacio fijo.
+ * Sólo para mostrar: el modelo sigue calculando en kW; la potencia eléctrica sigue en kW.
+ */
+export function formatBtuh(kwThermal: number): string {
+  const v = Math.round((kwThermal * BTUH_PER_KW) / 100) * 100;
+  return `${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0BTU/h`;
+}
+
 /** Texto del equipo que climatiza la zona. */
 export function systemLabel(zone: Zone): string {
   const s = HVAC_BY_ID[zone.system];
   if (zone.systemKind === 'ptac') {
-    return `${zone.system} (PTAC de pared${s ? `, ${s.capacityKw.toFixed(1)} kW` : ''})`;
+    return `${zone.system} (PTAC de pared${s ? `, ${formatBtuh(s.capacityKw)}` : ''})`;
   }
-  return `${zone.system} (VRF${s ? `, ${s.capacityKw.toFixed(0)} kW` : ''})`;
+  return `${zone.system} (VRF${s ? `, ${formatBtuh(s.capacityKw)}` : ''})`;
 }
 
 /** Potencia AC de la fotovoltaica (ems/config.py::potencia_fv_kw) con irradiancia horizontal en W/m². */

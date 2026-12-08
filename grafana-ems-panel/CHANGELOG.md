@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19.5
+
+- La capacidad de las unidades de aire se muestra en BTU/h en lugar de kW térmicos (54,18 kW → 184 900 BTU/h):
+  rótulo «Climatización» de la zona, tooltip de la zona y de la unidad exterior, diseño de la zona, lista de
+  unidades al simular fallas y tope de capacidad del controlador. La potencia eléctrica sigue en kW y los datos
+  (MQTT, InfluxDB, configuración) siguen en kW.
+
 ## 1.19.4
 
 - Sobreocupación: el aire sube su consumo para sostener la consigna. Antes, en la sobreocupación diaria de la demo

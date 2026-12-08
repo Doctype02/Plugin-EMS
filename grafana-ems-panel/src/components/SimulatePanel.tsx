@@ -3,7 +3,7 @@ import { Glyph } from './Glyph';
 import { GrafanaTheme2, colorManipulator } from '@grafana/data';
 import { css, cx } from '@emotion/css';
 import { Button, Icon, RadioButtonGroup, Switch, useStyles2, useTheme2 } from '@grafana/ui';
-import { HVAC_SYSTEMS, ZONE_BY_ID } from 'building/model';
+import { HVAC_SYSTEMS, ZONE_BY_ID, formatBtuh } from 'building/model';
 import { Command, durationLabel } from 'building/control';
 import { EVENTS, EventKind, SimEvent, describeEvent, isActive, newEvent } from 'building/events';
 import { ASSUMPTIONS, Consequence, freeFloatCurve, projectHeatwave, projectZone } from 'building/projection';
@@ -148,7 +148,7 @@ const EventsSection: React.FC<Props> = ({
                     type="button"
                     className={cx(styles.kind, unit === u.id && styles.kindOn)}
                     onClick={() => setUnit(u.id)}
-                    title={`${u.kind === 'ptac' ? 'PTAC de pared' : 'Unidad exterior VRF'} · ${u.capacityKw.toFixed(1)} kW · ${u.zones.join(', ')}`}
+                    title={`${u.kind === 'ptac' ? 'PTAC de pared' : 'Unidad exterior VRF'} · ${formatBtuh(u.capacityKw)} · ${u.zones.join(', ')}`}
                     data-testid={`ems-unit-${u.id}`}
                   >
                     {u.id}
@@ -159,7 +159,7 @@ const EventsSection: React.FC<Props> = ({
                 {(() => {
                   const u = HVAC_SYSTEMS.find((x) => x.id === unit);
                   return u
-                    ? `${u.kind === 'ptac' ? 'PTAC de pared' : 'VRF'} · ${u.capacityKw.toFixed(1)} kW · zonas ${u.zones.join(', ')}`
+                    ? `${u.kind === 'ptac' ? 'PTAC de pared' : 'VRF'} · ${formatBtuh(u.capacityKw)} · zonas ${u.zones.join(', ')}`
                     : '';
                 })()}
               </div>

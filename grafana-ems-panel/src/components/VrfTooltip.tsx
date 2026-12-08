@@ -2,7 +2,7 @@ import React from 'react';
 import { GrafanaTheme2, colorManipulator } from '@grafana/data';
 import { css, cx } from '@emotion/css';
 import { useStyles2 } from '@grafana/ui';
-import { VrfUnit, ZONE_BY_ID } from 'building/model';
+import { VrfUnit, ZONE_BY_ID, formatBtuh } from 'building/model';
 import { Snapshot } from 'building/telemetry';
 import { UNIT_MODE_LABEL, unitState } from './Rooftop';
 import { UNIT_MODE_TEXT, remainingText } from 'building/controllers';
@@ -34,7 +34,7 @@ export const VrfTooltip: React.FC<Props> = ({ unit, snapshot, x, y, containerWid
       </div>
       <div className={styles.grid}>
         <span className={styles.muted}>Capacidad</span>
-        <span>{unit.capacityKw.toFixed(1)} kW térmicos</span>
+        <span>{formatBtuh(unit.capacityKw)}</span>
         <span className={styles.muted}>Potencia eléctrica</span>
         <span>{st.kw.toFixed(2)} kW</span>
         <span className={styles.muted}>{ctl?.cop !== undefined ? 'COP real' : 'COP estacional'}</span>

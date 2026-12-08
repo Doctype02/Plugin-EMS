@@ -102,7 +102,7 @@ export type UnitAdjustments = Record<string, UnitAdjustment>;
 /** Estado real de una unidad VRF/PTAC (tópico sim/controladores, measurement `unidad`). */
 export interface UnitStatus {
   pKw: number;
-  /** Frío entregado (kW térmicos). */
+  /** Frío entregado (kW térmicos; en pantalla, BTU/h con formatBtuh). */
   qKw: number;
   loadPct: number;
   /** COP real del paso (frío / potencia del compresor); undefined con el compresor parado. */

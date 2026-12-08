@@ -2,7 +2,7 @@ import React from 'react';
 import { GrafanaTheme2 } from '@grafana/data';
 import { css } from '@emotion/css';
 import { IconButton, useStyles2, useTheme2 } from '@grafana/ui';
-import { FLOOR_BY_LEVEL, ZONE_TYPE_LABELS, Zone, systemLabel } from 'building/model';
+import { FLOOR_BY_LEVEL, ZONE_TYPE_LABELS, Zone, formatBtuh, systemLabel } from 'building/model';
 import { EmsAlarm, History, STATUS_LABELS, Status, ZoneState } from 'building/telemetry';
 import { Sparkline } from './Sparkline';
 import { useStatusColors } from './useStatusColors';
@@ -136,7 +136,7 @@ export const ZoneDetail: React.FC<Props> = ({ zone, state, status, history, alar
       <div className={styles.section}>Diseño</div>
       <div className={styles.sub}>
         Iluminación {zone.lpd} W/m² · equipos {zone.epd} W/m²{zone.itKw ? ` · TI ${zone.itKw} kW` : ''} · HVAC{' '}
-        {zone.hvacKw} kWt (COP {zone.cop})
+        {formatBtuh(zone.hvacKw)} (COP {zone.cop})
       </div>
       <div className={styles.section}>Alarmas de la zona</div>
       {own.length === 0 ? (

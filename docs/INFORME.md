@@ -33,7 +33,7 @@ Estas cifras son de simulación con datos de sensores simulados y con tarifas e 
 ## 2. El edificio
 
 - 5 plantas de 20 × 20 m (planta baja y cuatro plantas tipo), 26 zonas acondicionadas, 198 personas de aforo.
-- Climatización: 5 sistemas VRF de planta (54–62 kW térmicos), uno para el cuarto de servidores y 5 PTAC en baños.
+- Climatización: 5 sistemas VRF de planta (184 900–213 200 BTU/h, es decir 54–62 kW térmicos), uno para el cuarto de servidores y 5 PTAC en baños.
 - Envolvente del modelo OpenStudio/EnergyPlus del equipo: muro U 2,48, cubierta U 0,61, vidrio tintado U 5,71 /
   SHGC 0,50, con un 69 % de fachada acristalada.
 - Servicio eléctrico de 480 V trifásico. Límite de demanda: 170 kW. Tarifa: 0,15672 USD/kWh, 15,03 USD/kW·mes
