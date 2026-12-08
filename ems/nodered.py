@@ -58,6 +58,8 @@ class ControladorNodeRed(Controlador):
             "precool_max_min": e.get("precool_max_min", e["precool_min"]), "limite_precool_kw": e.get("limite_precool_kw", 0),
             "arranque": e.get("arranque_por_planta"), "plantas": {z.id: z.planta for z in self.zonas},
             "hvac": {z.id: [z.hvac_kw, z.cop, z.fan_kw] for z in self.zonas},
+            "aforo": {z.id: z.ocupantes for z in self.zonas if z.ocupantes > 0},
+            "aforo_alerta": e.get("aforo_alerta_pct", 100), "aforo_critico": e.get("aforo_critico_pct", 125),
         })
 
     def _enviar(self, tipo: str, payload: dict) -> dict:

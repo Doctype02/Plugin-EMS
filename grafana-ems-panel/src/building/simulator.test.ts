@@ -107,7 +107,7 @@ describe('simulador del edificio', () => {
       }
     }
     const s = simulate(at(14, 30, day), withCrowd);
-    expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'SOBREOCUPACION')).toBe(true);
+    expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'OCUPACION_ALTA')).toBe(true);
     expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'TEMP_ALTA')).toBe(false);
   });
 

@@ -260,6 +260,7 @@ def generar(cfg: dict) -> tuple[str, dict]:
         "luxTarget": num(m["lux_objetivo"]), "comfortMax": num(m["confort_max_c"]), "comfortMin": num(m["confort_min_c"]),
         "serverAlarm": num(m["alarma_servidor_c"]), "drMarginC": num(m["dr_margen_confort_c"]),
         "drHysteresisKw": num(m["dr_histeresis_kw"]),
+        "occupancyWarnPct": num(m.get("aforo_alerta_pct", 100)), "occupancyCritPct": num(m.get("aforo_critico_pct", 125)),
         "absenteeism": num(o.get("ausentismo", 0.08)), "noise": num(o.get("ruido", 0.1)),
     }
     tariff = {
