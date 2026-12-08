@@ -406,21 +406,33 @@ export function dayStart(t: number): number {
 }
 
 /**
+ * Opciones del día planificado: lo que el operador eligió (límite, setpoints, ocupación, unidades, FV) sin las
+ * fallas ni los eventos simulados (corte, incendio, falla de VRF, sensores forzados, incidentes de demostración).
+ * Un pronóstico no conoce una falla que todavía no ocurrió, y la línea base tampoco debe cambiar por ella: así se
+ * ve contra qué se compara el consumo real durante la falla.
+ */
+export function plannedOptions(opts: SimOptions): SimOptions {
+  const { events: _e, sensors: _s, ...rest } = opts;
+  return { ...rest, demoIncidents: false };
+}
+
+/**
  * Curvas del día completo (00:00–24:00, cada 15 min) para «Tiempo real»: la línea base (el mismo día sin EMS) y
- * la pronosticada con EMS (con lo que el operador eligió). Sólo el medidor, en los escenarios `sim_base` y
- * `sim_pron`.
+ * la pronosticada con EMS (con lo que el operador eligió, sin fallas ni eventos: ver `plannedOptions`). Sólo el
+ * medidor, en los escenarios `sim_base` y `sim_pron`.
  */
 export function referenceLines(t: number, opts: SimOptions): string[] {
   const d0 = dayStart(t);
   const out: string[] = [];
-  const base: SimOptions = { ...opts, controller: 'baseline' };
+  const plan = plannedOptions(opts);
+  const base: SimOptions = { ...plan, controller: 'baseline' };
   // estándar de medición: intervalos de 15 min (como el medidor de la distribuidora). Cada punto es el promedio de los
   // 3 pasos de 5 min del intervalo, para el medidor y para los paneles; la red se calcula sobre esos promedios.
   for (let k = d0; k < d0 + 86_400_000; k += 15 * MIN) {
     const ts = Math.floor(k / 1000);
     for (const [esc, o] of [
       ['sim_base', base],
-      ['sim_pron', opts],
+      ['sim_pron', plan],
     ] as const) {
       const ms = [0, 5, 10].map((dm) => simulate(k + dm * MIN, o, true).meter).filter((m) => m !== undefined);
       if (!ms.length) {
