@@ -74,7 +74,7 @@ import {
   tickMs,
   togglePlay,
 } from 'building/clock';
-import { SimEvent } from 'building/events';
+import { SimEvent, deleteDayEvents, forgetUnsaved, saveDayEvents } from 'building/events';
 import { DemoState, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
 import { DEMO_CHANNEL } from './SimSyncBar';
 import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
@@ -539,6 +539,26 @@ export const EmsPanel: React.FC<Props> = (props) => {
     }, 250);
     return () => clearTimeout(timer);
   }, [syncUrl, clockState, sim]);
+  // fallas del día: por defecto no se guardan. Al pasar a otro día (calendario, barra de tiempo o medianoche) se
+  // olvidan las que no se guardaron, así no reaparecen al volver a esa fecha
+  const simDay = localParts(simClock.now).dayStart;
+  const [lastSimDay, setLastSimDay] = useState(simDay);
+  if (lastSimDay !== simDay) {
+    // ajuste durante el render al cambiar el día (patrón de React para estado derivado de un cambio)
+    setLastSimDay(simDay);
+    const kept = options.demoMode ? forgetUnsaved(events, simDay) : events;
+    if (kept.length !== events.length) {
+      setEvents(kept);
+    }
+  }
+  const saveDay = () => {
+    setEvents((ev) => saveDayEvents(ev, simDay));
+    setLog((l) => [{ at: simClock.stamp(), ok: true, text: 'Fallas del día guardadas' }, ...l].slice(0, 30));
+  };
+  const deleteDay = () => {
+    setEvents((ev) => deleteDayEvents(ev, simDay));
+    setLog((l) => [{ at: simClock.stamp(), ok: true, text: 'Fallas del día eliminadas' }, ...l].slice(0, 30));
+  };
   // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro
   // navegador) y conserva lo recién enviado hasta que el gemelo lo confirme en su siguiente paso
   const twinAt = options.demoMode ? undefined : snapshot.simulationAt;
@@ -813,7 +833,8 @@ export const EmsPanel: React.FC<Props> = (props) => {
           nextParams = { ...nextParams, ...c.params };
         }
         if (c.kind === 'event') {
-          nextEvents = [...nextEvents.filter((e) => e.end > stamp()), c.event];
+          // se conservan las del día (su historia) y las guardadas; las de otros días sin guardar, no
+          nextEvents = [...forgetUnsaved(nextEvents, localParts(stamp()).dayStart), c.event];
         }
         if (c.kind === 'event_stop') {
           const t = stamp();
@@ -1014,6 +1035,9 @@ export const EmsPanel: React.FC<Props> = (props) => {
             live={!options.demoMode}
             onCommand={runCommands}
             onDemoIncidents={setDemoIncidents}
+            dayStart={simDay}
+            onSaveDay={saveDay}
+            onDeleteDay={deleteDay}
           />
         ) : sideTab === 'controllers' ? (
           <ControllersPanel

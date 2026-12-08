@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Glyph } from './Glyph';
 import { GrafanaTheme2, colorManipulator } from '@grafana/data';
 import { css, cx } from '@emotion/css';
-import { Button, Icon, RadioButtonGroup, Switch, useStyles2, useTheme2 } from '@grafana/ui';
+import { Button, ConfirmButton, Icon, RadioButtonGroup, Switch, useStyles2, useTheme2 } from '@grafana/ui';
 import { HVAC_SYSTEMS, ZONE_BY_ID } from 'building/model';
 import { Command, durationLabel } from 'building/control';
-import { EVENTS, EventKind, SimEvent, describeEvent, isActive, newEvent } from 'building/events';
+import { EVENTS, EventKind, SimEvent, describeEvent, eventsOfDay, isActive, newEvent } from 'building/events';
 import { ASSUMPTIONS, Consequence, freeFloatCurve, projectHeatwave, projectZone } from 'building/projection';
 import { SimOptions } from 'building/simulator';
 import { Snapshot } from 'building/telemetry';
@@ -23,6 +23,10 @@ interface Props {
   live: boolean;
   onCommand: (c: Command | Command[]) => void;
   onDemoIncidents: (v: boolean) => void;
+  /** 00:00 del día simulado (demostración): para guardar o eliminar sus fallas. */
+  dayStart?: number;
+  onSaveDay?: () => void;
+  onDeleteDay?: () => void;
 }
 
 const KINDS = Object.keys(EVENTS) as EventKind[];
@@ -69,6 +73,9 @@ const EventsSection: React.FC<Props> = ({
   live,
   onCommand,
   onDemoIncidents,
+  dayStart,
+  onSaveDay,
+  onDeleteDay,
 }) => {
   const styles = useStyles2(getStyles);
   const [kind, setKind] = useState<EventKind>();
@@ -233,7 +240,10 @@ const EventsSection: React.FC<Props> = ({
             <div key={e.id} className={styles.active}>
               <Glyph name={EVENTS[e.kind].glyph} size={16} className={styles[`ico_${EVENTS[e.kind].level}`]} />
               <div className={styles.activeText}>
-                <div>{describeEvent(e)}</div>
+                <div>
+                  {describeEvent(e)}
+                  {!live && e.saved && <span className={styles.savedTag}>guardada</span>}
+                </div>
                 <div className={styles.progress}>
                   <div style={{ width: `${frac * 100}%` }} className={styles[`fill_${EVENTS[e.kind].level}`]} />
                 </div>
@@ -254,6 +264,14 @@ const EventsSection: React.FC<Props> = ({
             </div>
           );
         })}
+        {!live && dayStart !== undefined && onSaveDay && onDeleteDay && (
+          <DayEvents
+            events={eventsOfDay(events, dayStart)}
+            canControl={canControl}
+            onSave={onSaveDay}
+            onDelete={onDeleteDay}
+          />
+        )}
         {!live && (
           <div className={styles.switchRow}>
             <Switch value={demoIncidents} onChange={(e) => onDemoIncidents(e.currentTarget.checked)} />
@@ -264,6 +282,60 @@ const EventsSection: React.FC<Props> = ({
         )}
       </section>
     </>
+  );
+};
+
+/**
+ * Fallas del día (demostración): por defecto no se guardan y se olvidan al cambiar de día. Aquí se guardan (vuelven a
+ * aparecer al regresar a esa fecha) o se eliminan (el día se rehace como si no hubieran ocurrido).
+ */
+const DayEvents: React.FC<{
+  events: SimEvent[];
+  canControl: boolean;
+  onSave: () => void;
+  onDelete: () => void;
+}> = ({ events, canControl, onSave, onDelete }) => {
+  const styles = useStyles2(getStyles);
+  const unsaved = events.filter((e) => !e.saved).length;
+  const saved = events.length - unsaved;
+  const status =
+    events.length === 0
+      ? 'Ninguna falla simulada hoy.'
+      : unsaved === 0
+        ? `${saved === 1 ? '1 falla guardada' : `${saved} fallas guardadas`} en este día: vuelven a aparecer al regresar a esta fecha.`
+        : `${unsaved === 1 ? '1 falla sin guardar' : `${unsaved} fallas sin guardar`}: se borran al cambiar de día.${saved ? ` ${saved} guardada${saved === 1 ? '' : 's'}.` : ''}`;
+  return (
+    <div className={styles.dayBox} data-testid="ems-day-events">
+      <div className={styles.paramHead}>
+        <span>Fallas del día ({events.length})</span>
+      </div>
+      <div className={styles.muted} data-testid="ems-day-events-status">
+        {status}
+      </div>
+      <div className={styles.dayButtons}>
+        <Button
+          size="sm"
+          icon="save"
+          variant="primary"
+          disabled={!canControl || unsaved === 0}
+          onClick={onSave}
+          data-testid="ems-day-save"
+        >
+          Guardar fallas del día
+        </Button>
+        <ConfirmButton
+          size="sm"
+          confirmText="Eliminar"
+          confirmVariant="destructive"
+          disabled={!canControl || events.length === 0}
+          onConfirm={onDelete}
+        >
+          <span data-testid="ems-day-delete">
+            <Icon name="trash-alt" /> Eliminar fallas del día
+          </span>
+        </ConfirmButton>
+      </div>
+    </div>
   );
 };
 
@@ -710,6 +782,28 @@ const getStyles = (theme: GrafanaTheme2) => {
         height: 100%;
         border-radius: 2px;
       }
+    `,
+    dayBox: css`
+      display: flex;
+      flex-direction: column;
+      gap: ${theme.spacing(0.5)};
+      margin-top: ${theme.spacing(0.5)};
+      padding-top: ${theme.spacing(1)};
+      border-top: 1px solid ${theme.colors.border.weak};
+    `,
+    dayButtons: css`
+      display: flex;
+      flex-wrap: wrap;
+      gap: ${theme.spacing(1)};
+      align-items: center;
+    `,
+    savedTag: css`
+      margin-left: ${theme.spacing(0.75)};
+      padding: 0 ${theme.spacing(0.5)};
+      border-radius: ${theme.shape.radius.default};
+      background: ${theme.colors.success.transparent};
+      color: ${theme.colors.success.text};
+      font-size: ${theme.typography.bodySmall.fontSize};
     `,
     switchRow: css`
       display: flex;
