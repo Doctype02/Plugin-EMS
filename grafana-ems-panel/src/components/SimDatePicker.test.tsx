@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { SimDatePicker } from './SimDatePicker';
+import { SimDatePicker, placePopover } from './SimDatePicker';
 
 const Harness = ({ start = '2026-12-05', onChange }: { start?: string; onChange?: (v: string) => void }) => {
   const [v, setV] = useState(start);
@@ -86,5 +86,33 @@ describe('SimDatePicker', () => {
     fireEvent.change(input, { target: { value: '4/7/2019' } });
     fireEvent.submit(input);
     expect(spy).toHaveBeenCalledWith('2019-07-04');
+  });
+});
+
+describe('placePopover', () => {
+  const btn = (top: number) => ({ top, bottom: top + 28, left: 700 });
+
+  it('abre debajo del botón si cabe', () => {
+    expect(placePopover(btn(290), 346, 1600, 1000)).toEqual({ top: 322, left: 700 });
+  });
+
+  it('abre encima si debajo no cabe', () => {
+    expect(placePopover(btn(500), 346, 1600, 700)).toEqual({ top: 150, left: 700 });
+  });
+
+  it('en una ventana de portátil de 14" se sube hasta caber entero, aunque tape el botón', () => {
+    // 1366×768 con la barra del navegador: ~1366×600 visibles; botón a media altura
+    const p = placePopover(btn(290), 346, 1366, 600);
+    expect(p.top).toBeGreaterThanOrEqual(8);
+    expect(p.top + 346).toBeLessThanOrEqual(592);
+    expect(p.maxHeight).toBeUndefined();
+  });
+
+  it('si la ventana es más baja que el calendario, limita la altura y se desplaza por dentro', () => {
+    expect(placePopover(btn(100), 346, 1280, 300)).toEqual({ top: 8, left: 700, maxHeight: 284 });
+  });
+
+  it('no se sale por la derecha', () => {
+    expect(placePopover({ top: 100, bottom: 128, left: 1200 }, 346, 1280, 900).left).toBe(1280 - 296 - 8);
   });
 });

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.2
+
+- El calendario de la barra de tiempo se abre siempre dentro de la ventana: en portátiles de 14" (1366×768 o
+  1920×1080 al 150 %) se abría por debajo del borde de la pantalla y no se veía. Ahora abre debajo del botón si cabe,
+  si no encima, y si no cabe por ningún lado se sube hasta verse entero (en ventanas muy bajas se desplaza por dentro).
+
 ## 1.19.1
 
 - Fachada con parasoles verticales de aluminio, marquesina en el acceso de la planta baja, farolas (encendidas de

@@ -33,6 +33,43 @@ interface Props {
 type View = 'days' | 'months' | 'years';
 
 const POP_W = 296;
+const MARGIN = 8;
+
+export interface PopoverPos {
+  top: number;
+  left: number;
+  /** Sólo si el calendario no cabe entero en la ventana: se recorta y se desplaza por dentro. */
+  maxHeight?: number;
+}
+
+/**
+ * Dónde abrir el calendario para que siempre se vea entero dentro de la ventana, también en portátiles de 14"
+ * (1366×768 o 1920×1080 al 150 %, con la barra de tiempo a media pantalla): debajo del botón si cabe, si no encima;
+ * si no cabe por ninguno de los dos lados se desliza hacia arriba hasta caber (puede tapar el botón) y, si la ventana
+ * es más baja que el calendario, se limita su altura con desplazamiento interno.
+ */
+export function placePopover(
+  r: { top: number; bottom: number; left: number },
+  h: number,
+  vw: number,
+  vh: number,
+  w = POP_W
+): PopoverPos {
+  const left = Math.max(MARGIN, Math.min(r.left, vw - w - MARGIN));
+  const avail = vh - 2 * MARGIN;
+  if (h > avail) {
+    return { top: MARGIN, left, maxHeight: Math.max(120, avail) };
+  }
+  const below = r.bottom + 4;
+  if (below + h <= vh - MARGIN) {
+    return { top: below, left };
+  }
+  const above = r.top - 4 - h;
+  if (above >= MARGIN) {
+    return { top: above, left };
+  }
+  return { top: Math.max(MARGIN, vh - MARGIN - h), left };
+}
 
 /**
  * Selector de fecha propio de la barra de tiempo: el calendario nativo del navegador sólo deja pasar de mes en mes.
@@ -49,7 +86,7 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
   const [typed, setTyped] = useState('');
   const [typedError, setTypedError] = useState(false);
   const [today, setToday] = useState<string | undefined>(undefined);
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [pos, setPos] = useState<PopoverPos>({ top: 0, left: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -67,11 +104,9 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
     if (!r) {
       return;
     }
-    const h = popRef.current?.offsetHeight ?? 360;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - POP_W - 8));
-    const below = r.bottom + 4;
-    const top = below + h > window.innerHeight - 8 && r.top - h - 4 > 8 ? r.top - h - 4 : below;
-    setPos({ top, left });
+    // altura natural (scrollHeight: sin el recorte de maxHeight) para decidir dónde cabe
+    const h = popRef.current?.scrollHeight || 360;
+    setPos(placePopover(r, h, window.innerWidth, window.innerHeight));
   }, []);
 
   const openPicker = () => {
@@ -249,7 +284,7 @@ export const SimDatePicker: React.FC<Props> = ({ value, min, max, getToday, disa
           <div
             ref={popRef}
             className={styles.pop}
-            style={{ top: pos.top, left: pos.left }}
+            style={{ top: pos.top, left: pos.left, maxHeight: pos.maxHeight }}
             role="dialog"
             aria-label="Elegir fecha simulada"
             onKeyDown={onPopKey}
@@ -494,6 +529,8 @@ const getStyles = (theme: GrafanaTheme2) => {
     `,
     pop: css`
       position: fixed;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       z-index: ${theme.zIndex.portal};
       width: ${POP_W}px;
       padding: ${theme.spacing(1)};
