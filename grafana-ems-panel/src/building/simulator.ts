@@ -988,7 +988,9 @@ function core(t: number, opts: SimOptions): Core {
   let forced = 0;
   // el limitador mira la importación neta de la red (lo que factura el medidor de la acometida)
   if (opts.controller !== 'baseline' && total - pPv > opts.limitKw - 3) {
+    // una sala por encima de su aforo nunca entra en el recorte: el aire sostiene su consigna (decisión de Luis)
     const candidates = occ
+      .filter((z) => zones[z.id].occupants <= z.occupants)
       .map((z) => zones[z.id])
       .filter(
         (s) =>

@@ -111,6 +111,18 @@ describe('simulador del edificio', () => {
     expect(s.alarms.some((a) => a.zone === 'Z03' && a.code === 'TEMP_ALTA')).toBe(false);
   });
 
+  it('el limitador de demanda no recorta el aire de una sala sobreocupada', () => {
+    let day = 2;
+    while (incident(at(14, 30, day))?.kind !== 'sobreocupacion') {
+      day++;
+    }
+    // límite muy bajo: el EMS recorta todo lo que puede
+    const s = simulate(at(14, 45, day), { ...opts, limitKw: 42 });
+    expect(Object.values(s.zones).some((z) => z.drForced)).toBe(true);
+    expect(s.zones.Z03.drForced).toBeFalsy();
+    expect(s.zones.Z03.hvacOn).toBe(true);
+  });
+
   it('línea base del modelo E+: setpoints de horario 24 h, pico ≈ 110–140 kW y sin limitador', () => {
     const o = { ...opts, demoIncidents: false, controller: 'baseline' as const };
     let peak = 0;
