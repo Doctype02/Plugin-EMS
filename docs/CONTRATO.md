@@ -117,7 +117,7 @@ justamente el escenario que interesa probar— pero exige `confirmar: true` (409
 gemelo) y al aplicarse el gemelo emite la alarma `AJUSTE_CRITICO` (warn). `liberar` no necesita confirmación.
 El panel pide confirmación en línea antes de enviar.
 
-Códigos de alarma: `TEMP_ALTA`, `TEMP_BAJA`, `PICO_DEMANDA`, `DR_ACTIVO`, `SENSOR_CONGELADO`, `SENSOR_FUERA_RANGO`, `HVAC_ON_SIN_OCUPACION`, `SERVIDOR_TEMP`, `COMANDO_PERDIDO`, `AJUSTE_CRITICO`.
+Códigos de alarma: `TEMP_ALTA`, `TEMP_BAJA`, `PICO_DEMANDA`, `DR_ACTIVO`, `SENSOR_CONGELADO`, `SENSOR_FUERA_RANGO`, `HVAC_ON_SIN_OCUPACION`, `SERVIDOR_TEMP`, `COMANDO_PERDIDO`, `AJUSTE_CRITICO`, `OCUPACION_ALTA`, `OCUPACION_CRITICA`, `OCUPACION_EDIFICIO`.
 
 ## 3. Esquema InfluxDB (bucket `ems`)
 

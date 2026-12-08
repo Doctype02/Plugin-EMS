@@ -6,7 +6,8 @@ import { config } from '@grafana/runtime';
 import { EmsOptions } from 'types';
 import { BUILDING, FLOORS, LIMIT_KW, VRF_UNITS, VrfUnit, ZONES, ZONE_BY_ID, Zone } from 'building/model';
 import { Azimuth, IsoConfig } from 'building/iso';
-import { SimOptions, instant, simulate, simulateHistory } from 'building/simulator';
+import { SimOptions, instant, simulate, simulateHistory, simulateIncidents } from 'building/simulator';
+import { Acknowledgement, Incident, ackFor, loadAcks, logIncidents, saveAcks } from 'building/incidents';
 import {
   EmsParams,
   History,
@@ -38,7 +39,7 @@ import {
   validateCommand,
 } from 'building/control';
 import { MAX_POWER_DENSITY, ViewMode, legendFor } from 'building/views';
-import { AlarmList, alarmKey } from './AlarmList';
+import { AlarmList } from './AlarmList';
 import { Building3D, useReducedMotion } from './Building3D';
 import { BuildingControl } from './BuildingControl';
 import { ZoneControl } from './ZoneControl';
@@ -634,7 +635,20 @@ export const EmsPanel: React.FC<Props> = (props) => {
   const sideId = `ems-side${useId().replace(/:/g, '')}`;
   const [help, setHelp] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  const [acknowledged, setAcknowledged] = useState<Set<string>>(() => new Set());
+  // reconocimientos de incidencias (se guardan en el navegador)
+  const [acks, setAcks] = useState<Acknowledgement[]>(() => loadAcks());
+  const acknowledge = useCallback(
+    (list: Incident[], note?: string) =>
+      setAcks((prev) => {
+        const fresh = list
+          .filter((i) => !ackFor(i, prev))
+          .map((i) => ({ key: i.key, start: i.start, at: now, user, note }));
+        const next = [...prev, ...fresh];
+        saveAcks(next);
+        return next;
+      }),
+    [now, user]
+  );
 
   const [last, setLast] = useState({ v: options.defaultView, a: options.azimuth, e: options.exploded });
   if (last.v !== options.defaultView || last.a !== options.azimuth || last.e !== options.exploded) {
@@ -697,11 +711,34 @@ export const EmsPanel: React.FC<Props> = (props) => {
     () => buildKpis(snapshot, statuses, viewMode, params.limitKw),
     [snapshot, statuses, viewMode, params.limitKw]
   );
-  const unacknowledged = useMemo(
-    () =>
-      new Set(snapshot.alarms.filter((a) => a.level === 'crit' && !acknowledged.has(alarmKey(a))).map((a) => a.zone)),
-    [snapshot.alarms, acknowledged]
-  );
+  // histórico de incidencias del día: se calcula después de pintar (la primera vez rehace el día entero, ≈ 0,5 s;
+  // luego sólo añade la muestra nueva)
+  const [incidents, setIncidents] = useState<Incident[]>();
+  const alarmLog = snapshot.alarmLog;
+  const alarmsNow = snapshot.alarms;
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setIncidents(
+        options.demoMode ? simulateIncidents(now, sim, alarmsNow) : logIncidents(alarmLog ?? alarmsNow, alarmsNow)
+      );
+    }, 0);
+    return () => clearTimeout(id);
+  }, [options.demoMode, now, sim, alarmsNow, alarmLog]);
+  const unacknowledged = useMemo(() => {
+    const crit = snapshot.alarms.filter((a) => a.level === 'crit');
+    if (!incidents) {
+      return new Set(crit.map((a) => a.zone));
+    }
+    const open = new Map(incidents.filter((i) => i.active).map((i) => [i.key, i]));
+    return new Set(
+      crit
+        .filter((a) => {
+          const inc = open.get(`${a.zone}:${a.code}`);
+          return !inc || !ackFor(inc, acks);
+        })
+        .map((a) => a.zone)
+    );
+  }, [snapshot.alarms, incidents, acks]);
 
   const iso: IsoConfig = useMemo(
     () => ({ azimuth, layout: exploded ? 'exploded' : 'stacked', scale: 10 }),
@@ -1012,11 +1049,13 @@ export const EmsPanel: React.FC<Props> = (props) => {
           />
         ) : sideTab === 'alarms' ? (
           <AlarmList
-            alarms={snapshot.alarms}
-            acknowledged={acknowledged}
+            incidents={incidents}
+            acks={acks}
+            now={now}
+            live={!options.demoMode}
             onSelectZone={selectZone}
-            onAcknowledge={(k) => setAcknowledged((s) => new Set(s).add(k))}
-            onAcknowledgeAll={() => setAcknowledged(new Set(snapshot.alarms.map(alarmKey)))}
+            onAcknowledge={(inc, note) => acknowledge([inc], note)}
+            onAcknowledgeAll={(list) => acknowledge(list)}
           />
         ) : (
           <MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />

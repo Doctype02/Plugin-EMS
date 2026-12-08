@@ -34,6 +34,7 @@ import {
   totalConductance,
 } from './model';
 import { EVENTS, EventKind, SimEvent, activeEvents, affectsZone } from './events';
+import { Incident, dayIncidents } from './incidents';
 import {
   EmsAlarm,
   EmsState,
@@ -580,13 +581,12 @@ export function offTemp(z: Zone, t: number): number {
   return t > ta ? driftStep(z, temp, ta, t) : temp;
 }
 
-function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
-  const c = clock(t);
-  const w = weather(t, opts.events);
+/** Personas presentes en la zona en `t`: horario, ajustes del operador, sobreocupación y evacuación. */
+function zoneOccupants(z: Zone, t: number, opts: SimOptions): number {
   const inc = incident(t, opts.demoIncidents !== false);
   const ev = zoneEvents(z, t, opts.events);
   const forced = activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0;
-  let occupants = plannedOccupants(z, t, c, opts);
+  let occupants = plannedOccupants(z, t, clock(t), opts);
   if (!forced && inc?.zone === z.id && inc.kind === 'sobreocupacion') {
     occupants = Math.round(z.occupants * 1.2);
   }
@@ -597,6 +597,15 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     // evacuación: el edificio se vacía en ≈ 5 minutos
     occupants = Math.round(occupants * Math.max(0, 1 - (t - ev.fireAnywhere.start) / (5 * MIN)));
   }
+  return occupants;
+}
+
+function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
+  const c = clock(t);
+  const w = weather(t, opts.events);
+  const inc = incident(t, opts.demoIncidents !== false);
+  const ev = zoneEvents(z, t, opts.events);
+  const occupants = zoneOccupants(z, t, opts);
   // el pasillo no tiene aforo: se considera ocupado (tránsito) cuando hay gente en el edificio
   const occupiedReal = occupants > 0 || (z.type === 'pasillo' && buildingOccupied);
   // el EMS y el terminal usan el detector de presencia (que puede estar forzado o congelado)
@@ -889,7 +898,10 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     events: ev.kinds.length ? ev.kinds : undefined,
     fire: !!ev.fire,
     noPower: sinRed,
-    peopleForced: forced || activeOcc('*', t, opts)?.pct !== undefined || undefined,
+    peopleForced:
+      (activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0) ||
+      activeOcc('*', t, opts)?.pct !== undefined ||
+      undefined,
     override: !!ov,
     updatedAt: t,
     wantsCooling: hvacOn,
@@ -1413,6 +1425,7 @@ function demoAlarms(
   const inc = incident(t, opts.demoIncidents !== false);
   out.push(...eventAlarms(t, zones, meter, opts));
   out.push(...controllerAlarms(t, zones, opts));
+  out.push(...occupancyAlarms(t, zones, opts, out));
   const c = clock(t);
   const startOf = (h: number) => t - (c.h - h) * HOUR;
   if (inc) {
@@ -1471,6 +1484,65 @@ function demoAlarms(
     });
   }
   return out.sort((a, b) => ({ crit: 0, warn: 1, info: 2 })[a.level] - { crit: 0, warn: 1, info: 2 }[b.level]);
+}
+
+const OCC_HOLD = [5, 10];
+
+/**
+ * Alertas de ocupación: personas contra el aforo de diseño de cada zona y del edificio. Por encima del aforo es una
+ * alerta (OCUPACION_ALTA); desde `occupancyCritPct` es crítica (OCUPACION_CRITICA: riesgo para la evacuación).
+ * Cuenta lo sostenido durante 15 min. Si
+ * la zona ya tiene la alarma del evento «Sobreocupación», la alerta normal no se repite (la crítica sí se añade).
+ */
+export function occupancyAlarms(
+  t: number,
+  zones: Record<string, ZoneState>,
+  opts: SimOptions,
+  prev: EmsAlarm[] = []
+): EmsAlarm[] {
+  const out: EmsAlarm[] = [];
+  const warnPct = EMS_RULES.occupancyWarnPct ?? 100;
+  const critPct = EMS_RULES.occupancyCritPct ?? 125;
+  const withEvent = new Set(prev.filter((a) => a.code === 'SOBREOCUPACION').map((a) => a.zone));
+  let people = 0;
+  let capacity = 0;
+  for (const zone of ZONES) {
+    const z = zones[zone.id];
+    if (!z || zone.occupants <= 0) {
+      continue;
+    }
+    people += z.occupants;
+    capacity += zone.occupants;
+    // sostenida 15 min (como el estándar de medición): lo menor de las últimas 3 muestras de 5 min, para que la
+    // variación normal de la gente alrededor del aforo no abra y cierre alertas
+    const held = Math.min(z.occupants, ...OCC_HOLD.map((dm) => zoneOccupants(zone, t - dm * MIN, opts)));
+    const pct = (100 * held) / zone.occupants;
+    const crit = pct >= critPct;
+    if (pct <= warnPct || (!crit && withEvent.has(zone.id))) {
+      continue;
+    }
+    out.push({
+      ts: t,
+      level: crit ? 'crit' : 'warn',
+      code: crit ? 'OCUPACION_CRITICA' : 'OCUPACION_ALTA',
+      zone: zone.id,
+      message: `${z.occupants} personas en ${zone.name} (aforo ${zone.occupants}, ${Math.round((100 * z.occupants) / zone.occupants)} %)`,
+      value: z.occupants,
+    });
+  }
+  if (capacity > 0 && (100 * people) / capacity > warnPct) {
+    // el edificio completo varía poco: basta la muestra actual
+    const pct = (100 * people) / capacity;
+    out.push({
+      ts: t,
+      level: pct >= critPct ? 'crit' : 'warn',
+      code: 'OCUPACION_EDIFICIO',
+      zone: 'EDIF',
+      message: `${people} personas en el edificio (aforo ${capacity}, ${Math.round(pct)} %)`,
+      value: people,
+    });
+  }
+  return out;
 }
 
 /** Alarmas que provocan los ajustes de controladores: el supervisor reacciona a lo que lee el sensor. */
@@ -1711,4 +1783,16 @@ export function simulateHistory(end: number, span: number, points: number, opts:
     }
   }
   return history;
+}
+
+/** Alarmas de cada muestra de 5 min del día (no cambian entre refrescos: se memorizan por opciones). */
+const alarmSamples = memoByOpts<EmsAlarm[]>(24 * 12 * 2);
+
+/**
+ * Histórico de incidencias del día simulado: desde las 00:00 hasta `t`, con las alarmas activas de `current`
+ * (la instantánea en pantalla). Ver `incidents.ts`.
+ */
+export function simulateIncidents(t: number, opts: SimOptions, current: EmsAlarm[]): Incident[] {
+  const from = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
+  return dayIncidents(from, t, (k) => alarmSamples(opts, k, () => simulate(k, opts, true).alarms), current);
 }

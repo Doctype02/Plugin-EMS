@@ -48,6 +48,8 @@ class Supervisor:
         self.cont = defaultdict(int)
         self.activas: set[tuple[str, str]] = set()
         self.invalidos: set[str] = set()
+        # aforo de diseño por zona (personas) para las alertas de ocupación
+        self.aforo = {z.id: z.ocupantes for z in zonas(cfg) if z.ocupantes > 0}
 
     def sensor_valido(self, zid: str, temp: float) -> bool:
         h = self.hist[zid]
@@ -88,6 +90,29 @@ class Supervisor:
         o = self.cfg["ocupacion"]
         adelanto = max(self.e.get("precool_max_min", 0), self.e.get("precool_min", 0)) / 60
         en_precool = t.dayofweek < 5 and o["hora_entrada"] - adelanto <= hora(t) < o["hora_entrada"] + 0.5
+        # ocupación sostenida 15 min sobre el aforo: alerta (> aforo_alerta_pct) o crítica (≥ aforo_critico_pct)
+        pct_alerta = self.e.get("aforo_alerta_pct", 100)
+        pct_crit = self.e.get("aforo_critico_pct", 125)
+        pasos_ocup = max(1, int(15 / self.paso))
+        personas = aforo_total = 0
+        for z in tel:
+            cap = self.aforo.get(z["zona"])
+            n = z.get("ocupantes")
+            if not cap or n is None:
+                continue
+            personas += n
+            aforo_total += cap
+            pct = 100 * n / cap
+            texto = f"{n} personas en {z['zona']} (aforo {cap}, {pct:.0f} %)"
+            if self._cond((z["zona"], "OCUP_CRIT"), pct >= pct_crit, pasos_ocup):
+                add("crit", "OCUPACION_CRITICA", z["zona"], texto, n)
+            if self._cond((z["zona"], "OCUP_ALTA"), pct_alerta < pct < pct_crit, pasos_ocup):
+                add("warn", "OCUPACION_ALTA", z["zona"], texto, n)
+        if aforo_total:
+            pct = 100 * personas / aforo_total
+            if self._cond(("EDIF", "OCUP"), pct > pct_alerta):
+                add("crit" if pct >= pct_crit else "warn", "OCUPACION_EDIFICIO", "EDIF",
+                    f"{personas} personas en el edificio (aforo {aforo_total}, {pct:.0f} %)", personas)
         for z in tel:
             zid, tm = z["zona"], z["temp_c"]
             valido = self.sensor_valido(zid, tm)
