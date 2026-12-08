@@ -2,7 +2,20 @@ import { Azimuth } from 'building/iso';
 import { ViewMode } from 'building/views';
 
 export interface EmsOptions {
+  /** «edificio» (panel 3D) o «sincronizacion» (franja que mantiene un dashboard en el día simulado del 3D). */
+  mode?: 'edificio' | 'sincronizacion' | 'grafica';
+  /** Modo «Gráfica»: líneas o barras, unidad del eje y y decimales. */
+  chartKind?: 'lineas' | 'barras';
+  yUnit?: string;
+  decimals?: number;
+  labelUnit?: string;
+  /** Líneas: marca y rotula el máximo de cada mes de cada serie. */
+  monthlyMax?: boolean;
+  /** Líneas: promedios en la leyenda y banda de ahorro (línea base frente a «Con EMS»). */
+  summary?: boolean;
   demoMode: boolean;
+  /** Guarda la demostración en el servidor (servicio ems-demo) para que la vean «Tiempo real» y los demás. */
+  syncDemo?: boolean;
   /** Obsoleto: el refresco lo decide la velocidad elegida en la barra de tiempo. */
   refreshSeconds?: number;
   /** Velocidad inicial de la simulación (veces el reloj real; 1 = hora real). */

@@ -34,7 +34,13 @@ La toma de carga es gradual (≤ 10 kW por paso de 5 min) gracias al arranque es
 
 ## 3. Generador
 
-**110 kW continuos (prime) · 137,5 kVA a fp 0,8 · 480 V trifásico** (clase comercial de 150 kVA en emergencia).
+**Grupo de 150 kVA · 480 V trifásico · fp 0,8**: 150 kVA (120 kW) en emergencia (*standby*) y **137,5 kVA (110 kW)
+continuos (*prime*)**. Los grupos electrógenos se especifican en kVA porque el alternador se limita por corriente;
+el motor, por potencia activa (kW). En `config/edificio.yaml` se dan los kVA y el fp; los kW se calculan.
+
+- El EMS limita la planta al 80 % de la potencia continua en kW (88 kW, por el motor) y el gemelo informa además la
+  potencia aparente que entrega el alternador (`s_gen_kva`), su carga en kVA (`gen_carga_kva_pct`, sobre 137,5 kVA) y
+  su factor de potencia (`gen_fp`). Con la carga del edificio (fp ≈ 0,9) la carga en kVA queda por debajo de la de kW.
 
 - Carga en el pico de diseño: 87,7 / 110 = **80 %** (criterio habitual: no superar el 80 % de la potencia continua).
 - Contingencia sin EMS: 103,5 kW = 94 % de la potencia continua, dentro de la potencia de emergencia (120 kW).
@@ -49,7 +55,9 @@ Corriente a plena carga: 137,5 kVA / (√3 · 480 V) = 165 A → interruptor de 
 ## 4. Transferencia automática y UPS
 
 - **Transferencia automática (ATS)** de 250 A, 480 V, 4 polos. Detecta la falta de red, arranca la planta y
-  transfiere el tablero de emergencia en ≈ 15 s; al volver la red, retransfiere y deja la planta enfriando.
+  transfiere el tablero de emergencia en ≈ 1 min, por bloques; al volver la red espera 5 min con red estable,
+  retransfiere (transición abierta: nunca se interconectan red y planta, Res. JTIA 343) y deja la planta 5 min
+  enfriando en vacío (NFPA 110).
 - **UPS de servidores**: 3 kVA / 2,7 kW, en línea de doble conversión, 20 min de autonomía con la carga de TI.
 
 ### Dimensionamiento del UPS
@@ -61,7 +69,7 @@ Corriente a plena carga: 137,5 kVA / (√3 · 480 V) = 165 A → interruptor de 
 | Margen de crecimiento del 25 % | 2,0 kVA × 1,25 | 2,5 kVA |
 | **Tamaño comercial** | siguiente tamaño normalizado | **3 kVA / 2,7 kW** |
 | Carga del UPS | 1,8 kW ÷ 2,7 kW | 67 % (recomendado ≤ 80 %) |
-| Autonomía requerida | 15 s de arranque de la planta + apagado ordenado si no arranca | 20 min |
+| Autonomía requerida | 1 min de arranque de la planta + apagado ordenado si no arranca | 20 min |
 | Energía de baterías | 1,8 kW × 20 min ÷ 0,90 (rendimiento del inversor) | 0,67 kWh |
 | Con envejecimiento (× 1,25) y descarga al 80 % | 0,67 × 1,25 ÷ 0,80 | **≈ 1,0 kWh** (p. ej. 6 baterías de 12 V y 14 Ah en serie, 72 V) |
 
@@ -73,16 +81,40 @@ riesgo los equipos (el cuarto no pasa de 23 °C en un corte con planta). La entr
 
 | Momento | Qué ocurre |
 |---|---|
-| 0 s | Cae la red. El UPS sostiene los servidores; el resto del edificio queda sin tensión |
-| ≈ 15 s | La planta arranca y la transferencia le pasa el tablero de emergencia: vuelven la iluminación (al 70 %) y el ascensor |
+| 0 s | Cae la red. El UPS sostiene los servidores y la iluminación mínima (25 %) del cuarto de servidores; el resto del edificio queda sin tensión |
+| 0–60 s | La planta arranca, calienta y estabiliza tensión y frecuencia (`arranque_s: 60`) |
+| 60 s | La transferencia le pasa el primer bloque: iluminación de las zonas (al 70 %) |
+| 90 s | Segundo bloque: ventiladores de los terminales VRF |
+| 2 min | Tercer bloque: ascensor |
 | 3 min | Termina la protección de rearranque de los compresores; el VRF de los servidores vuelve primero |
-| 5 min en adelante | **Toma de carga escalonada**: el EMS devuelve los terminales de 2 en 2 cada 5 min, la zona más caliente primero. La planta sube de ≈ 8 kW a su régimen en unos 50 min |
-| 5 min | Los paneles se resincronizan y empiezan a aportar en cuanto la carga supera el mínimo de la planta |
+| 5 min en adelante | **Toma de carga escalonada**: el EMS devuelve los terminales de 2 en 2 cada 5 min, la zona más caliente primero. Los paneles se resincronizan y aportan en cuanto la carga supera el mínimo de la planta |
 | durante la espera | Las zonas se calientan (≈ +1 °C en las ocupadas) y luego se estabilizan en la consigna de emergencia de 25 °C |
-| vuelve la red | Retransferencia: los compresores paran otra vez y vuelven por turnos; la temperatura baja poco a poco a 24 °C |
+| vuelve la red | La transferencia **verifica la red 5 min**; la planta sigue con la carga (`transferencia: verificando_red`) |
+| + 5 min | **Retransferencia** (transición abierta): los compresores paran y vuelven por turnos; la planta queda 5 min en vacío enfriándose y se apaga |
+| + 5 a 13 min | Los tomacorrientes y los PTAC vuelven **planta por planta**, uno cada 2 min (PB primero) |
+| + 10 min | La fotovoltaica se reconecta a la red (5 min con tensión y frecuencia normales, NEC 705 / IEEE 1547) |
+| medianoche | Llega el camión y se repone el diésel gastado (antes el tanque se rellenaba al instante) |
+
+Con un paso de simulación de 5 min, el minuto de arranque y los bloques se reflejan en la energía del primer paso
+(80 % de la iluminación, por ejemplo) y en los campos `gen_estado` (`arrancando`, `en_carga`, `enfriamiento`,
+`apagada`), `gen_arranque_restante_s` y `transferencia` del medidor.
 
 Cada compresor añade además unos segundos de pico al arrancar (campo `p_pico_kw`); como entran por turnos, nunca
 se suman más de 2–3.
+
+### Normativa de Panamá aplicada
+
+El Reglamento para las Instalaciones Eléctricas (RIE) adopta como documento base la NFPA 70 (NEC) edición 2020
+(Res. JTIA 035 de 2023). El gemelo sigue estas reglas:
+
+| Norma | Qué exige | En el gemelo |
+|---|---|---|
+| NEC 701 / NFPA 110 tipo 60 | Reserva legalmente requerida con energía en ≤ 60 s | Arranque de la planta en 60 s, carga por bloques |
+| NFPA 110 (retransferencia) | Espera ≥ 5 min con red estable antes de retransferir; enfriamiento ≥ 5 min en vacío | 5 min y 5 min |
+| Res. JTIA 343 | Red y planta nunca interconectadas; alumbrado que nunca quede en oscuridad total | Transferencia abierta (microcorte); cuarto de servidores ≥ 25 % de luz |
+| NEC 705 / UL 1741 (IEEE 1547) | El inversor FV se desconecta al perder la red y espera 5 min con tensión normal | 5 min tras formar la planta la red y 5 min tras la retransferencia |
+| ASME A17.1 / NFPA 72 | Con alarma de incendio los ascensores van a la planta de salida y quedan fuera de servicio | Ascensor en espera a los 2 min de la alarma |
+| ASEP (calidad del servicio técnico) | Tensión en el punto de entrega ± 5 %; interrupción permanente ≥ 3 min | Caída de tensión del alimentador ≤ 4,5 % |
 
 ## 5. Paneles solares en paralelo con la planta
 

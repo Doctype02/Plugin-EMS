@@ -12,13 +12,15 @@ const P = Object.assign({
     // arranque óptimo (cada zona empieza antes cuanto más caliente está) y tope de potencia antes de abrir
     precool_margen: 1.5, precool_min_grado: 70, precool_max_min: 420, limite_precool_kw: 90,
     lux_objetivo: 500, lux_artificial: 500,
-    luces_desocupado: 0.0, equipos_desocupado: 0.1, retardo_vacancia_min: 15,
-    limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_equipos: 0.85, dr_margen_confort: 0.75,
+    luces_desocupado: 0.0, retardo_vacancia_min: 15,
+    limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_margen_confort: 0.75,
     confort_max: 26.0, confort_min: 21.0, alarma_servidor: 27.0,
+    aforo_alerta: 100, aforo_critico: 125,   // % del aforo de diseño: alerta (>) y crítica (≥), sostenido 15 min
     plr_min: 0.15, banda_prop: 2.0,
     // planta de respaldo (modo emergencia): límite = gen_kw × gen_carga_max
     gen_kw: 100, gen_carga_max: 0.8, sp_emergencia: 25.0, sp_emergencia_min: 24.0, luces_emergencia: 0.7,
     sin_hvac_emergencia: ["pasillo"],
+    luces_min_servidores: 0.25,   // la iluminación del cuarto de servidores nunca baja del 25 %
     // encendido escalonado por planta (null = pre-enfriamiento por temperatura con arranque óptimo)
     arranque: /*@ARRANQUE@*/null/*@FIN@*/
 }, flow.get("parametros") || {});
@@ -28,6 +30,8 @@ const P = Object.assign({
 const HVAC = P.hvac || /*@HVAC@*/{"Z01": [5.76, 1.72, 0.147], "Z02": [19.41, 1.72, 0.435], "Z03": [13.36, 1.72, 0.269], "Z04": [17.04, 2.08, 0.433], "Z05": [16.13, 2.08, 0.397], "Z06": [15.31, 2.08, 0.37], "Z07": [14.54, 2.08, 0.341], "Z08": [3.55, 2.08, 0.099], "Z09": [2.89, 3.08, 0.086], "Z10": [0.16, 1.72, 0.003]}/*@FIN@*/;
 // Planta de cada zona (la genera build_flows.py; se puede reemplazar con flow "parametros" → plantas)
 const PLANTAS = P.plantas || /*@PLANTAS@*/{}/*@FIN@*/;
+// Aforo de diseño (personas) de cada zona con puestos (lo genera build_flows.py)
+const AFORO = P.aforo || /*@AFORO@*/{}/*@FIN@*/;
 // capacidad pedida por el terminal (ley proporcional, igual que ems/edificio.py: fraccion_carga)
 const fraccionCarga = (t, sp) => Math.min(1, Math.max(P.plr_min, (t - sp + P.banda) / P.banda_prop));
 
@@ -51,13 +55,16 @@ const antesDeEntrada = laborable && h < P.entrada;
 function arranquePlanta(zid, tipo) {
     const A = P.arranque;
     if (!A || !laborable) return null;
-    const ventana = A.sin_reglas_temperatura_h || [A.inicio_h, P.entrada];
+    // tras un día sin actividad (lunes) empieza antes y más espaciado (igual que Controlador.turno_arranque)
+    const T = (dow === 1 && A.tras_descanso) ? A.tras_descanso : A;
+    const v = A.sin_reglas_temperatura_h || [A.inicio_h, P.entrada];
+    const ventana = [Math.min(v[0], T.inicio_h), v[1]];
     const orden = A.orden || [];
-    const fin = Math.max(ventana[1], A.inicio_h + (orden.length - 1) * A.intervalo_min / 60 + P.paso_min / 60);
+    const fin = Math.max(ventana[1], T.inicio_h + (orden.length - 1) * T.intervalo_min / 60 + P.paso_min / 60);
     if (!(h >= ventana[0] && h < fin - 1e-9)) return null;
     const i = orden.indexOf(PLANTAS[zid]);
     if ((A.excluir_tipos || []).includes(tipo) || i < 0) return [false, A.setpoint_c];
-    return [h >= A.inicio_h + i * A.intervalo_min / 60 - 1e-9, A.setpoint_c];
+    return [h >= T.inicio_h + i * T.intervalo_min / 60 - 1e-9, A.setpoint_c];
 }
 function precoolZona(temp) {
     if (P.arranque) return false;
@@ -81,6 +88,28 @@ function cond(clave, activa, pasos) {
 }
 function alarma(nivel, codigo, zona, mensaje, valor) {
     alarmas.push({ ts: med.ts, nivel, codigo, zona, mensaje, valor: valor === undefined ? null : valor, origen: "nodered" });
+}
+
+// ---------------------------------------------------------------- alertas de ocupación (igual que ems/control.py)
+{
+    const pasosOcup = Math.max(1, Math.floor(15 / P.paso_min));
+    let personas = 0, aforoTotal = 0;
+    for (const zid of Object.keys(zonas)) {
+        const cap = AFORO[zid], n = zonas[zid].ocupantes;
+        if (!cap || typeof n !== "number") continue;
+        personas += n;
+        aforoTotal += cap;
+        const pct = 100 * n / cap;
+        const texto = `${n} personas en ${zid} (aforo ${cap}, ${pct.toFixed(0)} %)`;
+        if (cond(zid + ":OCUP_CRIT", pct >= P.aforo_critico, pasosOcup)) alarma("crit", "OCUPACION_CRITICA", zid, texto, n);
+        if (cond(zid + ":OCUP_ALTA", pct > P.aforo_alerta && pct < P.aforo_critico, pasosOcup)) alarma("warn", "OCUPACION_ALTA", zid, texto, n);
+    }
+    if (aforoTotal) {
+        const pct = 100 * personas / aforoTotal;
+        if (cond("EDIF:OCUP", pct > P.aforo_alerta))
+            alarma(pct >= P.aforo_critico ? "crit" : "warn", "OCUPACION_EDIFICIO", "EDIF",
+                `${personas} personas en el edificio (aforo ${aforoTotal}, ${pct.toFixed(0)} %)`, personas);
+    }
 }
 
 // ---------------------------------------------------------------- validación de sensores + alarmas
@@ -131,7 +160,7 @@ for (const zid of Object.keys(zonas)) {
             const luxDia = Math.max(z.lux - P.lux_artificial * z.luces_nivel, 0);
             lz = Math.min(Math.max((P.lux_objetivo - luxDia) / P.lux_artificial, 0.1), 1.0);
             lz = Math.round(Math.round(lz / 0.05) * 0.05 * 100) / 100; ez = 1.0;
-        } else { lz = P.luces_desocupado; ez = P.equipos_desocupado; R.standby++; }
+        } else { lz = P.luces_desocupado; ez = 1.0; R.standby++; }   // los enchufes no se regulan
         cmds[zid] = { hvac_enable: ap[0], setpoint_c: ap[1], ventilacion: "dcv", luces_nivel: lz, equipos_nivel: ez, hvac_mod: null };
         continue;
     }
@@ -160,7 +189,7 @@ for (const zid of Object.keys(zonas)) {
         luces = Math.round(Math.round(luces / 0.05) * 0.05 * 100) / 100;
         equipos = 1.0;
         if (luces < 1.0) R.luz_natural++;
-    } else { luces = P.luces_desocupado; equipos = P.equipos_desocupado; R.standby++; }
+    } else { luces = P.luces_desocupado; equipos = 1.0; R.standby++; }   // los enchufes no se regulan
     let vent = "dcv";
     // protección por baja temperatura (losa al terreno a 18 °C en el modelo E+): ventilador con aire exterior
     if (z.temp_c < P.confort_min + 1.0) { en = true; vent = "fija"; R.proteccion_baja++; }
@@ -227,7 +256,6 @@ for (const zid of Object.keys(ovs)) {
     if (o.setpoint_c !== undefined) { cmds[zid].setpoint_c = emergencia ? Math.max(o.setpoint_c, P.sp_emergencia_min) : o.setpoint_c; cmds[zid].hvac_enable = true; }
     if (o.hvac_enable !== undefined) cmds[zid].hvac_enable = o.hvac_enable;
     if (o.luces_nivel !== undefined) cmds[zid].luces_nivel = o.luces_nivel;
-    if (o.equipos_nivel !== undefined) cmds[zid].equipos_nivel = o.equipos_nivel;
 }
 flow.set("overrides", ovs);
 
@@ -274,8 +302,12 @@ if (st.drEtapa >= 2) {
     for (const zid of Object.keys(cmds)) {
         if (manual[zid]) continue;
         cmds[zid].luces_nivel = Math.round(cmds[zid].luces_nivel * P.dr_luces * 1000) / 1000;
-        cmds[zid].equipos_nivel = Math.min(cmds[zid].equipos_nivel, P.dr_equipos);
     }
+}
+// el cuarto de servidores nunca queda a oscuras: mínimo de iluminación tras overrides y DR
+for (const zid of Object.keys(cmds)) {
+    if (zonas[zid] && zonas[zid].tipo === "servidores" && cmds[zid].luces_nivel !== undefined)
+        cmds[zid].luces_nivel = Math.max(cmds[zid].luces_nivel, P.luces_min_servidores);
 }
 const drActivo = st.drEtapa > 0;
 if (cond("EDIF:DR", drActivo)) alarma("info", "DR_ACTIVO", "EDIF", "Respuesta a la demanda activada");

@@ -44,9 +44,9 @@ class ControladorNodeRed(Controlador):
             "banda": e["banda_histeresis_c"], "sp_ocupado": e["setpoint_ocupado_c"],
             "sp_desocupado": e["setpoint_desocupado_c"], "precool_min": e["precool_min"],
             "entrada": o["hora_entrada"], "salida": o["hora_salida"], "lux_objetivo": e["lux_objetivo"],
-            "luces_desocupado": e["luces_desocupado_ems"], "equipos_desocupado": e["equipos_desocupado_ems"],
+            "luces_desocupado": e["luces_desocupado_ems"],
             "retardo_vacancia_min": e["retardo_vacancia_min"], "limite_kw": e["limite_demanda_kw"],
-            "dr_hist_kw": e["dr_histeresis_kw"], "dr_luces": e["dr_luces_nivel"], "dr_equipos": e["dr_equipos_nivel"],
+            "dr_hist_kw": e["dr_histeresis_kw"], "dr_luces": e["dr_luces_nivel"],
             "dr_margen_confort": e["dr_margen_confort_c"], "confort_max": e["confort_max_c"],
             "confort_min": e["confort_min_c"], "alarma_servidor": e["alarma_servidor_c"],
             "plr_min": PLR_MIN, "banda_prop": BANDA_PROPORCIONAL_C,
@@ -58,6 +58,8 @@ class ControladorNodeRed(Controlador):
             "precool_max_min": e.get("precool_max_min", e["precool_min"]), "limite_precool_kw": e.get("limite_precool_kw", 0),
             "arranque": e.get("arranque_por_planta"), "plantas": {z.id: z.planta for z in self.zonas},
             "hvac": {z.id: [z.hvac_kw, z.cop, z.fan_kw] for z in self.zonas},
+            "aforo": {z.id: z.ocupantes for z in self.zonas if z.ocupantes > 0},
+            "aforo_alerta": e.get("aforo_alerta_pct", 100), "aforo_critico": e.get("aforo_critico_pct", 125),
         })
 
     def _enviar(self, tipo: str, payload: dict) -> dict:

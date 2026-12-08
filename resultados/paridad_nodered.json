@@ -2,7 +2,7 @@
   "pasos": 2016,
   "pasos_distintos": 0,
   "max_dif_kw": 0.0,
-  "alarmas_python": 14,
-  "alarmas_nodered": 14,
-  "latencia_media_nodered_ms": 1.612735615078276
+  "alarmas_python": 8,
+  "alarmas_nodered": 8,
+  "latencia_media_nodered_ms": 2.5202115416829787
 }

@@ -29,14 +29,18 @@ def _desde_config(codigo: str) -> str:
                     codigo, flags=re.S)
     codigo = re.sub(r"/\*@PLANTAS@\*/\{.*?\}/\*@FIN@\*/",
                     "/*@PLANTAS@*/" + json.dumps({z.id: z.planta for z in m_config.zonas(cfg)}) + "/*@FIN@*/", codigo, flags=re.S)
+    codigo = re.sub(r"/\*@AFORO@\*/\{.*?\}/\*@FIN@\*/",
+                    "/*@AFORO@*/" + json.dumps({z.id: z.ocupantes for z in m_config.zonas(cfg) if z.ocupantes > 0})
+                    + "/*@FIN@*/", codigo, flags=re.S)
     valores = {
         "banda": e["banda_histeresis_c"], "sp_ocupado": e["setpoint_ocupado_c"], "sp_desocupado": e["setpoint_desocupado_c"],
         "precool_min": e["precool_min"], "entrada": o["hora_entrada"], "salida": o["hora_salida"],
         "lux_objetivo": e["lux_objetivo"], "luces_desocupado": e["luces_desocupado_ems"],
-        "equipos_desocupado": e["equipos_desocupado_ems"], "retardo_vacancia_min": e["retardo_vacancia_min"],
+        "retardo_vacancia_min": e["retardo_vacancia_min"],
         "limite_kw": e["limite_demanda_kw"], "dr_hist_kw": e["dr_histeresis_kw"], "dr_luces": e["dr_luces_nivel"],
-        "dr_equipos": e["dr_equipos_nivel"], "dr_margen_confort": e["dr_margen_confort_c"],
+        "dr_margen_confort": e["dr_margen_confort_c"],
         "confort_max": e["confort_max_c"], "confort_min": e["confort_min_c"], "alarma_servidor": e["alarma_servidor_c"],
+        "aforo_alerta": e.get("aforo_alerta_pct", 100), "aforo_critico": e.get("aforo_critico_pct", 125),
         "plr_min": PLR_MIN, "banda_prop": BANDA_PROPORCIONAL_C,
         "t_prot_max": e["t_proteccion_max_c"], "t_prot_retorno": e["t_proteccion_retorno_c"],
         "rampa_sp_c_h": e["rampa_setpoint_c_h"], "arranques_max": e["arranques_max_paso"],
@@ -45,6 +49,8 @@ def _desde_config(codigo: str) -> str:
         "sp_emergencia": cfg["respaldo"]["emergencia"]["setpoint_c"],
         "sp_emergencia_min": cfg["respaldo"]["emergencia"]["setpoint_min_c"],
         "luces_emergencia": cfg["respaldo"]["emergencia"]["luces_nivel"],
+        "luces_min_servidores": max([float(z.get("min_luces", 0.0)) for z in cfg["zonas"] if z.get("tipo") == "servidores"]
+                                    or [0.25]),
         "precool_margen": e["precool_margen_c"], "precool_min_grado": e["precool_min_por_grado"],
         "precool_max_min": e["precool_max_min"], "limite_precool_kw": e["limite_precool_kw"],
     }
@@ -75,6 +81,8 @@ def _listas(codigo: str) -> str:
         "UNIDADES_CRITICAS": [s["id"] for s in cfg.get("sistemas_vrf", [])
                               if any(z["id"] in s["zonas"] and z.get("critica") for z in zs)],
         "LIMITE_KW": [round(lim * 0.25), round(lim * 3.3)],
+        "FECHAS_SIM": [str(cfg["edificio"].get("fecha_sim_min", "2011-01-01")),
+                       str(cfg["edificio"].get("fecha_sim_max", "2027-12-31"))],
     }
     for k, v in listas.items():
         codigo = re.sub(rf"/\*@{k}@\*/.*?/\*@FIN@\*/", f"/*@{k}@*/{json.dumps(v)}/*@FIN@*/", codigo, flags=re.S)

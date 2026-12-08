@@ -1,5 +1,186 @@
 # Changelog
 
+## 1.19.3
+
+- El calendario de la barra de tiempo se ve también con el panel en pantalla completa: antes se montaba fuera del
+  elemento a pantalla completa y el navegador no lo pintaba. Ahora se monta dentro de él, y se cierra al entrar o
+  salir de pantalla completa.
+
+## 1.19.2
+
+- El calendario de la barra de tiempo se abre siempre dentro de la ventana: en portátiles de 14" (1366×768 o
+  1920×1080 al 150 %) se abría por debajo del borde de la pantalla y no se veía. Ahora abre debajo del botón si cabe,
+  si no encima, y si no cabe por ningún lado se sube hasta verse entero (en ventanas muy bajas se desplaza por dentro).
+
+## 1.19.1
+
+- Fachada con parasoles verticales de aluminio, marquesina en el acceso de la planta baja, farolas (encendidas de
+  noche) junto a la calle.
+- Gráficas del panel lateral con aspecto más profesional (mismos datos): áreas con degradado (también la FV), escala
+  con pasos redondos, rejilla fina, punto del valor actual y rótulo «ahora», zona del resto del día atenuada y rótulo
+  del límite en píldora. «Fuentes de energía» con íconos por fuente, esquinas redondeadas, fondo tintado en las
+  activas y pulsos que muestran el sentido del flujo (se detienen con «reducir movimiento»).
+
+## 1.19.0
+
+- Gemelo digital más realista (sin cambiar datos ni simulación):
+  - Edificio: muro cortina de vidrio a toda altura con reflejo del cielo continuo entre plantas, montantes y
+    travesaño, antepechos oscuros, cantos de losa claros, paneles de hormigón con juntas y sombreado vertical de cada
+    paño. De noche, las plantas con luces encendidas brillan detrás del vidrio.
+  - Entorno: terreno que se funde con el fondo, jardines, acera, calle con marcas, accesos, árboles y palmeras, y
+    sombra proyectada del volumen.
+  - Planta de respaldo: bastidor, puertas de servicio y rejilla del radiador en la cabina; tanque de diésel cilíndrico
+    sobre cunas con mirilla de nivel (mismos colores por nivel de combustible); cerca de malla y sombras de los equipos.
+  - Azotea: módulos FV inclinados 10° hacia el sur con soportes y sombra de cada fila.
+  - Interior: ventanales de piso a techo, luz natural que entra por las ventanas, muros con sombreado, escritorios
+    con panel divisorio, teclado, ratón y monitor con pie, y sillas con base de cinco rayos.
+
+## 1.18.3
+
+- «Consumo del edificio en el año» por día (kWh/día, en tramos de 3 días o menos por hora) y marcas diarias en el eje
+  al ver una semana.
+
+## 1.18.2
+
+- Pestaña «Simular»: se quita el evento «Puerta o ventana abierta» (y su alarma `PUERTA_ABIERTA`) del panel, de la
+  demo y del gemelo.
+
+## 1.18.1
+
+- «Consumo del edificio en el año» con los datos de cada hora, sin promediar; la leyenda da la energía de cada línea
+  en el tramo visible (kWh) en vez del promedio.
+
+## 1.18.0
+
+- Modo «Gráfica», opción «Promedios en la leyenda y banda de ahorro»: la leyenda muestra el promedio de cada línea en
+  el tramo visible (y el % del consumo real frente a la línea base) y se sombrea en verde el ahorro del EMS. La usa
+  «Consumo del edificio en el año». El eje anual marca también enero.
+
+## 1.17.1
+
+- Eje de tiempo con el paso más fino que cabe: cada hora en el día completo y cada 30, 15, 10 o 5 min en tramos
+  cortos, con líneas guía verticales.
+- El tramo sólo se elige y se aplica en las gráficas de líneas; las de barras muestran siempre el periodo completo.
+
+## 1.17.0
+
+- Tiempo real: arrastrar sobre una gráfica elige un tramo de horas **del día que simula el Edificio 3D** (variables
+  h0/h1), sin pasar por el calendario de Grafana, que confundía el día simulado con el de hoy; el selector de tiempo
+  vuelve a estar oculto. En Resultados, arrastrar elige un tramo dentro de 2026.
+- Eje de tiempo con una marca por hora en tramos de hasta 8 h.
+
+## 1.16.1
+
+- Modo «Gráfica»: arrastrar sobre la gráfica elige ese tramo de tiempo (p. ej. 08:00–12:00 en «Consumo del día»);
+  todas las gráficas del dashboard pasan a ese tramo del día del Edificio 3D. «Ver todo» vuelve al rango anterior.
+
+## 1.16.0
+
+- Modo «Gráfica», barras: una serie «Demanda máx…» ya no es un grupo de barras más; se dibuja como línea de referencia
+  discontinua (un escalón por grupo) con su máximo rotulado, aparece en el cuadro emergente y en la leyenda. La usa
+  «Consumo del edificio en el año», que pasa a barras por mes.
+- Selector de fecha propio en la barra de tiempo (sustituye al calendario nativo del navegador, que sólo dejaba
+  pasar de mes en mes): un clic en el año abre la cuadrícula 2011–2027, otro en el mes abre los 12 meses y luego
+  el día; también se puede escribir la fecha (dd/mm/aaaa) o volver a «Hoy». Con teclado: flechas por día y semana,
+  RePág/AvPág por mes, Mayús+RePág/AvPág por año, Inicio/Fin de la semana, Intro para elegir y Esc para cerrar.
+  Tema oscuro con acento naranja; se mantiene el rango 01/01/2011–31/12/2027 (días fuera del rango tachados y
+  fechas escritas fuera del rango rechazadas con aviso).
+
+## 1.15.1
+
+- Planta y UPS en kVA, fechas simulables del 01/01/2011 al 31/12/2027 y la demostración como fuente de los datos
+  en vivo con las mismas reglas que el gemelo (ver la entrada 1.15.0).
+
+## 1.15.0
+
+- Simulación escalonada y realista en el modo demostración: la planta tarda 1 min en tomar la carga (el UPS cubre
+  ese minuto) y el ascensor entra en el último bloque; al volver la red la planta sigue 5 min mientras la
+  transferencia verifica la red (NFPA 110), luego retransfiere y los tomacorrientes vuelven planta por planta;
+  la fotovoltaica espera 5 min tras la retransferencia (NEC 705 / IEEE 1547).
+- La ola de calor, la sobreocupación y los picos de carga suben y bajan en rampa; con alarma de incendio los
+  ascensores salen de servicio; el cuarto de servidores nunca baja del 25 % de iluminación.
+- La planta de respaldo se muestra en kVA, como se especifican los grupos electrógenos: «Planta 150 kVA · en espera» y,
+  en marcha, la potencia aparente con la activa entre paréntesis.
+- La barra de tiempo sólo permite simular fechas del 01/01/2011 al 31/12/2027 (selector con mínimo y máximo, fecha
+  escrita a mano fuera del rango ignorada y reloj que se detiene en el borde); Node-RED y el gemelo rechazan
+  también fechas fuera de ese rango.
+- La demostración sigue siendo la fuente de los datos en vivo (servicio `ems-demo`) y ahora reproduce las mismas
+  reglas que el gemelo: la gente forzada entra y sale en ~15 min, el incendio crece en ~2 min, la planta se enfría
+  5 min tras la retransferencia y el diésel gastado se repone a medianoche.
+  `ems-demo` escribe también la fase de la transferencia, el estado de la planta, la potencia aparente del
+  alternador y el UPS en kVA, como el gemelo.
+
+## 1.14.0
+
+- Pestañas del panel 3D rediseñadas: control segmentado con icono y nombre, sin cortar «Simular» en 330–380 px;
+  la pestaña activa resalta con fondo, icono naranja y subrayado; insignias con color por gravedad (rojo si hay
+  alarmas críticas, ámbar si hay avisos o simulaciones en curso); barra fija arriba al desplazar el contenido;
+  el contenido vuelve arriba al cambiar de pestaña; teclado completo (flechas, Inicio, Fin) y anillo de foco
+  visible; objetivos táctiles de 44 px; en el panel flotante el botón de cerrar va en la misma barra.
+
+## 1.13.0
+
+- Arranque escalonado de los lunes: tras el fin de semana con el aire apagado, una planta por hora desde las 3:00
+  (los demás días, una cada 15 min desde las 7:00). Evita el pico de las 9:00 que dejaba la demanda máxima con EMS
+  por encima de la línea base.
+
+## 1.12.3
+
+- «Año 2026» más legible: consumo en medias semanales, demanda máxima por mes en barras con el kW dentro, todos
+  los meses en el eje de las barras, la línea base siempre a la izquierda y tendencia de 30 días en la irradiación.
+- Opción «Rotular el máximo de cada mes» en las gráficas de líneas.
+
+## 1.12.0
+
+- Gráficas más claras: eje y con valores redondos y la unidad encima; marca «ahora» con el pronóstico sombreado
+  en las gráficas del día; cuadro emergente con todos los valores al pasar el cursor; la línea base rayada en las
+  barras; relleno suave del consumo real, los paneles y la irradiación; leyenda más grande que oculta o muestra
+  cada serie al hacer clic.
+
+## 1.11.2
+
+- Gráficas: marcas del eje de tiempo cada 3 h (día) o cada mes (año), sin etiquetas repetidas.
+
+## 1.11.1
+
+- La franja «Qué se está simulando» de Tiempo real, Zonas y Alarmas tiene los días de la semana y la hora del día:
+  se puede elegir desde ahí y se aplica a la vez en el 3D y en todos los dashboards.
+- Aviso «Hay una versión nueva del panel EMS: recarga la página» cuando el servidor tiene otra versión que la que
+  cargó la pestaña (Grafana no recarga el código del panel al navegar entre dashboards).
+
+## 1.11.0
+
+- **Modo «Gráfica»** del panel: líneas o barras con el texto dentro de la barra (p. ej. los kWh de cada mes) y
+  barras agrupadas y apiladas (línea base frente a EMS, por tipo de consumo). Lo usan las gráficas nuevas de
+  «Resultados» (año 2026 por meses) y de «Tiempo real» (día simulado en el 3D): consumo, costo, demanda máxima,
+  irradiación, CO₂ y consumo por tipo.
+- Resumen: las tres líneas sin la columna de kW; el medidor general sin tensión L-L, corriente ni energía FV.
+
+## 1.10.0
+
+- **Tiempo real, Zonas y Alarmas siempre sincronizados con el Edificio 3D**: modo «Sincronización» del panel (la
+  franja «Qué se está simulando»). El 3D avisa al instante a las demás pestañas del navegador (BroadcastChannel) y
+  la franja consulta además el estado guardado cada 3 s; al cambiar el día o la hora fija las variables del
+  dashboard y todas las gráficas vuelven a consultar enseguida, aunque la pestaña esté en segundo plano.
+- **Los enchufes no se regulan**: sin corte por vacancia, sin recorte por demanda y sin control manual; siguen su
+  horario de uso con y sin EMS. Sólo se cortan en contingencia (tablero de emergencia con la planta).
+
+## 1.9.1
+
+- La insignia dice «Conectando…» mientras el panel carga la simulación guardada (antes decía «Simulado»).
+- El proxy HTTPS sirve el código del panel con `Cache-Control: no-cache`: el navegador ya no se queda con una
+  versión anterior del panel tras una actualización.
+
+## 1.9.0
+
+- **La demostración es la fuente de los datos en vivo.** El panel calcula la demostración en el navegador
+  (respuesta inmediata, como siempre) y guarda su estado —reloj, velocidad, día, eventos, controles manuales,
+  personas, ajustes de unidades y sensores— en el servicio `ems-demo` del servidor, que corre el mismo simulador
+  y escribe los mismos datos en InfluxDB. «Tiempo real» y los demás dashboards muestran exactamente lo que se ve en
+  el 3D, y lo elegido sigue al recargar, desde otro navegador o tras reiniciar el servidor.
+- Insignia «Simulación guardada» (o «Simulado · sin guardar» si el servidor no responde). Opción
+  «Guardar la demostración en el servidor».
+
 ## 1.8.0
 
 - **La barra de la demostración es la estándar también en vivo**: reproducir/pausar, velocidad (Real, 1 min/s,

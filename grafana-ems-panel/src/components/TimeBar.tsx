@@ -4,16 +4,21 @@ import { css, cx } from '@emotion/css';
 import { IconButton, RadioButtonGroup, Tooltip, useStyles2 } from '@grafana/ui';
 import {
   ClockState,
+  SIM_DATE_MAX,
+  SIM_DATE_MIN,
   SPEEDS,
   WEEKDAYS,
   atHour,
   atWeekday,
+  clampSim,
   dayPeriod,
+  inSimRange,
   formatClock,
   localParts,
   simNow,
 } from 'building/clock';
 import { useFrameValue, useOnScreen } from './motion';
+import { SimDatePicker } from './SimDatePicker';
 
 interface Props {
   now: number;
@@ -131,21 +136,22 @@ export const TimeBar: React.FC<Props> = ({
       )}
 
       {!dense && (
-        <Tooltip content="Elegir cualquier fecha: la simulación usa su clima, su día de la semana, sus horarios y su tarifa">
-          <input
-            type="date"
-            className={styles.dateInput}
-            value={localIso(now)}
-            disabled={readOnly}
-            onChange={(e) => {
-              const v = e.currentTarget.value;
-              if (v && v !== localIso(now)) {
-                onTime(atDate(now, v));
-              }
-            }}
-            aria-label="Fecha simulada"
-            data-testid="ems-sim-day-input"
-          />
+        <Tooltip content="Elegir una fecha entre 2011 y 2027: la simulación usa su clima, su día de la semana, sus horarios y su tarifa">
+          <span>
+            <SimDatePicker
+              value={localIso(now)}
+              min={SIM_DATE_MIN}
+              max={SIM_DATE_MAX}
+              getToday={() => localIso(Date.now())}
+              disabled={readOnly}
+              onChange={(v) => {
+                // el selector ya no deja salir del rango; se valida otra vez por si acaso
+                if (v !== localIso(now) && inSimRange(v)) {
+                  onTime(atDate(now, v));
+                }
+              }}
+            />
+          </span>
         </Tooltip>
       )}
 
@@ -156,7 +162,7 @@ export const TimeBar: React.FC<Props> = ({
               key={d}
               type="button"
               className={cx(styles.chip, i === parts.dow && styles.chipOn, i >= 5 && styles.chipWeekend)}
-              onClick={() => onTime(atWeekday(now, i))}
+              onClick={() => onTime(clampSim(atWeekday(now, i)))}
               disabled={readOnly}
               aria-pressed={i === parts.dow}
             >
@@ -188,7 +194,7 @@ export const TimeBar: React.FC<Props> = ({
           max={24 * 60 - 1}
           step={1}
           value={Math.round(parts.hour * 60)}
-          onChange={(e) => onTime(atHour(now, Number(e.currentTarget.value) / 60))}
+          onChange={(e) => onTime(clampSim(atHour(now, Number(e.currentTarget.value) / 60)))}
           disabled={readOnly}
           aria-label="Hora del día"
           data-testid="ems-time-slider"
@@ -433,17 +439,6 @@ const getStyles = (theme: GrafanaTheme2) => {
       font-size: ${theme.typography.bodySmall.fontSize};
       color: ${theme.colors.text.secondary};
       white-space: nowrap;
-    `,
-    dateInput: css`
-      height: 28px;
-      padding: 0 ${theme.spacing(1)};
-      border: 1px solid ${theme.colors.border.medium};
-      border-radius: ${theme.shape.radius.default};
-      background: ${theme.colors.background.canvas};
-      color: ${theme.colors.text.primary};
-      font: inherit;
-      font-size: ${theme.typography.bodySmall.fontSize};
-      color-scheme: ${theme.isDark ? 'dark' : 'light'};
     `,
   };
 };

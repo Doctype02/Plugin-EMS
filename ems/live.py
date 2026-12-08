@@ -134,10 +134,14 @@ class Puente:
                 est = dict(data)
                 est.setdefault("modo", "nodered")
                 self.influx.ems(t, est)
+                if self.t_sim is not None:
+                    self.influx.ems(self.t_sim, est, escenario="sim")
             elif partes[-1] == "alarma" and self.control == "externo":
                 a = {"ts": t, "nivel": data.get("nivel", "warn"), "codigo": data.get("codigo", "ALARMA"),
                      "zona": data.get("zona", "EDIF"), "mensaje": data.get("mensaje", ""), "valor": data.get("valor")}
                 self.influx.alarma(a)
+                if self.t_sim is not None:
+                    self.influx.alarma({**a, "ts": self.t_sim}, escenario="sim")
             elif partes[-1] == "auditoria":
                 self.influx.auditoria(data)
             elif partes[-1] == "control" and data.get("accion") == "evento":
@@ -215,16 +219,27 @@ class Puente:
             print(f"[live] reloj inválido: {data}")
             return
         if f or str(data.get("hora") or "").strip():
-            if abs((nuevo - ahora).days) > 3660:
-                print(f"[live] fecha fuera de rango: {nuevo}")
+            fmin, fmax = self._rango_fechas()
+            if not (fmin <= nuevo <= fmax):
+                print(f"[live] fecha fuera de rango ({fmin.date()} a {fmax.date()}): {nuevo}")
                 return
             self._salto = nuevo.floor(f"{paso}min")
+            if getattr(self, "_fin_rango", False) and data.get("pausa") is None:
+                self.pausado, self._fin_rango = False, False   # se eligió otra fecha: el reloj vuelve a andar
         if data.get("velocidad") is not None:
             self.velocidad = float(min(max(float(data["velocidad"]), 1.0), 3600.0))
         if data.get("pausa") is not None:
             self.pausado = bool(data["pausa"])
         ed.dia_usuario = str(data.get("usuario") or "")
         print(f"[live] reloj: {(self._salto or base)} ×{self.velocidad:g}{' (pausa)' if self.pausado else ''}")
+
+    def _rango_fechas(self) -> tuple[pd.Timestamp, pd.Timestamp]:
+        """Fechas que se pueden simular (config/edificio.yaml → fecha_sim_min/fecha_sim_max: 2011 a finales de 2027)."""
+        e = self.cfg["edificio"]
+        fmin = pd.Timestamp(str(e.get("fecha_sim_min", "2011-01-01"))).tz_localize(self.tz)
+        fmax = pd.Timestamp(str(e.get("fecha_sim_max", "2027-12-31"))).tz_localize(self.tz) + pd.Timedelta(days=1) \
+            - pd.Timedelta(minutes=e["paso_min"])
+        return fmin, fmax
 
     def _controlador(self, ed: Edificio, t, data: dict):
         """Ajuste de una unidad VRF/PTAC o forzado del sensor de una zona (ems/controladores.py)."""
@@ -362,10 +377,22 @@ class Puente:
                 self.t_sim, self._salto = self._salto, None
                 ultimo_escrito = 0.0          # el salto se ve enseguida
             if self.pausado:
+                # en pausa el reloj se sigue publicando (velocidad 0) para que los dashboards sigan en ese día
+                if time.time() - ultimo_escrito >= 5.0:
+                    self.influx.reloj(ahora, self.t_sim, 0.0)
+                    self.influx.flush(forzar=True)
+                    ultimo_escrito = time.time()
                 self._despertar.wait(1.0)
                 self._despertar.clear()
                 continue
             t_sim = self.t_sim
+            fmin, fmax = self._rango_fechas()
+            if t_sim > fmax or t_sim < fmin:
+                # fuera del rango simulable (p. ej. al llegar al 31/12/2027): el reloj se queda en el borde, en pausa
+                self.t_sim, self.pausado = min(max(t_sim, fmin), fmax), True
+                self._fin_rango = True
+                print(f"[live] fin del rango de fechas simulables: {self.t_sim}")
+                continue
             self._corte_programado(ed, t_sim)
             if ctrl is not None and tel is not None:
                 t0 = time.perf_counter()
@@ -375,9 +402,11 @@ class Puente:
                 est["latencia_ms"] = round(lat_ultima, 3)
                 self._pub("ems/estado", est)
                 self.influx.ems(ahora, est)
+                self.influx.ems(t_sim, est, escenario="sim")
                 for a in ctrl.alarmas:
                     self._pub("alarma", a)
                     self.influx.alarma(a)
+                    self.influx.alarma({**a, "ts": t_sim}, escenario="sim")
             cl, oc = self._entradas(t_sim, cache)
             tel, med = ed.paso(cl, oc, t_sim.hour * 60 + t_sim.minute, t_sim.dayofweek)
             med["precio_usd_kwh"] = precio(cfg, t_sim)
@@ -402,7 +431,15 @@ class Puente:
                     self.influx.zona(t_w, z)
             self._pub_controladores(ed, ahora)
             self._pub("medidor/general", {"ts": ts, **med})
+            # escenario `sim`: cada paso fechado con la hora SIMULADA, que es lo que muestran «Tiempo real», «Zonas»
+            # y «Alarmas» (el día que se simula en el Edificio 3D); el reloj les dice qué día es
+            for z in tel:
+                self.influx.zona(t_sim, z, escenario="sim")
+            self.influx.medidor(t_sim, med, escenario="sim")
+            for u in ed.estado_controladores()["unidades"]:
+                self.influx.unidad(t_sim, u, escenario="sim")
             if escribir:
+                self.influx.reloj(t_w, t_sim, self.velocidad)
                 for u in ed.estado_controladores()["unidades"]:
                     self.influx.unidad(t_w, u)
                 self.influx.medidor(t_w, med)

@@ -58,7 +58,7 @@ y tras reiniciar el servidor, y aparece en «Tiempo real» → «Simulación ele
 y cuánto le queda.
 
 **Barra de tiempo (en vivo y en demostración).** Reproducir/pausar, velocidad (Real, 1 min/s, 10 min/s, 1 h/s),
-días de la semana, calendario, hora del día y «Ahora». En vivo cada cambio mueve el reloj del gemelo digital del
+días de la semana, calendario (año y mes con un clic, fecha escrita dd/mm/aaaa y teclado), hora del día y «Ahora». En vivo cada cambio mueve el reloj del gemelo digital del
 servidor: el 3D, «Tiempo real» y los demás dashboards muestran los mismos datos (fechados con la hora real; la hora
 simulada va en `ts_sim`) y la elección queda guardada. Mientras el gemelo aplica el cambio la barra dice «Aplicando…».
 
@@ -153,7 +153,7 @@ energía» muestra por dónde circula la potencia: red, planta, paneles y UPS de
 Requiere rol **Editor** o **Admin** en Grafana y la opción _Permitir control del edificio_.
 
 - **Por zona** (en el detalle): HVAC auto/encender/apagar, setpoint fijo (20–28 °C), nivel de luces,
-  corte de standby de enchufes y cantidad de personas, durante 5 min, 15 min, 30 min, 1 h o 4 h (tiempo simulado en demostración). El control manual tiene prioridad sobre las reglas
+  y cantidad de personas (los enchufes no se regulan), durante 5 min, 15 min, 30 min, 1 h o 4 h (tiempo simulado en demostración). El control manual tiene prioridad sobre las reglas
   del EMS y el limitador de demanda hasta que vence; _Volver a automático_ lo libera. Las zonas en manual
   muestran una insignia **M**. La zona crítica (Z06, cuarto de servidores) no se puede controlar.
 - **Del edificio** (pestaña _Control_): plano de las 5 plantas (clic para controlar una zona), límite de
@@ -198,7 +198,6 @@ intensidad y duración, y se inicia. El gemelo aplica el efecto físico y el sup
 | Corte de energía           | Medidor de acometida en 0, sólo la carga crítica (servidores) en UPS durante la autonomía elegida, sin climatización; la FV se desconecta              | `CORTE_ENERGIA`, `EN_UPS` (zona `EDIF`) → `UPS_AGOTADO` |
 | Falla de unidad VRF / PTAC | Todas sus zonas sin enfriamiento (libre flotación RC)                                                                                                  | `FALLA_VRF`, `TEMP_ALTA`                                |
 | Falla de terminal          | Una zona sin enfriamiento                                                                                                                              | `FALLA_TERMINAL`                                        |
-| Puerta o ventana abierta   | Aire exterior caliente y húmedo                                                                                                                        | `PUERTA_ABIERTA`                                        |
 | Falla de sensor            | Lectura congelada → modo seguro                                                                                                                        | `SENSOR_CONGELADO`                                      |
 | Ola de calor               | Exterior +1…8 °C                                                                                                                                       | `OLA_CALOR`, `PICO_DEMANDA`                             |
 | Sobreocupación             | Personas sobre el aforo                                                                                                                                | `SOBREOCUPACION`                                        |
@@ -228,7 +227,7 @@ En **modo en vivo** el evento se envía a Node-RED (`POST /ems/control {tipo: "e
 
 Activado por defecto. Simula el edificio en el navegador con la misma lógica que el EMS en Python
 (`ems/control.py`): ocupación de 8 a 18 h (baños y pasillos con su propio horario), setpoints por ocupación
-(24/27 °C), pre-enfriamiento de 60 min, termostato con histéresis, luz natural, corte de standby y limitador
+(24/27 °C), pre-enfriamiento de 60 min, termostato con histéresis, luz natural, luces apagadas en zonas vacías y limitador
 de demanda (170 kW, sobre la importación neta si hay FV). Incluye las cargas fijas del modelo (ascensor
 14.86 kW × horario `elevador`, extractores de los baños) y, con FV, la generación
 `Σárea × 0.6 × 0.24 × 0.96 × G/1000` (≈ 55 kW a 1000 W/m²). La opción _Control simulado_ → _Línea base E+_

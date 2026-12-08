@@ -12,10 +12,10 @@ Qué incluye:
 - **Gemelo digital** del edificio validado contra EnergyPlus (ASHRAE Guideline 14): modelo térmico de aire y
   masa por zona, compresores inverter con rampa y pico de arranque, medidor trifásico con las tres líneas.
 - **EMS por reglas** (19 reglas, idénticas en Python y Node-RED): horario y ocupación, encendido escalonado por
-  planta, rampa de consigna, luz natural, corte de standby, límite de demanda, protecciones y modo emergencia.
-- **Planta de respaldo**: generador diésel de 110 kW con transferencia automática, UPS de los servidores y
+  planta, rampa de consigna, luz natural, apagado de luces en zonas vacías, límite de demanda, protecciones y modo emergencia.
+- **Planta de respaldo**: generador diésel de 150 kVA (137,5 kVA / 110 kW continuos) con transferencia automática, UPS de los servidores y
   paneles solares en paralelo durante un corte, con toma de carga escalonada.
-- **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): seis dashboards con pestañas y un panel 3D propio.
+- **Plataforma IoT** (MQTT + Node-RED + InfluxDB + Grafana): cuatro dashboards con pestañas (Edificio 3D, Tiempo real, Reglas y Resultados) y un panel 3D propio.
 - **Resultados y negocio**: escenarios comparados, pronóstico, KPIs técnico-económicos (VPN, TIR, recuperación).
 - **Operación segura**: HTTPS, órdenes sólo con sesión, auditoría, copias de seguridad y alertas.
 
@@ -53,7 +53,7 @@ ocupac.├─► gemelo digital ──MQTT┤
 | `tools/importar_energyplus.py` | Importa el modelo E+ (in.idf, eplusout.sql, floorplan.json, EPW; con y sin FV) a `data/`: series de validación y parámetros de zonas, envolvente, VRF/PTAC y FV (`modelo_parametros.json`) |
 | `grafana-ems-panel/` | Panel de Grafana propio: edificio inteligente en 3D (5 plantas, 26 zonas, azotea con 6 unidades VRF y paneles FV) con interiores animados, 6 vistas, barra de tiempo (hora, día, velocidad), alarmas, medidor, **control del edificio**, **simulación de alarmas y accidentes** y **«¿qué pasaría si…?»** (confort ISO 7730, rendimiento, riesgo de servidores); modo demostración o datos de InfluxDB |
 | `nodered/src/override.js`, `http_control.js` | Control manual: overrides con prioridad sobre las reglas y endpoint `POST /ems/control` con CORS |
-| `ems/eventos.py` | Eventos simulados en el gemelo (incendio, corte de energía con planta de respaldo, falla de la planta, falla VRF/terminal, puerta abierta, sensor, ola de calor, sobreocupación, pico de carga) |
+| `ems/eventos.py` | Eventos simulados en el gemelo (incendio, corte de energía con planta de respaldo, falla de la planta, falla VRF/terminal, sensor, ola de calor, sobreocupación, pico de carga) |
 | `tools/generar_dashboard_reglas.py`, `tools/dashboards_pestanas.py` | Generan los dashboards de Grafana con pestañas (esquema v2) desde `config/edificio.yaml` y `deploy/arch/grafana/dashboards-src/` |
 | `deploy/seguridad/`, `deploy/arch/ems-backup.*`, `deploy/arch/grafana/alertas-ems.yaml` | HTTPS con proxy (las órdenes sólo pasan con sesión de Grafana), copia de seguridad diaria y reglas de alerta |
 
@@ -64,9 +64,21 @@ Seis dashboards con la misma barra de enlaces y pestañas: **Edificio 3D** (geme
 órdenes), **Reglas** (las 19 reglas del EMS, sus parámetros y cuándo actúa cada una) y **Resultados** (con la
 pestaña «Negocio»: ahorro anual, inversión, recuperación, VPN, TIR y flujo de caja a 10 años).
 
+**Una sola simulación para todos los dashboards.** Lo que se elige en el Edificio 3D (día, hora, velocidad,
+eventos, controles manuales, personas) se guarda en el servicio `ems-demo` del servidor, que corre el mismo
+simulador y escribe los datos en InfluxDB: «Tiempo real» muestra exactamente lo que se ve en
+el 3D y, arriba, «Qué se está simulando» (día, hora y velocidad). La demostración sigue las mismas reglas y tiempos
+que el gemelo en Python (planta de 1 min, vuelta a la red secuencial, rampas, 25 % de luz en servidores). El
+gemelo (`ems-simulador`) también puede alimentar los dashboards, pero nunca los dos a la vez.
+
 El edificio 3D muestra el **consumo total** del edificio. Para lo que se paga (energía pagada, costo, demanda
 facturable y resultados) se resta lo que producen los paneles solares: consumo − FV = importación de red, que es
 lo que mide el medidor general de la acometida («Balance energético de hoy» muestra la resta).
+
+**Rango de tiempo.** Las gráficas de «Tiempo real» y de «Año 2026» (Resultados) siguen el selector de tiempo de
+Grafana: en «Hoy», Tiempo real muestra el día del Edificio 3D; con otro rango (p. ej. una semana de 2015), ese rango.
+En Resultados, el rango predeterminado muestra el año 2026 por meses y cualquier otro rango lo acota. Convención para
+gráficas nuevas: [docs/RANGO_DE_TIEMPO.md](docs/RANGO_DE_TIEMPO.md).
 
 ### Capturas
 
@@ -173,6 +185,9 @@ rampa; para compararse con E+ usa el terreno a 18 °C del modelo original y para
 
 Tarifa: 0,15672 USD/kWh, cargo por demanda de 15,03 USD/kW·mes y cargo fijo de 10,03 USD/mes.
 
+Energía, costo y demanda se miden como el medidor de la distribuidora: **promedios de intervalos de 15 min** del
+consumo y de los paneles (la red se calcula sobre esos promedios; kWh = Σ intervalos × 15/60).
+
 **Consumo pagado** = carga del edificio − producción de los paneles solares (55 kWp, 7,3 MWh en las 4 semanas).
 Es lo que entra por la acometida y se factura; los excedentes se acreditan a 0,10 USD/kWh. El ahorro se compara
 contra el mismo edificio sin EMS y con los mismos paneles, así que la inversión es sólo la del EMS:
@@ -180,31 +195,34 @@ contra el mismo edificio sin EMS y con los mismos paneles, así que la inversió
 | Escenario | Consumo pagado 4 sem. (kWh) | Demanda máx. 15 min (kW) | Confort (%) | Ahorro (%) | Pico evitado (kW) | Ahorro anual (USD) | Payback (años) |
 |---|---|---|---|---|---|---|---|
 | Sin EMS (operación del modelo E+) | 36 323 | 112.2 | 100.0 | — | — | — | — |
-| Reglas | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
-| Reglas + DR (límite 170 kW) | 16 251 | 111.3 | 97.7 | 55.3 | 0.9 | 43 534 | 1.6 |
-| MPC | 16 132 | 126.6 | 98.2 | 55.6 | −14.5 | 41 012 | 1.7 |
+| Reglas | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
+| Reglas + DR (límite 170 kW) | 17 580 | 93.0 | 98.5 | 51.6 | 19.2 | 43 907 | 1.4 |
+| MPC | 17 446 | 93.5 | 98.7 | 52.0 | 18.7 | 44 092 | 1.4 |
 
-Estrategia desplegada (Reglas + DR): VPN a 10 años ≈ 230 000 USD, TIR 65 %, 81 t de CO₂ evitadas al año.
+Estrategia desplegada (Reglas + DR): inversión 58 800 USD, VPN a 10 años ≈ 238 000 USD, TIR 71 %, 76 t de CO₂
+evitadas al año. Los enchufes no se regulan, así que no aportan ahorro (sólo se cortan en contingencia).
 
-Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 21 740 kWh con Reglas (−50,2 %),
-demanda de 131,6 y 129,7 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
+Referencia, carga del edificio sin restar los paneles: 43 632 kWh sin EMS y 23 236 kWh con Reglas (−46,7 %),
+demanda de 131,4 y 107,9 kW (`python -m ems todo` guarda las dos variantes en `resultados/kpi_escenarios.csv`).
 
 Los ahorros de energía vienen de apagar el aire fuera de horario (el modelo sin EMS mantiene 22 °C las 24 h con
-los ventiladores encendidos), del setpoint de 24 °C con ocupación, del apagado de luces y del corte de standby.
+los ventiladores encendidos), del setpoint de 24 °C con ocupación, y del apagado de luces. Los enchufes no se regulan (siguen su horario de uso con y sin EMS; sólo se cortan en
+contingencia, con la planta de respaldo).
 
 **Encendido de la mañana.** El EMS enciende el VRF de una planta cada 15 minutos (PB 7:00, P1 7:15, P2 7:30,
 P3 7:45, P4 8:00), sin pasillos ni baños, y de 6:00 a 8:00 no actúan las reglas de temperatura
-(`ems.arranque_por_planta`). De martes a viernes funciona bien: el pico queda en 80–97 kW y las oficinas están a
-24 °C a las 8:00. **El lunes es el punto débil**: tras el fin de semana apagado el edificio amanece a 28–30 °C y
-una hora no basta, así que el pico sube a ≈ 141 kW (casi el de no tener EMS) y las oficinas reciben a la gente a
-26–27 °C. Por eso el pico evitado es de sólo 1,9 kW y el confort baja al 97,7 %. La alternativa ya implementada
-es el arranque óptimo (cada zona empieza antes cuanto más caliente está, hasta 7 h antes, sin pasar de 90 kW):
-deja el pico del lunes en 89 kW, el de las 4 semanas en 106 kW y el confort en 99,9 %, con un 1,4 % más de
-energía. Se activa quitando el bloque `ems.arranque_por_planta` de `config/edificio.yaml`.
+(`ems.arranque_por_planta`). **Los lunes**, tras el fin de semana con el aire apagado, el edificio amanece a
+28–30 °C: el encendido empieza a las 3:00 y va una planta por hora (PB 3:00, P1 4:00, P2 5:00, P3 6:00, P4 7:00),
+sin pasar de 90 kW antes de abrir (`tras_descanso`). Con el encendido de las 7:00 también los lunes, la
+recuperación se juntaba con la llegada del personal y el pico llegaba a ≈ 141 kW, por encima del de no tener EMS;
+con el arranque del lunes la demanda máxima con EMS queda por debajo de la línea base todos los meses de 2026
+(108 frente a 116 kW en el año) y el confort sube al 98,5 %, con un 0,9 % más de energía. La alternativa del
+arranque óptimo (cada zona empieza antes cuanto más caliente está) sigue implementada: se activa quitando el
+bloque `ems.arranque_por_planta` de `config/edificio.yaml`.
 
 Pronóstico día siguiente (regresión ridge): sobre el año de EnergyPlus MAE 2.3 kW, RMSE 3.0 kW; sobre el gemelo
 con ocupación estocástica MAE 2.6 kW, RMSE 5.5 kW (persistencia semanal 2.9 / 6.2 kW). Pruebas: 9/10 superadas:
-falla la de ola de calor (P02), porque con el encendido a las 7:00 el confort queda 2,8 puntos por debajo del de
+falla la de ola de calor (P02), porque el confort con EMS (98,3 %) queda por debajo del de
 la línea base; con el arranque óptimo pasaban las 10. Latencia de decisión ≈ 4 ms (p99); paridad exacta
 Python ⇄ Node-RED en 2016 pasos. Detalle en `resultados/RESUMEN.md`.
 
@@ -217,7 +235,7 @@ Python ⇄ Node-RED en 2016 pasos. Detalle en `resultados/RESUMEN.md`.
   26–28 °C. El gemelo opera con **27 °C** (`edificio.t_suelo_c`) y sólo usa 18 °C para compararse con E+
   (`edificio.t_suelo_energyplus_c`); conviene corregirlo también en OpenStudio.
 - Tarifa única de **0,15672 USD/kWh** a todas las horas (`tarifa`), más el cargo por demanda.
-- La planta de respaldo (110 kW, tanque de 600 L, UPS de 3 kVA) está dimensionada con la simulación del día de
+- La planta de respaldo (150 kVA, 137,5 kVA / 110 kW continuos, tanque de 600 L, UPS de 3 kVA) está dimensionada con la simulación del día de
   diseño; ver `docs/PLANTA_RESPALDO.md` para sus limitaciones (baja carga de noche y en fin de semana).
 - Tarifas, CAPEX, factor de emisión y área de oficinas de Panamá son **supuestos documentados** en
   `config/edificio.yaml` y `ems/kpi.py`; deben contrastarse con el pliego tarifario ASEP vigente, cotizaciones

@@ -68,6 +68,9 @@ class EstadoZona:
     w: float = W_INTERIOR             # humedad absoluta real del aire de la zona (kg/kg)
     hr_medida: float = 55.0
     ocupado_medido: bool = False
+    luces_real: float | None = None   # nivel que entregan las luminarias (sigue al pedido con atenuación suave)
+    equipos_real: float | None = None  # tomacorrientes conectados (el deslastre y la reconexión son graduales)
+    n_ocup: float | None = None        # personas presentes (entran y salen de forma gradual)
 
 
 def humedad_absoluta(t_c: float, hr_pct: float, p_kpa: float = 101.325) -> float:
@@ -142,6 +145,12 @@ class Edificio:
         self.combustible_l = float(self.gen.get("tanque_l", 0.0))
         self.e_gen_kwh = 0.0
         self._sis_on: dict[str, bool] = {}   # unidades con el compresor en marcha en el paso anterior
+        # vuelta a la red tras un corte (secuencial): {"min": minutos desde que volvió, "t_rt": minuto de la
+        # retransferencia, "ev": corte terminado, "planta": la planta llevaba la carga, "transferido": bool}
+        self.retorno: dict | None = None
+        # efectos de eventos ya terminados que se desvanecen poco a poco: {id: [tipo, zona, intensidad, min desde fin]}
+        self._salientes: dict[str, list] = {}
+        self._repostar = False             # diésel gastado pendiente de reponer
         self.reset()
 
     # ------------------------------------------------------------------ estado
@@ -156,7 +165,7 @@ class Edificio:
 
     # ------------------------------------------------------- persistencia (live)
     _CAMPOS_ESTADO = ("t", "tm", "mod_real", "setpoint_c", "hvac_enable", "luces_nivel", "equipos_nivel", "hvac_mod", "ventilacion",
-                      "hvac_on", "t_medida", "w", "hr_medida", "ocupado_medido")
+                      "hvac_on", "t_medida", "w", "hr_medida", "ocupado_medido", "luces_real", "equipos_real", "n_ocup")
 
     def exportar_estado(self) -> dict:
         """Estado físico mínimo para continuar tras un reinicio sin arrancar «en frío»."""
@@ -164,6 +173,8 @@ class Edificio:
                           for zid, s in self.estado.items()},
                 "e_kwh": self.e_kwh, "e_fv_kwh": self.e_fv_kwh, "hist_p": self._hist_p[-12:],
                 "combustible_l": self.combustible_l, "e_gen_kwh": self.e_gen_kwh,
+                "retorno": ({**self.retorno, "ev": asdict(self.retorno["ev"])} if self.retorno else None),
+                "salientes": self._salientes, "repostar": self._repostar,
                 # selecciones del operador desde el panel (eventos simulados, ajustes de unidades, sensores
                 # forzados y personas fijadas): siguen vigentes tras un reinicio del gemelo
                 "seleccion": {
@@ -191,6 +202,13 @@ class Edificio:
         self.combustible_l = float(d.get("combustible_l", self.combustible_l))
         self.e_gen_kwh = float(d.get("e_gen_kwh", self.e_gen_kwh))
         self._hist_p = [float(x) for x in d.get("hist_p", [])][-12:]
+        try:
+            r = d.get("retorno")
+            self.retorno = {**r, "ev": Evento(**r["ev"])} if r else None
+        except (TypeError, KeyError):
+            self.retorno = None
+        self._salientes = {k: list(v) for k, v in (d.get("salientes") or {}).items()}
+        self._repostar = bool(d.get("repostar", False))
         sel = d.get("seleccion") or {}
         for e in sel.get("eventos") or []:
             try:
@@ -247,7 +265,8 @@ class Edificio:
                 elif k == "hvac_enable":
                     s.hvac_enable = True if z.critica else bool(v)
                 elif k == "luces_nivel":
-                    s.luces_nivel = float(np.clip(v, 0, 1))
+                    # el cuarto de servidores nunca queda a oscuras (mínimo `min_luces` de la zona)
+                    s.luces_nivel = float(np.clip(max(v, z.min_luces), 0, 1))
                 elif k == "equipos_nivel":
                     s.equipos_nivel = 1.0 if z.critica else float(np.clip(v, 0, 1))
                 elif k == "hvac_mod":
@@ -359,6 +378,9 @@ class Edificio:
             return None, [], err
         ev = m_ev.crear(d)
         self.eventos[ev.id] = ev
+        self._salientes.pop(ev.id, None)
+        if ev.tipo == "corte_energia":
+            self.retorno = None   # vuelve a caer la red durante la retransferencia
         if ev.tipo == "sensor":
             self.falla_sensor[ev.zona] = {"tipo": "congelado", "evento": ev.id}
         return ev, m_ev.alarmas_inicio(ev, self.unidades.get(ev.unidad or "")), None
@@ -368,11 +390,41 @@ class Edificio:
         for i in ids:
             ev = self.eventos.pop(i, None)
             if ev and ev.tipo == "corte_energia":
-                # vuelve la red: retransferencia (otro microcorte para los compresores) y repostaje del tanque
-                self.combustible_l = float(self.gen.get("tanque_l", 0.0))
-                self._disparo_compresores()
+                self._iniciar_retorno(ev)
+            if ev and ev.tipo == "incendio":
+                # la central de incendio se repone: los terminales rearrancan por turnos, no todos juntos
+                self._rearranque_escalonado()
+            if ev and ev.tipo in m_ev.RAMPAS_MIN and m_ev.RAMPAS_MIN[ev.tipo][1] > 0:
+                self._salientes[ev.id] = [ev.tipo, ev.zona, ev.intensidad, 0.0]
             if ev and ev.tipo == "sensor" and self.falla_sensor.get(ev.zona, {}).get("evento") == ev.id:
                 self.falla_sensor.pop(ev.zona, None)
+
+    def _iniciar_retorno(self, ev: Evento):
+        """Vuelve la red. Si la planta llevaba la carga, la transferencia automática espera
+        `confirmacion_red_min` con red estable antes de retransferir (otro microcorte para los compresores), luego
+        los tomacorrientes y PTAC vuelven planta por planta y la planta se enfría en vacío antes de apagarse. Sin
+        planta, las cargas vuelven ya, también planta por planta. El diésel gastado se repone después."""
+        r = self.resp.get("retorno") or {}
+        con_planta = bool(self.gen.get("habilitado") and self.combustible_l > 0.0
+                          and not any(e.tipo == "falla_generador" for e in self.eventos.values()))
+        t_rt = float(r.get("confirmacion_red_min", 5.0)) if con_planta else 0.0
+        self.retorno = {"min": 0.0, "t_rt": t_rt, "ev": ev, "planta": con_planta, "transferido": not con_planta}
+        if not con_planta:
+            self._disparo_compresores()
+        self._repostar = self._repostar or con_planta
+
+    def _rearranque_escalonado(self):
+        """Tras reponer la central de incendio los terminales vuelven de 2 en 2 cada paso, primero el cuarto de
+        servidores y después la zona más caliente (mismo criterio que el EMS tras una transferencia)."""
+        rampa = float(self.e.get("rampa_compresor_por_min", 0.1))
+        rearr = float(self.resp.get("rearranque_min", 3.0))
+        n_max = max(int(self.cfg["ems"].get("arranques_max_paso", 2) or 2), 1)
+        orden = sorted((z for z in self.zonas if not z.critica), key=lambda z: -self.estado[z.id].t)
+        for z in self.zonas:
+            if z.critica:
+                self.estado[z.id].mod_real = -rearr * rampa
+        for k, z in enumerate(orden):
+            self.estado[z.id].mod_real = -(rearr + self.e["paso_min"] * (1 + k // n_max)) * rampa
 
     def fijar_ocupacion(self, d: dict) -> str | None:
         """Fija las personas de una zona o el % del horario de todo el edificio ('*'). Devuelve el error."""
@@ -411,13 +463,17 @@ class Edificio:
 
     def _efectos(self) -> dict:
         """Efectos agregados de los eventos activos."""
-        ef = {"sin_frio": set(), "fuego": {}, "evac": None, "corte": None, "falla_gen": False, "puerta": {}, "dt_ext": 0.0,
+        ef = {"sin_frio": set(), "fuego": {}, "evac": None, "corte": None, "falla_gen": False, "dt_ext": 0.0,
               "sobre": {}, "extra_kw": {}}
+        paso = self.e["paso_min"]
+        ef["calor_fuego"] = {}
         for ev in self.eventos.values():
             if ev.tipo == "incendio":
                 ef["sin_frio"].update(self.estado)
                 ef["fuego"][ev.zona] = ev
                 ef["evac"] = max(ef["evac"] or 0.0, ev.transcurrido)
+                ef["calor_fuego"][ev.zona] = (ef["calor_fuego"].get(ev.zona, 0.0)
+                                              + m_ev.calor_incendio_kw(ev.transcurrido, paso))
             elif ev.tipo == "corte_energia":
                 ef["corte"] = ev
             elif ev.tipo == "falla_generador":
@@ -426,21 +482,66 @@ class Edificio:
                 ef["sin_frio"].update(self.unidades.get(ev.unidad, []))
             elif ev.tipo == "falla_terminal":
                 ef["sin_frio"].add(ev.zona)
-            elif ev.tipo == "puerta_abierta":
-                ef["puerta"][ev.zona] = ef["puerta"].get(ev.zona, 0.0) + m_ev.CAUDAL_PUERTA_M3S * (ev.intensidad or 50) / 100
-            elif ev.tipo == "ola_calor":
-                ef["dt_ext"] += ev.intensidad or 4.0
-            elif ev.tipo == "sobreocupacion":
-                ef["sobre"][ev.zona] = ef["sobre"].get(ev.zona, 0.0) + (ev.intensidad or 50) / 100
-            elif ev.tipo == "pico_carga":
-                ef["extra_kw"][ev.zona] = ef["extra_kw"].get(ev.zona, 0.0) + (ev.intensidad or 10)
+            elif ev.tipo in ("ola_calor", "sobreocupacion", "pico_carga"):
+                self._sumar_efecto(ef, ev.tipo, ev.zona, ev.intensidad, m_ev.factor_subida(ev, paso))
+        # eventos terminados que todavía se desvanecen (el aire exterior se enfría, la gente sale, el fuego se apaga)
+        for tipo, zona, inten, desde in self._salientes.values():
+            f = m_ev.factor_bajada(tipo, desde, paso)
+            if tipo == "incendio":
+                ef["calor_fuego"][zona] = ef["calor_fuego"].get(zona, 0.0) + m_ev.CALOR_INCENDIO_KW * f
+            else:
+                self._sumar_efecto(ef, tipo, zona, inten, f)
+        # vuelve la red pero la transferencia automática todavía la está verificando: la planta sigue con la carga
+        ef["red_presente"] = ef["corte"] is None
+        ef["verificando"] = False
+        ef["reconexion"] = None
+        r = self.retorno
+        if r is not None and ef["corte"] is None:
+            if r["min"] < r["t_rt"]:
+                ef["corte"], ef["verificando"] = r["ev"], True
+            else:
+                # tomacorrientes y PTAC vuelven planta por planta: fracción de cada planta con servicio en el paso
+                esc = float((self.resp.get("retorno") or {}).get("escalon_planta_min", 2.0))
+                desde = r["min"] - r["t_rt"]
+                ef["reconexion"] = {pl: self._frac(desde, pl * esc) for pl in sorted({z.planta for z in self.zonas})}
         # corte de red: con la planta de respaldo en marcha sólo quedan sin frío los equipos fuera del tablero
         # de emergencia (PTAC de los baños); sin planta (falla o sin combustible), todo el edificio
         ef["gen"] = bool(ef["corte"] is not None and self.gen.get("habilitado") and not ef["falla_gen"]
                          and self.combustible_l > 0.0)
         if ef["corte"] is not None:
             ef["sin_frio"].update(self.ptac if ef["gen"] else self.estado)
+        elif ef["reconexion"] is not None:
+            ef["sin_frio"].update(z for z in self.ptac if ef["reconexion"].get(self.zmap[z].planta, 1.0) < 0.5)
         return ef
+
+    @staticmethod
+    def _sumar_efecto(ef: dict, tipo: str, zona: str | None, inten: float | None, f: float):
+        if f <= 0:
+            return
+        if tipo == "ola_calor":
+            ef["dt_ext"] += (inten or 4.0) * f
+        elif tipo == "sobreocupacion":
+            ef["sobre"][zona] = ef["sobre"].get(zona, 0.0) + (inten or 50) / 100 * f
+        elif tipo == "pico_carga":
+            ef["extra_kw"][zona] = ef["extra_kw"].get(zona, 0.0) + (inten or 10) * f
+
+    def _frac(self, t0: float, desde: float) -> float:
+        """Fracción del paso [t0, t0 + paso) (minutos) que cae después de `desde`."""
+        paso = self.e["paso_min"]
+        return float(min(max((t0 + paso - desde) / paso, 0.0), 1.0))
+
+    @staticmethod
+    def _rampa(actual: float, objetivo: float, vel_paso: float) -> tuple[float, float]:
+        """Avanza `actual` hacia `objetivo` como máximo `vel_paso` en el paso: (nuevo valor, promedio del paso)."""
+        d = objetivo - actual
+        if abs(d) <= 1e-9:
+            return objetivo, objetivo
+        if vel_paso <= 0 or abs(d) <= vel_paso:
+            # llega dentro del paso: rampa hasta el objetivo y luego constante
+            f = abs(d) / vel_paso if vel_paso > 0 else 0.0
+            return objetivo, objetivo - d * f / 2
+        nuevo = actual + math.copysign(vel_paso, d)
+        return nuevo, (actual + nuevo) / 2
 
     def _avanzar_eventos(self) -> list[Evento]:
         """Avanza el reloj de los eventos y quita los terminados (los devuelve)."""
@@ -499,6 +600,19 @@ class Edificio:
                     if mod * f <= 0:
                         self.estado[z].hvac_on = False
         return pre
+
+    def _fase_transferencia(self, ef: dict, corte, gen_on: bool, ups_ok: bool, arr_min: float) -> str:
+        """Fase de la transferencia automática (para el panel): red → arranque de la planta → planta →
+        verificación de la red → reconexión por plantas → red."""
+        if ef["verificando"]:
+            return "verificando_red"
+        if corte is not None:
+            if gen_on:
+                return "arranque_planta" if corte.transcurrido < arr_min else "planta"
+            return "ups" if ups_ok else "sin_energia"
+        if ef["reconexion"] is not None and min(ef["reconexion"].values()) < 1.0:
+            return "reconexion_por_plantas"
+        return "red"
 
     def _disparo_compresores(self):
         """Interrupción de la alimentación (transferencia a la planta o de vuelta a la red): los compresores se
@@ -559,6 +673,29 @@ class Edificio:
         ups_ok = corte is not None and (gen_on or corte.transcurrido < ups_min)
         if corte is not None and corte.transcurrido == 0:
             self._disparo_compresores()
+        r_ret = self.retorno
+        if r_ret is not None and not r_ret["transferido"] and r_ret["min"] >= r_ret["t_rt"]:
+            # retransferencia a la red: otro microcorte; los compresores esperan su protección y vuelven por turnos
+            self._disparo_compresores()
+            r_ret["transferido"] = True
+        paso_min = self.e["paso_min"]
+        # planta de respaldo: tarda `arranque_s` (≈ 1 min) en arrancar y estabilizarse; después la transferencia
+        # automática le pasa la carga por bloques (iluminación, ventiladores, ascensor). Cada factor es la fracción
+        # del paso en que ese bloque ya tiene servicio, así la energía del paso es la real y nada entra de golpe
+        arr_min = float(self.gen.get("arranque_s", 15)) / 60.0
+        tc = self.resp.get("toma_carga") or {}
+        if corte is not None and gen_on:
+            tau = corte.transcurrido
+            f_luz = self._frac(tau, arr_min + float(tc.get("iluminacion_s", 0)) / 60.0)
+            f_fan = self._frac(tau, arr_min + float(tc.get("ventiladores_s", 0)) / 60.0)
+            f_asc = self._frac(tau, arr_min + float(tc.get("ascensor_s", 0)) / 60.0)
+        else:
+            f_luz = f_fan = f_asc = 1.0
+        reconexion = ef["reconexion"]
+        vel_luces = float(self.e.get("rampa_luces_por_min", 0.0)) * paso_min
+        vel_equipos = float(self.e.get("rampa_equipos_por_min", 0.0)) * paso_min
+        rampa_ocup = float(self.e.get("rampa_ocupacion_min", 0.0))
+        rampa_baja = float(self.e.get("rampa_compresor_bajada_por_min", 0.0))
         irr = {o: clima.get(f"irr_{o}", ghi * 0.4) for o in ("N", "E", "S", "W")}
         irr["H"] = clima.get("irr_H", ghi)
         hora = minuto_del_dia / 60.0
@@ -600,8 +737,13 @@ class Edificio:
             n = self._ocupantes(z, int(ocupantes.get(z.id, 0)))
             if z.id in ef["sobre"] and z.ocupantes > 0 and z.id not in self.ocupacion_forzada:
                 n = int(round(z.ocupantes * (1 + ef["sobre"][z.id])))
+            # la gente entra y sale de forma gradual (p. ej. cuando el operador fija las personas de una zona)
+            if s.n_ocup is not None and rampa_ocup > 0 and z.ocupantes > 0:
+                lim = max(z.ocupantes * paso_min / rampa_ocup, 1.0)
+                n = int(round(s.n_ocup + max(-lim, min(lim, n - s.n_ocup))))
             if ef["evac"] is not None:
                 n = int(round(n * max(0.0, 1 - ef["evac"] / m_ev.MIN_EVACUACION)))
+            s.n_ocup = float(n)
             ocupado = n > 0 or (z.tipo == "pasillo" and edificio_ocupado)
             # el detector de presencia (que puede estar forzado) decide el ventilador en modo DCV
             ocupado_det = self._detectar_presencia(z.id, ocupado)
@@ -628,34 +770,49 @@ class Edificio:
             else:
                 fan_on = ocupado_det or mod > 0
                 g_vent = n * v_pers * RHO_CP
-            p_fan = z.fan_kw if fan_on else 0.0
+            p_fan = z.fan_kw * f_fan if fan_on else 0.0
 
             # --- cargas internas (horarios del modelo E+)
-            nivel_luces = 1.0 if (ef["fuego"] and corte is None) else s.luces_nivel  # evacuación
+            if s.luces_real is None:
+                s.luces_real = s.luces_nivel
+            if s.equipos_real is None:
+                s.equipos_real = s.equipos_nivel
+            if ef["fuego"] and corte is None:
+                s.luces_real = nivel_luces = 1.0   # evacuación: iluminación plena de inmediato
+            else:
+                # el EMS atenúa la iluminación de forma suave; el cuarto de servidores nunca baja de su mínimo
+                s.luces_real, nivel_luces = self._rampa(s.luces_real, max(s.luces_nivel, z.min_luces), vel_luces)
             p_luces = z.p_luces_max_kw * nivel_luces
             f_eq = horario(self.cfg, z.horario_equipos, dia_semana, hora)
-            p_eq = (z.p_equipos_max_kw * f_eq * max(s.equipos_nivel, z.min_equipos) + self.carga_extra_kw.get(z.id, 0.0)
+            s.equipos_real, nivel_eq = self._rampa(s.equipos_real, s.equipos_nivel, vel_equipos)
+            p_eq = (z.p_equipos_max_kw * f_eq * max(nivel_eq, z.min_equipos) + self.carga_extra_kw.get(z.id, 0.0)
                     + ef["extra_kw"].get(z.id, 0.0))
             p_it = z.it_kw * (1 + 0.02 * math.sin(minuto_del_dia / 1440 * 2 * math.pi)) if z.it_kw else 0.0
             if corte is not None and gen_on:
                 # planta de respaldo: iluminación y servidores (UPS en línea); los tomacorrientes de oficina
-                # no están en el tablero de emergencia
+                # no están en el tablero de emergencia. Mientras la planta arranca sólo queda el UPS
                 if not z.critica:
                     p_eq = 0.0
+                    p_luces *= f_luz
+                else:
+                    p_luces = z.p_luces_max_kw * max(nivel_luces * (0.3 + 0.7 * f_luz), z.min_luces)
             elif corte is not None:
-                # sin red ni planta: sólo las cargas críticas (UPS) mientras dure su autonomía
+                # sin red ni planta: sólo las cargas críticas (UPS) mientras dure su autonomía; en el cuarto de
+                # servidores queda encendido al menos su mínimo de iluminación
                 if z.critica and ups_ok:
-                    p_luces *= 0.3
+                    p_luces = z.p_luces_max_kw * max(nivel_luces * 0.3, z.min_luces)
                 else:
                     p_luces = p_eq = p_it = 0.0
+            elif reconexion is not None and not z.critica:
+                # vuelta a la red: los tomacorrientes de cada planta se reconectan en su turno
+                p_eq *= reconexion.get(z.planta, 1.0)
             q_sol = f_sol * z.shgc * sum(a * irr[o] for o, a in z.ventanas.items()) / 1000.0
             q_opaco = sum(k * irr[o] for o, k in z.sol_opaco.items())
             q_int = n * Q_PERSONA_KW + p_luces + p_eq + p_it + p_fan + q_sol + q_opaco
-            if z.id in ef["fuego"]:
-                q_int += m_ev.CALOR_INCENDIO_KW
-            g_puerta = ef["puerta"].get(z.id, 0.0) * RHO_CP
+            # el fuego crece como α·t² y, al extinguirse, su calor decae en minutos
+            q_int += ef["calor_fuego"].get(z.id, 0.0)
             # latente: personas + humedad del aire exterior (ventilación + infiltración)
-            caudal_ext = (g_vent + g_puerta) / RHO_CP + self.e["infiltracion_m3s_m2"] * (sum(z.muros.values()) + z.techo)
+            caudal_ext = g_vent / RHO_CP + self.e["infiltracion_m3s_m2"] * (sum(z.muros.values()) + z.techo)
             q_lat = n * Q_PERSONA_LAT_KW + 1.2 * caudal_ext * H_FG * dw
 
             # --- integración térmica 2R2C (subpasos de 1 min, Euler explícito)
@@ -671,11 +828,13 @@ class Edificio:
             dt = self.paso_h / sub
             t, tm = s.t, (s.t if s.tm is None else s.tm)
             mod_r = s.mod_real if cap > 0 else 0.0
-            g_ext = z.ua_vidrio + z.g_inf + g_vent + g_puerta
+            g_ext = z.ua_vidrio + z.g_inf + g_vent
             sube = rampa_comp * self.e["paso_min"] / sub     # el inverter acelera de forma gradual
+            baja = rampa_baja * self.e["paso_min"] / sub
             q_hvac_sens = 0.0
             for _ in range(sub):
-                mod_r = min(mod, mod_r + sube) if mod > mod_r else mod
+                # el inverter acelera y desacelera en rampa; sólo la falta de energía o una falla lo paran en seco
+                mod_r = min(mod, mod_r + sube) if mod > mod_r else (max(mod, mod_r - baja) if baja > 0 else mod)
                 q_h = max(mod_r, 0.0) * cap   # mod_r < 0: esperando la protección de rearranque
                 q_hvac_sens += q_h / sub
                 dTm = (z.ua_muro * (t_eq_muro - tm) + z.ua_techo * (t_eq_techo - tm) + z.ua_suelo * (t_suelo - tm)
@@ -719,7 +878,7 @@ class Edificio:
                                         "hr_pct": s.hr_medida, "hr_real_pct": round(hr_real, 1),
                                         "ocupado": ocupado_det, "ocupado_real": bool(ocupado)}
             lux_dia = EFICACIA_LUZ_DIA * self._vt * 0.25 * sum(a * irr[o] for o, a in z.ventanas.items()) / max(z.area, 1)
-            lux = lux_dia + LUX_ARTIFICIAL * s.luces_nivel
+            lux = lux_dia + LUX_ARTIFICIAL * s.luces_real
 
             p_zona = p_hvac + p_luces + p_eq + p_it
             tot["hvac"] += p_hvac
@@ -743,7 +902,7 @@ class Edificio:
                 "temp_c": s.t_medida, "temp_real_c": round(s.t, 3), "setpoint_c": sp,
                 "hr_pct": s.hr_medida, "hr_real_pct": round(hr_real, 1),
                 "ocupantes": n, "ocupado": ocupado_det, "ocupado_real": bool(ocupado), "lux": round(lux, 0),
-                "luces_nivel": round(s.luces_nivel, 3), "equipos_nivel": round(s.equipos_nivel, 3),
+                "luces_nivel": round(s.luces_real, 3), "equipos_nivel": round(s.equipos_real, 3),
                 "hvac_on": bool(s.hvac_on), "hvac_enable": bool(enable), "sensor_forzado": bool(fz),
                 **m_ctl.campos_sensor(fz),
                 "hvac_mod": round(mod, 3), "q_frio_kw": round(q_hvac_sens + q_lat_ret, 3),
@@ -758,6 +917,12 @@ class Edificio:
                 p = cf["kw"] * horario(self.cfg, cf["horario"], dia_semana, hora)
                 if corte is not None and not ((cf.get("critica") and ups_ok) or (gen_on and cf.get("respaldo"))):
                     p = 0.0
+                elif corte is not None and gen_on and cf.get("respaldo"):
+                    p *= f_asc   # el ascensor entra en el último bloque de la toma de carga
+                if cf.get("respaldo") and ef["evac"] is not None:
+                    # alarma de incendio: los ascensores van a la planta de salida (retorno de emergencia fase I,
+                    # ASME A17.1 / NFPA 72) y quedan fuera de servicio; sólo queda su consumo en espera
+                    p *= max(1.0 - self._frac(ef["evac"], 2.0), 0.05)
             elif "kw_noche" in cf:
                 p = cf["kw_noche"] if ghi < 5 else 0.0
             else:
@@ -776,9 +941,26 @@ class Edificio:
         p_total = p_edificio if (corte is None or gen_on) else 0.0
         p_fv_disp = potencia_fv_kw(self.cfg, irr["H"]) if self.fv else 0.0
         p_gen = p_fv_rec = 0.0
+        r_ret = self.retorno
+        enfriando = False
         if corte is None:
+            # el inversor también vio el microcorte de la retransferencia: según NEC 705 / UL 1741 (IEEE 1547)
+            # no se reconecta a la red hasta 5 min después de que la tensión y la frecuencia son normales
+            if r_ret is not None and r_ret["planta"]:
+                p_fv_disp *= self._frac(r_ret["min"] - r_ret["t_rt"], float(self.resp.get("fv_reconexion_min", 5)))
+            elif r_ret is not None:
+                p_fv_disp *= self._frac(r_ret["min"], float(self.resp.get("fv_reconexion_min", 5)))
             p_fv = p_fv_disp
             p_red = p_total - p_fv
+            if r_ret is not None and r_ret["planta"] and r_ret["transferido"]:
+                # tras la retransferencia la planta sigue unos minutos en vacío enfriándose antes de apagarse
+                enf = float((self.resp.get("retorno") or {}).get("enfriamiento_min", 5.0))
+                f_enf = 1.0 - self._frac(r_ret["min"] - r_ret["t_rt"], enf)
+                if f_enf > 0:
+                    enfriando = True
+                    p_nom = float(self.gen["potencia_kw"])
+                    litros = float(self.gen.get("consumo_vacio_l_h_kw", 0.03)) * p_nom * self.paso_h * f_enf
+                    self.combustible_l = max(0.0, self.combustible_l - litros)
         elif gen_on:
             # híbrido FV–diésel: el inversor se reconecta `fv_reconexion_min` después de que la planta forma la
             # red (IEEE 1547) y se recorta para que la planta no baje de su carga mínima (evita el «wet stacking»)
@@ -836,7 +1018,7 @@ class Edificio:
             "p_equipos_kw": round(tot["equipos"] + tot["it"], 3), "p_fija_kw": round(p_fija, 3),
             # magnitudes eléctricas de la acometida (importación de red); fp de la red, sin signo
             "q_kvar": round(q_med, 3), "s_kva": round(s_kva, 3), "fp": round(abs(p_med) / s_kva, 4) if s_kva else 1.0,
-            "v_ll": self.e["v_ll"] if red_on else 0.0,
+            "v_ll": self.e["v_ll"] if ef["red_presente"] else 0.0,
             "i_a": round(s_kva * 1000 / (math.sqrt(3) * self.e["v_ll"]), 2),
             # potencia y corriente instantáneas máximas del paso (con el arranque de compresores)
             "p_pico_kw": round(p_pico, 3), "p_arranque_kw": round(p_arranque, 3), "n_arranques_equipos": n_arranques,
@@ -844,16 +1026,30 @@ class Edificio:
             "e_kwh": round(self.e_kwh, 3), "demanda_15min_kw": round(dem15, 3),
             "t_ext_c": round(t_ext, 2), "hr_pct": round(clima.get("hr_pct", 0), 1), "irr_wm2": round(ghi, 1),
             **{f"irr_{o}": round(v, 1) for o, v in irr.items() if o != "H"},
-            "red_ok": corte is None,
+            # red presente en la acometida (al volver, la transferencia la verifica unos minutos antes de usarla)
+            "red_ok": bool(ef["red_presente"]),
             **self._lineas(p_lin_red, q_lin, energizado=red_on),
+            **({f"v_l{k}_v": round(self.e["v_ll"] / math.sqrt(3), 1) for k in (1, 2, 3)}
+               if ef["red_presente"] and not red_on else {}),
+            "transferencia": self._fase_transferencia(ef, corte, gen_on, ups_ok, arr_min),
             "modo_energia": "red" if corte is None else "generador" if gen_on else "ups" if ups_ok else "sin_energia",
         }
         if self.gen.get("habilitado"):
             p_nom = float(self.gen["potencia_kw"])
+            kva_cont = float(self.gen.get("potencia_continua_kva") or p_nom / float(self.gen.get("fp_nominal", 0.8)))
+            arrancando = corte is not None and gen_on and corte.transcurrido < arr_min
+            medidor["gen_estado"] = ("arrancando" if arrancando else "en_carga" if gen_on else
+                                     "enfriamiento" if enfriando else
+                                     "falla" if any(e.tipo == "falla_generador" for e in self.eventos.values()) else "apagada")
+            medidor["gen_arranque_restante_s"] = round(max(arr_min - corte.transcurrido, 0.0) * 60) if arrancando else 0
             l_h = (float(self.gen.get("consumo_vacio_l_h_kw", 0.03)) * p_nom + float(self.gen.get("consumo_l_kwh", 0.24)) * p_gen)
             tanque = float(self.gen.get("tanque_l", 0.0)) or 1.0
             medidor.update({
                 "p_gen_kw": round(p_gen, 3), "gen_carga_pct": round(100.0 * p_gen / p_nom, 1),
+                # potencia aparente que entrega el alternador (kVA), su carga sobre la potencia continua en kVA y el fp
+                "s_gen_kva": round(math.hypot(p_gen, q_kvar), 3) if gen_on else 0.0,
+                "gen_carga_kva_pct": round(100.0 * math.hypot(p_gen, q_kvar) / kva_cont, 1) if gen_on else 0.0,
+                "gen_fp": round(p_gen / math.hypot(p_gen, q_kvar), 3) if gen_on and p_gen > 0 else 1.0,
                 "gen_combustible_l": round(self.combustible_l, 1),
                 "gen_combustible_pct": round(100.0 * self.combustible_l / tanque, 1),
                 "gen_consumo_l_h": round(l_h if gen_on else 0.0, 2),
@@ -867,6 +1063,11 @@ class Edificio:
         if corte is not None:
             # el UPS de los servidores: en línea con la planta (autonomía completa) o descargándose sin ella
             medidor["ups_kw"] = round(p_crit if gen_on else p_edificio, 3)
+            # el UPS se especifica en kVA: potencia aparente de la carga y carga sobre su capacidad en kVA
+            ups_cfg = self.resp.get("ups") or {}
+            medidor["ups_kva"] = round(medidor["ups_kw"] / float(ups_cfg.get("fp_carga", 0.9)), 3)
+            if ups_cfg.get("potencia_kva"):
+                medidor["ups_carga_pct"] = round(100.0 * medidor["ups_kva"] / float(ups_cfg["potencia_kva"]), 1)
             medidor["ups_min"] = round(ups_min if gen_on else max(0.0, ups_min - corte.transcurrido), 1)
         if self.eventos:
             medidor["eventos"] = sorted({ev.tipo for ev in self.eventos.values()})
@@ -875,6 +1076,26 @@ class Edificio:
         if self.sensor_forzado:
             medidor["sensores_forzados"] = sorted(self.sensor_forzado)
         self._fin_eventos = self._avanzar_eventos()
+        # efectos que se desvanecen y secuencia de vuelta a la red
+        for k in list(self._salientes):
+            self._salientes[k][3] += paso_min
+            tipo = self._salientes[k][0]
+            if self._salientes[k][3] >= m_ev.RAMPAS_MIN.get(tipo, (0.0, 0.0))[1]:
+                self._salientes.pop(k)
+        if r_ret is not None and self.retorno is r_ret:
+            rt = self.resp.get("retorno") or {}
+            n_pl = len({z.planta for z in self.zonas})
+            fin = r_ret["t_rt"] + max(float(rt.get("escalon_planta_min", 2.0)) * (n_pl - 1) + paso_min,
+                                      float(rt.get("enfriamiento_min", 5.0)) if r_ret["planta"] else 0.0)
+            r_ret["min"] += paso_min
+            if r_ret["min"] >= fin:
+                self.retorno = None
+        # reposición del diésel gastado en un corte: llega el camión a la hora fijada (no al instante)
+        h_rep = (self.resp.get("retorno") or {}).get("reabastecer_hora")
+        if (self._repostar and self.retorno is None and corte is None and h_rep is not None
+                and minuto_del_dia <= float(h_rep) * 60 < minuto_del_dia + paso_min):
+            self.combustible_l = float(self.gen.get("tanque_l", 0.0))
+            self._repostar = False
         self.fin_ajustes = (m_ctl.descontar(self.ajustes_unidad, self.e["paso_min"])
                             + m_ctl.descontar(self.sensor_forzado, self.e["paso_min"]))
         # estado de las unidades con los ajustes vigentes después del paso (restante ya descontado)

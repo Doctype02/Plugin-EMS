@@ -33,12 +33,12 @@
     "description": "Resultados de los escenarios offline: conclusión en una frase y barras simples de energía, costo, pico frente a 170 kW, confort y aporte de los paneles solares.",
     "editable": true,
     "elements": {
-      "panel-11": {
+      "panel-201": {
         "kind": "Panel",
         "spec": {
-          "id": 11,
-          "title": "Tabla comparativa de KPI",
-          "description": "Todos los KPI de cada escenario (28 días). Consumo pagado = energía comprada a la red (carga − paneles). Ahorro, payback y ROI de las variantes _fv se calculan frente a Sin EMS + FV, con el CAPEX del EMS.",
+          "id": 201,
+          "title": "Consumo del edificio en el año (por día)",
+          "description": "Energía de cada día de 2026 (kWh/día): línea base (sin EMS), consumo real con EMS y de dónde viene la energía (red y paneles). En verde, el ahorro del EMS; en la leyenda, la energía de cada línea en el tramo visible. Arrastra sobre la gráfica para ver un tramo del año (en 3 días o menos, por hora) y «Ver todo» para volver.",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -55,555 +55,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS (baseline)\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + DR\" else if e == \"mpc\" then \"MPC\" else e\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> last()\n  |> pivot(rowKey: [\"escenario\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> group()\n  |> map(fn: (r) => ({r with o: orden(e: r.escenario) * 2 + (if r.escenario =~ /_fv$/ then 1 else 0)}))\n  |> sort(columns: [\"o\"])\n  |> keep(columns: [\"escenario\", \"energia_kwh\", \"consumo_kwh\", \"e_fv_kwh\", \"costo_energia_usd\", \"pico_kw\",\n      \"demanda_max_15min_kw\", \"confort_pct\", \"grados_hora_exceso\", \"ahorro_pct\", \"ahorro_total_usd_anio\",\n      \"co2_kg\", \"payback_anios\", \"roi_pct\", \"n_alarmas\", \"servidores_ok_pct\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [
-                {
-                  "kind": "organize",
-                  "spec": {
-                    "id": "organize",
-                    "options": {
-                      "excludeByName": {},
-                      "indexByName": {
-                        "ahorro_pct": 9,
-                        "ahorro_total_usd_anio": 10,
-                        "co2_kg": 11,
-                        "confort_pct": 7,
-                        "consumo_kwh": 2,
-                        "costo_energia_usd": 4,
-                        "demanda_max_15min_kw": 6,
-                        "e_fv_kwh": 3,
-                        "energia_kwh": 1,
-                        "escenario": 0,
-                        "grados_hora_exceso": 8,
-                        "n_alarmas": 14,
-                        "payback_anios": 12,
-                        "pico_kw": 5,
-                        "roi_pct": 13,
-                        "servidores_ok_pct": 15
-                      },
-                      "renameByName": {}
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "footer": {
-                  "fields": "",
-                  "reducer": [
-                    "sum"
-                  ],
-                  "show": false
-                },
-                "showHeader": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "noValue": "—",
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "escenario"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Escenario"
-                      },
-                      {
-                        "id": "mappings",
-                        "value": [
-                          {
-                            "options": {
-                              "baseline": {
-                                "index": 0,
-                                "text": "Sin EMS"
-                              },
-                              "baseline_fv": {
-                                "index": 4,
-                                "text": "Sin EMS + FV"
-                              },
-                              "mpc": {
-                                "index": 3,
-                                "text": "MPC"
-                              },
-                              "mpc_fv": {
-                                "index": 7,
-                                "text": "MPC + FV"
-                              },
-                              "reglas": {
-                                "index": 1,
-                                "text": "Reglas"
-                              },
-                              "reglas_dr": {
-                                "index": 2,
-                                "text": "Reglas + DR"
-                              },
-                              "reglas_dr_fv": {
-                                "index": 6,
-                                "text": "Reglas + DR + FV"
-                              },
-                              "reglas_fv": {
-                                "index": 5,
-                                "text": "Reglas + FV"
-                              }
-                            },
-                            "type": "value"
-                          }
-                        ]
-                      },
-                      {
-                        "id": "custom.width",
-                        "value": 150
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "energia_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Consumo pagado"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "kwatth"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "consumo_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Carga (sin restar FV)"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "kwatth"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_fv_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "FV"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "kwatth"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "costo_energia_usd"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Costo"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "currencyUSD"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "pico_kw"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Pico 5 min"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "kwatt"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "demanda_max_15min_kw"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Demanda máx. 15 min"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "kwatt"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      },
-                      {
-                        "id": "thresholds",
-                        "value": {
-                          "mode": "absolute",
-                          "steps": [
-                            {
-                              "color": "green"
-                            },
-                            {
-                              "color": "#EAB839",
-                              "value": 136
-                            },
-                            {
-                              "color": "orange",
-                              "value": 153
-                            },
-                            {
-                              "color": "red",
-                              "value": 170
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
-                      },
-                      {
-                        "id": "custom.cellOptions",
-                        "value": {
-                          "type": "color-text"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "confort_pct"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Confort"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "percent"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      },
-                      {
-                        "id": "thresholds",
-                        "value": {
-                          "mode": "absolute",
-                          "steps": [
-                            {
-                              "color": "red"
-                            },
-                            {
-                              "color": "orange",
-                              "value": 90
-                            },
-                            {
-                              "color": "green",
-                              "value": 95
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "mode": "thresholds"
-                        }
-                      },
-                      {
-                        "id": "custom.cellOptions",
-                        "value": {
-                          "type": "color-text"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "grados_hora_exceso"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "°C·h exceso"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "none"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "ahorro_pct"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Ahorro"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "percent"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      },
-                      {
-                        "id": "custom.cellOptions",
-                        "value": {
-                          "mode": "basic",
-                          "type": "gauge",
-                          "valueDisplayMode": "text"
-                        }
-                      },
-                      {
-                        "id": "min",
-                        "value": 0
-                      },
-                      {
-                        "id": "max",
-                        "value": 100
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#73BF69",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.width",
-                        "value": 130
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "ahorro_total_usd_anio"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Ahorro anual"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "currencyUSD"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "co2_kg"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "CO₂"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "masskg"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "payback_anios"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Payback"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "y"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "roi_pct"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "ROI"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "percent"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "n_alarmas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Alarmas"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "none"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "servidores_ok_pct"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Servidores OK"
-                      },
-                      {
-                        "id": "unit",
-                        "value": "percent"
-                      },
-                      {
-                        "id": "decimals",
-                        "value": 0
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-12": {
-        "kind": "Panel",
-        "spec": {
-          "id": 12,
-          "title": "Ahorro de energía vs baseline",
-          "description": "Reducción de la energía tomada de la red frente al edificio sin EMS ni FV. Sin EMS no tiene valor: es la referencia.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => r._field == \"ahorro_pct\")\n  |> last()\n  |> keep(columns: [\"escenario\", \"_value\"])\n  |> group(columns: [\"escenario\"])"
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = if por_defecto then 2026-01-01T05:00:00Z else v.timeRangeStart\nfin = if por_defecto then 2027-01-01T05:00:00Z else v.timeRangeStop\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\n// energía de cada día (kWh/día, suma de las horas; en tramos de 3 días o menos, kWh de cada hora)\ndia_e = (esc, campo, nombre) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: paso_dia, fn: sum, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\nunion(tables: [\n    dia_e(esc: \"base\", campo: \"e_kwh\", nombre: \"Línea base\"),\n    dia_e(esc: \"ems\", campo: \"e_kwh\", nombre: \"Consumo real\"),\n    dia_e(esc: \"ems\", campo: \"e_red_kwh\", nombre: \"Red\"),\n    dia_e(esc: \"ems\", campo: \"e_fv_kwh\", nombre: \"Paneles solares\"),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                       }
                     },
                     "refId": "A",
@@ -617,1342 +69,17 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "bargauge",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "displayMode": "basic",
-                "legend": {
-                  "showLegend": false
-                },
-                "maxVizHeight": 24,
-                "minVizHeight": 12,
-                "minVizWidth": 8,
-                "namePlacement": "left",
-                "orientation": "horizontal",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showUnfilled": true,
-                "sizing": "auto",
-                "valueMode": "color"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "percent",
-                  "decimals": 1,
-                  "min": 0,
-                  "max": 100,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "orange"
-                      },
-                      {
-                        "value": 30,
-                        "color": "#EAB839"
-                      },
-                      {
-                        "value": 50,
-                        "color": "green"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "noValue": "—"
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-13": {
-        "kind": "Panel",
-        "spec": {
-          "id": 13,
-          "title": "Pico de demanda 15 min",
-          "description": "Demanda máxima de 15 min en los 28 días frente a la potencia máxima de 170 kW (amarillo ≥ 80 %, naranja ≥ 90 %, rojo ≥ 100 %).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => r._field == \"demanda_max_15min_kw\")\n  |> last()\n  |> keep(columns: [\"escenario\", \"_value\"])\n  |> group(columns: [\"escenario\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "bargauge",
-            "version": "",
-            "spec": {
-              "options": {
-                "displayMode": "basic",
-                "legend": {
-                  "showLegend": false
-                },
-                "maxVizHeight": 24,
-                "minVizHeight": 12,
-                "minVizWidth": 8,
-                "namePlacement": "left",
-                "orientation": "horizontal",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showUnfilled": true,
-                "sizing": "auto",
-                "valueMode": "color"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "kwatt",
-                  "decimals": 0,
-                  "min": 0,
-                  "max": 200,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "green"
-                      },
-                      {
-                        "value": 136,
-                        "color": "#EAB839"
-                      },
-                      {
-                        "value": 153,
-                        "color": "orange"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "thresholds"
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-14": {
-        "kind": "Panel",
-        "spec": {
-          "id": 14,
-          "title": "Confort",
-          "description": "Porcentaje de horas ocupadas dentro de la banda de confort 21–26 °C.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => r._field == \"confort_pct\")\n  |> last()\n  |> keep(columns: [\"escenario\", \"_value\"])\n  |> group(columns: [\"escenario\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "bargauge",
-            "version": "",
-            "spec": {
-              "options": {
-                "displayMode": "basic",
-                "legend": {
-                  "showLegend": false
-                },
-                "maxVizHeight": 24,
-                "minVizHeight": 12,
-                "minVizWidth": 8,
-                "namePlacement": "left",
-                "orientation": "horizontal",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showUnfilled": true,
-                "sizing": "auto",
-                "valueMode": "color"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "percent",
-                  "decimals": 1,
-                  "min": 80,
-                  "max": 100,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "red"
-                      },
-                      {
-                        "value": 90,
-                        "color": "orange"
-                      },
-                      {
-                        "value": 95,
-                        "color": "green"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "thresholds"
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-15": {
-        "kind": "Panel",
-        "spec": {
-          "id": 15,
-          "title": "Emisiones de CO₂",
-          "description": "Emisiones asociadas a la energía de red (factor 0.31 kg CO₂/kWh).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS (baseline)\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + DR\" else if e == \"mpc\" then \"MPC\" else e\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => r._field == \"co2_kg\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => {\n      e = strings.trimSuffix(v: r.escenario, suffix: \"_fv\")\n      return {o: orden(e: e), estrategia: nombre(e: e),\n          variante: if strings.hasSuffix(v: r.escenario, suffix: \"_fv\") then \"Con FV\" else \"Sin FV\", _value: r._value / 1000.0}\n  })\n  |> pivot(rowKey: [\"o\", \"estrategia\"], columnKey: [\"variante\"], valueColumn: \"_value\")\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.9,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.75,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "auto",
-                "showValue": "auto",
-                "stacking": "none",
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "masst",
-                  "decimals": 1,
-                  "min": 0,
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Sin FV"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A352CC",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Con FV"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Con FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#E8B10C",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-16": {
-        "kind": "Panel",
-        "spec": {
-          "id": 16,
-          "title": "Energía por uso y paneles solares",
-          "description": "Energía de cada estrategia (28 días): hacia arriba la carga por uso (climatización, iluminación, equipos y cargas fijas); hacia abajo, lo que aportan los paneles solares dentro del edificio. Carga − paneles = consumo pagado (gráfica «Energía pagada a la red»).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + DR\" else if e == \"mpc\" then \"MPC\" else e\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => r._field == \"e_hvac_kwh\" or r._field == \"e_luces_kwh\" or r._field == \"e_equipos_kwh\" or r._field == \"consumo_kwh\" or r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => {\n      e = strings.trimSuffix(v: r.escenario, suffix: \"_fv\")\n      fv = strings.hasSuffix(v: r.escenario, suffix: \"_fv\")\n      return {o: orden(e: e) * 2 + (if fv then 1 else 0), estrategia: nombre(e: e) + (if fv then \" + FV\" else \"\"), _field: r._field, _value: r._value}\n  })\n  |> pivot(rowKey: [\"o\", \"estrategia\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({o: r.o, estrategia: r.estrategia, e_hvac_kwh: r.e_hvac_kwh, e_luces_kwh: r.e_luces_kwh, e_equipos_kwh: r.e_equipos_kwh,\n      e_fijas_kwh: r.consumo_kwh - r.e_hvac_kwh - r.e_luces_kwh - r.e_equipos_kwh,\n      e_paneles_kwh: r.energia_kwh - r.consumo_kwh}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.9,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.75,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "auto",
-                "showValue": "auto",
-                "stacking": "normal",
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "kwatth",
-                  "decimals": 0,
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_hvac_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Climatización"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#36A2B5",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_luces_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Iluminación"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#D6B656",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_equipos_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Equipos"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#7C8AA5",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_fijas_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Cargas fijas"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5D6675",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "e_paneles_kwh"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "− Paneles solares"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#E8B10C",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-17": {
-        "kind": "Panel",
-        "spec": {
-          "id": 17,
-          "title": "Alarmas por escenario (28 días)",
-          "description": "Alarmas generadas por el supervisor en cada escenario en los 28 días (no depende del rango). Las variantes + FV no exportan alarmas.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "nombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + DR\" else if e == \"mpc\" then \"MPC\" else if e == \"baseline_fv\" then \"Sin EMS + FV\" else if e == \"reglas_fv\" then \"Reglas + FV\" else if e == \"reglas_dr_fv\" then \"Reglas + DR + FV\" else if e == \"mpc_fv\" then \"MPC + FV\" else e\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"alarma\" and r.escenario =~ /^(${escenario:pipe})$/ and r.escenario != \"live\" and r._field == \"valor\")\n  |> group(columns: [\"escenario\", \"codigo\"])\n  |> count()\n  |> group()\n  |> pivot(rowKey: [\"escenario\"], columnKey: [\"codigo\"], valueColumn: \"_value\")\n  |> rename(columns: {escenario: \"estrategia\"})\n  |> map(fn: (r) => ({r with estrategia: nombre(e: r.estrategia)}))"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.9,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.75,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "auto",
-                "showValue": "never",
-                "stacking": "normal",
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "none",
-                  "decimals": 0,
-                  "min": 0,
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "PICO_DEMANDA"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Pico de demanda"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A352CC",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "TEMP_ALTA"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Temperatura alta"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#FF9830",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "TEMP_BAJA"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Temperatura baja"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#4C8DE6",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-19": {
-        "kind": "Panel",
-        "spec": {
-          "id": 19,
-          "title": "Potencia de red por escenario",
-          "description": "Potencia tomada de la red (media de 15 min): consumo en los escenarios sin FV e importación neta en las variantes + FV (línea discontinua). Línea roja: 170 kW.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario =~ /^(${escenario:pipe})$/)\n  |> filter(fn: (r) => (r._field == \"p_red_kw\" and r.escenario =~ /_fv$/) or (r._field == \"p_total_kw\" and r.escenario !~ /_fv$/))\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"escenario\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "kwatt",
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "noValue": "Sin datos en el rango",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 180,
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 600000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8E949E",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5794F2",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A352CC",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#73BF69",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#C3C7CD",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8AB8FF",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#CA95E5",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A8DDA0",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-2": {
-        "kind": "Panel",
-        "spec": {
-          "id": 2,
-          "title": "Conclusión",
-          "description": "Frase de conclusión con los KPI de los escenarios offline (medida kpi).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "code": {
-                  "language": "plaintext",
-                  "showLineNumbers": false,
-                  "showMiniMap": false
-                },
-                "content": "### Con el EMS el edificio paga un **55 %** menos de energía; el pico casi no baja\n\nTodas las cifras son de **consumo pagado**: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp, 7,3 MWh en 28 días).\n\n- **Energía pagada:** de 36,3 MWh a **16,3 MWh** en 28 días (−55 %). Sin restar los paneles la carga del edificio pasa de 43,6 a 21,7 MWh.\n- **Costo:** de $5 692 a **$2 365** en 28 días (0,15672 USD/kWh, excedentes a 0,10); ≈ **$43 534 al año** contando el cargo por demanda de 15,03 USD/kW.\n- **Pico de demanda (15 min, importación de red):** de 112 kW a **111 kW**. De martes a viernes el encendido por planta (7:00 a 8:00) lo deja bajo, pero el lunes el edificio arranca caliente tras el fin de semana.\n- **Confort:** 97,7 % del tiempo cómodo; lo que se pierde es la primera hora del lunes.\n- **Recuperación de la inversión del EMS:** 1,6 años (VPN ≈ $230 000, TIR 65 %); los paneles están en los dos casos, así que no entran en la inversión.\n\n<small>Escenarios simulados: 28 días en 4 semanas tipo de 2026 (9 feb, 11 may, 10 ago, 2 nov). *Sin EMS* = edificio sin control; *Reglas* = reglas del EMS; *resp. demanda* = baja el consumo cuando lo pide la red; *Predictivo (MPC)* = control que anticipa la demanda.</small>",
-                "mode": "markdown"
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "summary": true,
+                "yUnit": "kWh"
               },
               "fieldConfig": {
                 "defaults": {},
@@ -1962,12 +89,12 @@
           }
         }
       },
-      "panel-20": {
+      "panel-202": {
         "kind": "Panel",
         "spec": {
-          "id": 20,
-          "title": "Demanda 15 min por escenario",
-          "description": "Demanda de 15 min en la acometida (máximo por intervalo). Línea roja: 170 kW.",
+          "id": 202,
+          "title": "Costo de operación por mes",
+          "description": "Factura de cada mes: energía comprada (los excedentes se acreditan) + cargo por demanda máxima + cargo fijo. Dentro de la barra, la energía consumida (kWh). Rango: selector de tiempo; con el predeterminado, el año 2026 (meses; en rangos cortos, días u horas).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -1984,7 +111,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario =~ /^(${escenario:pipe})$/ and r._field == \"demanda_15min_kw\")\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: max, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"escenario\"])"
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = 2026-01-01T05:00:00Z   // barras: siempre el año 2026 por meses (el tramo elegido sólo afecta a las líneas)\nfin = 2027-01-01T05:00:00Z\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ncargo_kw = 15.03\nfijo = 10.03\nmes = (esc, nombre) => {\n    c = serie(esc: esc, campo: \"costo_energia_usd\", nombre: \"c\", cada: paso_mes, f: sum)\n    k = serie(esc: esc, campo: \"e_kwh\", nombre: \"k\", cada: paso_mes, f: sum)\n    d = serie(esc: esc, campo: \"dem15_kw\", nombre: \"d\", cada: paso_mes, f: max)\n    t = union(tables: [c, k, d]) |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n    usd = t |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r.c + r.d * cargo_kw + fijo}))\n    kwh = t |> map(fn: (r) => ({_time: r._time, _field: nombre + \" [etiqueta]\", _value: r.k}))\n    return union(tables: [usd, kwh])\n}\nunion(tables: [mes(esc: \"base\", nombre: \"Línea base\"), mes(esc: \"ems\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                       }
                     },
                     "refId": "A",
@@ -1998,284 +125,31 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "timeseries",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "USD"
               },
               "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "kwatt",
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "noValue": "Sin datos en el rango",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 180,
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 600000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8E949E",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5794F2",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A352CC",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#73BF69",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#C3C7CD",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8AB8FF",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#CA95E5",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A8DDA0",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "defaults": {},
+                "overrides": []
               }
             }
           }
         }
       },
-      "panel-21": {
+      "panel-203": {
         "kind": "Panel",
         "spec": {
-          "id": 21,
-          "title": "Temperatura máxima de zonas por escenario",
-          "description": "Temperatura máxima entre las 25 zonas no críticas (cada 30 min); línea naranja: límite de confort 26 °C. Sólo escenarios sin FV (el confort es el mismo con FV).",
+          "id": 203,
+          "title": "Consumo por tipo y mes",
+          "description": "Energía de cada mes por tipo: HVAC, iluminación y cargas de equipos (estas no se regulan). Izquierda: línea base; derecha: con EMS. Rango: selector de tiempo; con el predeterminado, el año 2026 (meses; en rangos cortos, días u horas).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -2292,7 +166,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"zona\" and r.escenario =~ /^(${escenario:pipe})$/ and r._field == \"temp_c\" and r.critica == \"no\")\n  |> group(columns: [\"escenario\"])\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 30m) then v.windowPeriod else 30m, fn: max, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"escenario\"])"
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = 2026-01-01T05:00:00Z   // barras: siempre el año 2026 por meses (el tramo elegido sólo afecta a las líneas)\nfin = 2027-01-01T05:00:00Z\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nunion(tables: [\n    serie(esc: \"base\", campo: \"e_hvac_kwh\", nombre: \"Línea base · HVAC\", cada: paso_mes, f: sum),\n    serie(esc: \"base\", campo: \"e_luces_kwh\", nombre: \"Línea base · Iluminación\", cada: paso_mes, f: sum),\n    serie(esc: \"base\", campo: \"e_equipos_kwh\", nombre: \"Línea base · Cargas de equipos\", cada: paso_mes, f: sum),\n    serie(esc: \"ems\", campo: \"e_hvac_kwh\", nombre: \"Con EMS · HVAC\", cada: paso_mes, f: sum),\n    serie(esc: \"ems\", campo: \"e_luces_kwh\", nombre: \"Con EMS · Iluminación\", cada: paso_mes, f: sum),\n    serie(esc: \"ems\", campo: \"e_equipos_kwh\", nombre: \"Con EMS · Cargas de equipos\", cada: paso_mes, f: sum),\n])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                       }
                     },
                     "refId": "A",
@@ -2306,289 +180,31 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "timeseries",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "kWh"
               },
               "fieldConfig": {
-                "defaults": {
-                  "displayName": "${__field.labels.escenario}",
-                  "unit": "celsius",
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 26,
-                        "color": "orange"
-                      },
-                      {
-                        "value": 27,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "noValue": "Sin datos en el rango",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 29,
-                    "axisSoftMin": 20,
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "linear",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 600000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8E949E",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5794F2",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A352CC",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#73BF69",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "baseline_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Sin EMS + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#C3C7CD",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#8AB8FF",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "reglas_dr_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Reglas + DR + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#CA95E5",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "mpc_fv"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "MPC + FV"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#A8DDA0",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  }
-                ]
+                "defaults": {},
+                "overrides": []
               }
             }
           }
         }
       },
-      "panel-22": {
+      "panel-204": {
         "kind": "Panel",
         "spec": {
-          "id": 22,
-          "title": "Generación FV (semana)",
-          "description": "Generación fotovoltaica de la semana (idéntica en todas las variantes + FV; media de 15 min).",
+          "id": 204,
+          "title": "Demanda máxima de cada mes",
+          "description": "Pico de potencia de 15 min de cada mes (kW), que es lo que se cobra como cargo por demanda. Dentro de la barra, el valor. Al pasar el cursor se ven los dos. Rango: selector de tiempo; con el predeterminado, el año 2026 (meses; en rangos cortos, días u horas).",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -2605,7 +221,7 @@
                         "name": "ems-influx"
                       },
                       "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario =~ /_fv$/ and r._field == \"p_fv_kw\")\n  |> group()\n  |> aggregateWindow(every: if int(v: v.windowPeriod) > int(v: 15m) then v.windowPeriod else 15m, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\"])"
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = 2026-01-01T05:00:00Z   // barras: siempre el año 2026 por meses (el tramo elegido sólo afecta a las líneas)\nfin = 2027-01-01T05:00:00Z\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ndem = (esc, nombre) => {\n    d = serie(esc: esc, campo: \"dem15_kw\", nombre: \"d\", cada: paso_mes, f: max)\n    v = d |> map(fn: (r) => ({_time: r._time, _field: nombre, _value: r._value}))\n    l = d |> map(fn: (r) => ({_time: r._time, _field: nombre + \" [etiqueta]\", _value: r._value}))\n    return union(tables: [v, l])\n}\nunion(tables: [dem(esc: \"base\", nombre: \"Línea base\"), dem(esc: \"ems\", nombre: \"Con EMS\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
                       }
                     },
                     "refId": "A",
@@ -2619,1421 +235,267 @@
           },
           "vizConfig": {
             "kind": "VizConfig",
-            "group": "timeseries",
+            "group": "doctype02-ems-panel",
             "version": "",
             "spec": {
               "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kW",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "kW"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-205": {
+        "kind": "Panel",
+        "spec": {
+          "id": 205,
+          "title": "CO₂ por mes",
+          "description": "CO₂ de la energía comprada a la red (factor 0,31 kg/kWh) y el evitado por el EMS, en toneladas. Rango: selector de tiempo; con el predeterminado, el año 2026 (meses; en rangos cortos, días u horas).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = 2026-01-01T05:00:00Z   // barras: siempre el año 2026 por meses (el tramo elegido sólo afecta a las líneas)\nfin = 2027-01-01T05:00:00Z\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\nb = serie(esc: \"base\", campo: \"co2_kg\", nombre: \"b\", cada: paso_mes, f: sum)\ne = serie(esc: \"ems\", campo: \"co2_kg\", nombre: \"e\", cada: paso_mes, f: sum)\nunion(tables: [b, e])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, \"Línea base\": r.b / 1000.0, \"Con EMS\": r.e / 1000.0, \"Evitado\": (r.b - r.e) / 1000.0}))"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
                 }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 1,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "t CO₂"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-206": {
+        "kind": "Panel",
+        "spec": {
+          "id": 206,
+          "title": "Irradiación solar por día",
+          "description": "Irradiación media de cada día (W/m²) del archivo meteorológico de Ciudad de Panamá, y su tendencia (media de 30 días): la temporada seca (enero–abril) tiene más sol que la lluviosa. Rango: selector de tiempo; con el predeterminado, el año 2026 (meses; en rangos cortos, días u horas).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Rango = selector de tiempo (arriba a la derecha). Con el rango predeterminado del dashboard (la semana del 2 al 8 de\n// nov de 2026, la de «Semana tipo») se muestra el año 2026 completo; con cualquier otro rango, ese rango. Los datos\n// anuales (medida «anual») cubren 2026. Ver docs/RANGO_DE_TIEMPO.md.\ncerca = (a, b) => int(v: a) - int(v: b) < 60000000000 and int(v: b) - int(v: a) < 60000000000\npor_defecto = cerca(a: v.timeRangeStart, b: 2026-11-02T05:00:00Z) and cerca(a: v.timeRangeStop, b: 2026-11-09T05:00:00Z)\nini = if por_defecto then 2026-01-01T05:00:00Z else v.timeRangeStart\nfin = if por_defecto then 2027-01-01T05:00:00Z else v.timeRangeStop\n// paso de agregación según la longitud del rango: meses en un año, días en unas semanas, horas en un par de días\nlargo = int(v: fin) - int(v: ini)\npaso_mes = if largo > int(v: 62d) then 1mo else if largo > int(v: 3d) then 1d else 1h\npaso_dia = if largo > int(v: 3d) then 1d else 1h\npaso_semana = if largo > int(v: 120d) then 1w else if largo > int(v: 14d) then 1d else 1h\n\nanual = (esc, campo) => from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == esc and r._field == campo)\nserie = (esc, campo, nombre, cada, f) => anual(esc: esc, campo: campo)\n  |> aggregateWindow(every: cada, fn: f, timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: nombre}))\n\ndia = serie(esc: \"base\", campo: \"irr_wm2\", nombre: \"Irradiación media del día\", cada: paso_dia, f: mean)\nmedia = dia\n  |> timedMovingAverage(every: 1d, period: 30d)\n  |> map(fn: (r) => ({_time: r._time, _value: r._value, _field: \"Tendencia (media de 30 días)\"}))\n  |> filter(fn: (r) => r._time < fin)\nunion(tables: [dia, media])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "lineas",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "W/m²"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-207": {
+        "kind": "Panel",
+        "spec": {
+          "id": 207,
+          "title": "Generación fotovoltaica y ahorro por mes",
+          "description": "Lo que ahorran los paneles solares (55 kWp) cada mes con el EMS, en USD: la energía solar que se consume en el edificio deja de comprarse a 0,15672 USD/kWh y la que sobra se acredita a 0,10 USD/kWh. Dentro de la barra, la energía generada (kWh).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Año 2026 con EMS y paneles (medida «anual»). Ahorro de cada hora: la energía FV que se consume en el edificio\n// deja de comprarse a la tarifa y la que sobra se acredita como excedente (config/edificio.yaml, `tarifa`).\nini = 2026-01-01T05:00:00Z\nfin = 2027-01-01T05:00:00Z\nprecio = 0.15672\nexcedente = 0.10\nh = from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == \"ems\" and (r._field == \"e_fv_kwh\" or r._field == \"e_kwh\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      auto = if r.e_fv_kwh < r.e_kwh then r.e_fv_kwh else r.e_kwh\n      return {r with usd: auto * precio + (r.e_fv_kwh - auto) * excedente}\n  })\nmes = (col, nombre) => h\n  |> map(fn: (r) => ({r with _value: if col == \"usd\" then r.usd else r.e_fv_kwh, _field: nombre}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\", \"_start\", \"_stop\"])\n  |> group(columns: [\"_field\", \"_start\", \"_stop\"])\n  |> aggregateWindow(every: 1mo, fn: sum, timeSrc: \"_start\", createEmpty: false)\nunion(tables: [mes(col: \"usd\", nombre: \"Ahorro por los paneles\"), mes(col: \"kwh\", nombre: \"Ahorro por los paneles [etiqueta]\")])\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "doctype02-ems-panel",
+            "version": "",
+            "spec": {
+              "options": {
+                "chartKind": "barras",
+                "decimals": 0,
+                "labelUnit": "kWh",
+                "mode": "grafica",
+                "monthlyMax": false,
+                "yUnit": "USD"
+              },
+              "fieldConfig": {
+                "defaults": {},
+                "overrides": []
+              }
+            }
+          }
+        }
+      },
+      "panel-208": {
+        "kind": "Panel",
+        "spec": {
+          "id": 208,
+          "title": "Paneles solares en 2026",
+          "description": "Total del año con EMS: lo que ahorran los paneles (USD) y la energía que generan (kWh).",
+          "links": [],
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Año 2026 con EMS y paneles (medida «anual»). Ahorro de cada hora: la energía FV que se consume en el edificio\n// deja de comprarse a la tarifa y la que sobra se acredita como excedente (config/edificio.yaml, `tarifa`).\nini = 2026-01-01T05:00:00Z\nfin = 2027-01-01T05:00:00Z\nprecio = 0.15672\nexcedente = 0.10\nh = from(bucket: \"ems\")\n  |> range(start: ini, stop: fin)\n  |> filter(fn: (r) => r._measurement == \"anual\" and r.escenario == \"ems\" and (r._field == \"e_fv_kwh\" or r._field == \"e_kwh\"))\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => {\n      auto = if r.e_fv_kwh < r.e_kwh then r.e_fv_kwh else r.e_kwh\n      return {r with usd: auto * precio + (r.e_fv_kwh - auto) * excedente}\n  })\nh\n  |> map(fn: (r) => ({r with _value: r.usd}))\n  |> keep(columns: [\"_time\", \"_value\", \"e_fv_kwh\"])\n  |> group()\n  |> reduce(identity: {usd: 0.0, kwh: 0.0}, fn: (r, accumulator) => ({usd: accumulator.usd + r._value, kwh: accumulator.kwh + r.e_fv_kwh}))\n  |> map(fn: (r) => ({\"Ahorro en el año\": r.usd, \"Energía solar del año\": r.kwh}))"
+                      }
+                    },
+                    "refId": "A",
+                    "hidden": false
+                  }
+                }
+              ],
+              "transformations": [],
+              "queryOptions": {}
+            }
+          },
+          "vizConfig": {
+            "kind": "VizConfig",
+            "group": "stat",
+            "version": "",
+            "spec": {
+              "options": {
+                "colorMode": "value",
+                "graphMode": "none",
+                "justifyMode": "center",
+                "orientation": "vertical",
+                "reduceOptions": {
+                  "calcs": [
+                    "lastNotNull"
+                  ],
+                  "fields": "",
+                  "values": false
+                },
+                "textMode": "value_and_name",
+                "wideLayout": true
               },
               "fieldConfig": {
                 "defaults": {
-                  "displayName": "Generación FV",
-                  "unit": "kwatt",
-                  "decimals": 1,
-                  "min": 0,
+                  "decimals": 0,
                   "color": {
                     "mode": "fixed",
                     "fixedColor": "#E8B10C"
-                  },
-                  "noValue": "Elige algún escenario con FV",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 8,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 600000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-23": {
-        "kind": "Panel",
-        "spec": {
-          "id": 23,
-          "title": "Pronóstico de demanda frente a la real",
-          "description": "Validación del modelo de regresión del día siguiente frente a la potencia simulada (escenario Reglas + DR). Exportado para la semana del 3 al 10 nov 2026. Línea roja: 170 kW.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"pronostico\")\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "timeseries",
-            "version": "",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "desc"
-                }
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "kwatt",
-                  "decimals": 1,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "noValue": "Sin pronóstico en esta semana (sólo 3–10 nov)",
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 180,
-                    "barAlignment": 0,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "opacity",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineStyle": {
-                      "fill": "solid"
-                    },
-                    "lineWidth": 2,
-                    "pointSize": 4,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "spanNulls": 600000,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
                   }
                 },
                 "overrides": [
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "p_kw_pred"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Pronóstico"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#FF9830",
-                          "mode": "fixed"
-                        }
-                      },
-                      {
-                        "id": "custom.lineStyle",
-                        "value": {
-                          "dash": [
-                            10,
-                            6
-                          ],
-                          "fill": "dash"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "p_kw_real"
-                    },
-                    "properties": [
-                      {
-                        "id": "displayName",
-                        "value": "Real"
-                      },
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#5794F2",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-24": {
-        "kind": "Panel",
-        "spec": {
-          "id": 24,
-          "title": "Ahorro anual",
-          "description": "Ahorro en energía y en cargo por demanda frente a operar sin EMS (estrategia desplegada: reglas + respuesta a la demanda).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "currencyUSD",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#73BF69"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-25": {
-        "kind": "Panel",
-        "spec": {
-          "id": 25,
-          "title": "Inversión",
-          "description": "Costo de instalar el EMS: sensores, pasarelas, control de iluminación, medición, software y puesta en marcha.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"capex_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "currencyUSD",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#8AB8FF"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#8AB8FF"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-26": {
-        "kind": "Panel",
-        "spec": {
-          "id": 26,
-          "title": "Recuperación",
-          "description": "Años para recuperar la inversión con el ahorro neto (ahorro menos operación y mantenimiento).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"payback_anios\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "suffix: años",
-                  "decimals": 1,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#73BF69"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-27": {
-        "kind": "Panel",
-        "spec": {
-          "id": 27,
-          "title": "VPN a 10 años",
-          "description": "Valor hoy de los ahorros netos de 10 años, descontados al 8 % anual, menos la inversión.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"vpn_usd\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "currencyUSD",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#73BF69"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-28": {
-        "kind": "Panel",
-        "spec": {
-          "id": 28,
-          "title": "TIR",
-          "description": "Tasa interna de retorno del proyecto.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"tir_pct\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "percent",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#73BF69"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-29": {
-        "kind": "Panel",
-        "spec": {
-          "id": 29,
-          "title": "CO₂ evitado",
-          "description": "Toneladas de CO₂ que se dejan de emitir cada año.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "from(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == \"co2_evitado_t_anio\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "stat",
-            "version": "",
-            "spec": {
-              "options": {
-                "colorMode": "value",
-                "graphMode": "none",
-                "justifyMode": "center",
-                "orientation": "auto",
-                "percentChangeColorMode": "standard",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": false
-                },
-                "showPercentChange": false,
-                "text": {
-                  "titleSize": 14,
-                  "valueSize": 30
-                },
-                "textMode": "value",
-                "wideLayout": true
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "suffix: t/año",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#56A64B"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#56A64B"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-30": {
-        "kind": "Panel",
-        "spec": {
-          "id": 30,
-          "title": "Flujo de caja acumulado a 10 años",
-          "description": "Inversión inicial (año 0) y ahorro neto acumulado: ahorro anual con la tarifa subiendo 2 % al año  menos 3 000 USD/año de operación. Sin descontar.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"array\"\n\nk = (f) => {\n    r = from(bucket: \"ems\")\n        |> range(start: 0)\n        |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario == \"reglas_dr_fv\" and r._field == f)\n        |> last()\n        |> findRecord(fn: (key) => true, idx: 0)\n    return r._value\n}\na = k(f: \"ahorro_total_usd_anio\")\nc = k(f: \"capex_usd\")\n\narray.from(rows: [\n    {\"Año\": \"0\", \"Flujo acumulado\": a * 0.000000 - 0.0 - c},\n    {\"Año\": \"1\", \"Flujo acumulado\": a * 1.000000 - 3000.0 - c},\n    {\"Año\": \"2\", \"Flujo acumulado\": a * 2.020000 - 6000.0 - c},\n    {\"Año\": \"3\", \"Flujo acumulado\": a * 3.060400 - 9000.0 - c},\n    {\"Año\": \"4\", \"Flujo acumulado\": a * 4.121608 - 12000.0 - c},\n    {\"Año\": \"5\", \"Flujo acumulado\": a * 5.204040 - 15000.0 - c},\n    {\"Año\": \"6\", \"Flujo acumulado\": a * 6.308121 - 18000.0 - c},\n    {\"Año\": \"7\", \"Flujo acumulado\": a * 7.434283 - 21000.0 - c},\n    {\"Año\": \"8\", \"Flujo acumulado\": a * 8.582969 - 24000.0 - c},\n    {\"Año\": \"9\", \"Flujo acumulado\": a * 9.754628 - 27000.0 - c},\n    {\"Año\": \"10\", \"Flujo acumulado\": a * 10.949721 - 30000.0 - c}\n])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.9,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.8,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "orientation": "vertical",
-                "showValue": "never",
-                "stacking": "none",
-                "tooltip": {
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "Año",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "currencyUSD",
-                  "decimals": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "#F2495C"
-                      },
-                      {
-                        "value": 0,
-                        "color": "#73BF69"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "thresholds"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Año"
+                      "options": "Ahorro en el año"
                     },
                     "properties": [
                       {
                         "id": "unit",
-                        "value": "none"
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-31": {
-        "kind": "Panel",
-        "spec": {
-          "id": 31,
-          "title": "Cómo leer estas cifras",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "text",
-            "version": "",
-            "spec": {
-              "options": {
-                "content": "**Qué se compara.** El mismo edificio de oficinas (5 plantas  2 000 m²  Ciudad de Panamá) operando sin EMS y con el EMS desplegado (reglas + respuesta a la demanda), los dos con sus paneles solares,  durante 4 semanas tipo del año. El ahorro se mide sobre el **consumo pagado** (carga − paneles).\n\n**Inversión estimada: 63 800 USD**\n\n| Partida | USD |\n|---|---:|\n| Sensores de ocupación, temperatura y luz | 6 800 |\n| Pasarelas BACnet para VRF | 9 000 |\n| Control de iluminación | 24 000 |\n| Enchufes inteligentes | 5 000 |\n| Medición eléctrica | 4 000 |\n| Servidor y red | 3 000 |\n| Software e integración | 8 000 |\n| Puesta en marcha y capacitación | 4 000 |\n\n**Supuestos.** Operación y mantenimiento 3 000 USD/año; vida útil 10 años; tasa de descuento 8 %; la tarifa sube 2 % al año; energía a 0.15672 USD/kWh (tarifa única) y 15.03 USD/kW·mes de demanda y 10.03 USD/mes de cargo fijo.\n\n**Alcance.** Cifras de un gemelo digital validado contra EnergyPlus (ASHRAE Guideline 14), con datos de sensores simulados. Tarifas e inversión son supuestos documentados: deben confirmarse con el pliego tarifario vigente y cotizaciones locales antes de un piloto.",
-                "mode": "markdown"
-              },
-              "fieldConfig": {
-                "defaults": {},
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-4": {
-        "kind": "Panel",
-        "spec": {
-          "id": 4,
-          "title": "Energía pagada a la red",
-          "description": "Energía que el edificio compra a la red en los 28 días simulados: la carga de los equipos menos lo que producen los paneles solares (≈ 55 kWp). Menos es mejor.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
+                        "value": "suffix: USD"
                       },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Energía\": r._value * 0.001}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.85,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "orientation": "vertical",
-                "showValue": "always",
-                "stacking": "none",
-                "text": {
-                  "valueSize": 14
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "MWh",
-                  "decimals": 1,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#5794F2"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 46.5,
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-5": {
-        "kind": "Panel",
-        "spec": {
-          "id": 5,
-          "title": "Costo de la energía",
-          "description": "Costo de la energía comprada a la red en 28 días (carga menos paneles solares), a 0.15672 USD/kWh; lo que sobra de los paneles se acredita a 0.10 USD/kWh.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"costo_energia_usd\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Costo\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.85,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "orientation": "vertical",
-                "showValue": "always",
-                "stacking": "none",
-                "text": {
-                  "valueSize": 14
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "prefix:$",
-                  "decimals": 0,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#5794F2"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 9905.9,
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-6": {
-        "kind": "Panel",
-        "spec": {
-          "id": 6,
-          "title": "Pico de demanda frente al límite de 170 kW",
-          "description": "Mayor demanda de 15 min en los 28 días. La línea roja discontinua es el límite de 170 kW.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"demanda_max_15min_kw\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Pico\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.85,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "orientation": "vertical",
-                "showValue": "always",
-                "stacking": "none",
-                "text": {
-                  "valueSize": 14
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "kwatt",
-                  "decimals": 0,
-                  "min": 0,
-                  "max": 180,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      },
-                      {
-                        "value": 170,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#5794F2"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "dashed"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-7": {
-        "kind": "Panel",
-        "spec": {
-          "id": 7,
-          "title": "Confort: % del tiempo con temperatura cómoda",
-          "description": "Porcentaje del tiempo ocupado con las zonas entre 21 y 26 °C. Más es mejor; todas rondan el 99 %.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)_fv$/ and r._field == \"confort_pct\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Confort\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "bargauge",
-            "version": "",
-            "spec": {
-              "options": {
-                "displayMode": "basic",
-                "legend": {
-                  "showLegend": false
-                },
-                "maxVizHeight": 300,
-                "minVizHeight": 16,
-                "minVizWidth": 8,
-                "namePlacement": "left",
-                "orientation": "horizontal",
-                "reduceOptions": {
-                  "calcs": [
-                    "lastNotNull"
-                  ],
-                  "fields": "",
-                  "values": true
-                },
-                "showUnfilled": true,
-                "sizing": "auto",
-                "valueMode": "color"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "percent",
-                  "decimals": 1,
-                  "min": 0,
-                  "max": 100,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "text"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos"
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-8": {
-        "kind": "Panel",
-        "spec": {
-          "id": 8,
-          "title": "¿Cuánto ayudan los paneles solares? Energía comprada a la red",
-          "description": "Energía que hay que comprar a la red en 28 días, sin paneles (morado) y con ≈ 55 kWp de paneles (dorado).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(baseline|reglas|reglas_dr|mpc)(_fv)?$/ and r._field == \"energia_kwh\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => {\n      e = strings.trimSuffix(v: r.escenario, suffix: \"_fv\")\n      return {o: orden(e: e), estrategia: nombre(e: e),\n          variante: if strings.hasSuffix(v: r.escenario, suffix: \"_fv\") then \"Con paneles solares\" else \"Sin paneles\", _value: r._value / 1000.0}\n  })\n  |> pivot(rowKey: [\"o\", \"estrategia\"], columnKey: [\"variante\"], valueColumn: \"_value\")\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.85,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "vertical",
-                "showValue": "always",
-                "stacking": "none",
-                "text": {
-                  "valueSize": 14
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "MWh",
-                  "decimals": 1,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 46.5,
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "Sin paneles"
-                    },
-                    "properties": [
                       {
                         "id": "color",
                         "value": {
-                          "fixedColor": "#A352CC",
+                          "fixedColor": "#73BF69",
                           "mode": "fixed"
                         }
                       }
@@ -4042,126 +504,16 @@
                   {
                     "matcher": {
                       "id": "byName",
-                      "options": "Con paneles solares"
+                      "options": "Energía solar del año"
                     },
                     "properties": [
                       {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "#E8B10C",
-                          "mode": "fixed"
-                        }
+                        "id": "unit",
+                        "value": "suffix: kWh"
                       }
                     ]
                   }
                 ]
-              }
-            }
-          }
-        }
-      },
-      "panel-9": {
-        "kind": "Panel",
-        "spec": {
-          "id": 9,
-          "title": "Ahorro anual estimado",
-          "description": "Ahorro en energía y demanda por año frente a no tener EMS (sin paneles).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "influxdb",
-                      "version": "v0",
-                      "datasource": {
-                        "name": "ems-influx"
-                      },
-                      "spec": {
-                        "query": "import \"strings\"\n\nnombre = (e) => if e == \"baseline\" then \"Sin EMS\" else if e == \"reglas\" then \"Reglas\" else if e == \"reglas_dr\" then \"Reglas + resp. demanda\" else \"Predictivo (MPC)\"\norden = (e) => if e == \"baseline\" then 0 else if e == \"reglas\" then 1 else if e == \"reglas_dr\" then 2 else 3\n\nfrom(bucket: \"ems\")\n  |> range(start: 0)\n  |> filter(fn: (r) => r._measurement == \"kpi\" and r.escenario =~ /^(reglas|reglas_dr|mpc)_fv$/ and r._field == \"ahorro_total_usd_anio\")\n  |> last()\n  |> group()\n  |> map(fn: (r) => ({o: orden(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), estrategia: nombre(e: strings.trimSuffix(v: r.escenario, suffix: \"_fv\")), \"Ahorro anual\": r._value}))\n  |> sort(columns: [\"o\"])\n  |> drop(columns: [\"o\"])"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "",
-            "spec": {
-              "options": {
-                "barRadius": 0.05,
-                "barWidth": 0.85,
-                "colorByField": "",
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": false
-                },
-                "orientation": "vertical",
-                "showValue": "always",
-                "stacking": "none",
-                "text": {
-                  "valueSize": 14
-                },
-                "tooltip": {
-                  "mode": "multi",
-                  "sort": "none"
-                },
-                "xField": "estrategia",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "unit": "prefix:$",
-                  "decimals": 0,
-                  "min": 0,
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": null,
-                        "color": "transparent"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "fixed",
-                    "fixedColor": "#73BF69"
-                  },
-                  "noValue": "Sin datos",
-                  "custom": {
-                    "axisPlacement": "auto",
-                    "axisSoftMax": 75687.2,
-                    "axisSoftMin": 0,
-                    "fillOpacity": 85,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 0,
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
               }
             }
           }
@@ -4175,7 +527,7 @@
           {
             "kind": "TabsLayoutTab",
             "spec": {
-              "title": "Resumen",
+              "title": "Año 2026",
               "layout": {
                 "kind": "GridLayout",
                 "spec": {
@@ -4186,10 +538,10 @@
                         "x": 0,
                         "y": 0,
                         "width": 24,
-                        "height": 7,
+                        "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-2"
+                          "name": "panel-201"
                         }
                       }
                     },
@@ -4197,12 +549,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 7,
+                        "y": 10,
                         "width": 12,
-                        "height": 8,
+                        "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-4"
+                          "name": "panel-202"
                         }
                       }
                     },
@@ -4210,12 +562,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 7,
+                        "y": 10,
                         "width": 12,
-                        "height": 8,
+                        "height": 10,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-5"
+                          "name": "panel-203"
                         }
                       }
                     },
@@ -4223,12 +575,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 15,
+                        "y": 20,
                         "width": 12,
-                        "height": 8,
+                        "height": 9,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-6"
+                          "name": "panel-204"
                         }
                       }
                     },
@@ -4236,12 +588,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 12,
-                        "y": 15,
+                        "y": 20,
                         "width": 12,
-                        "height": 8,
+                        "height": 9,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-7"
+                          "name": "panel-205"
                         }
                       }
                     },
@@ -4249,168 +601,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 23,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-8"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 23,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-9"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "TabsLayoutTab",
-            "spec": {
-              "title": "Negocio",
-              "layout": {
-                "kind": "GridLayout",
-                "spec": {
-                  "items": [
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-24"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 4,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-25"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 8,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-26"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-27"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 16,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-28"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 20,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-29"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 5,
-                        "width": 14,
-                        "height": 11,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-30"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 14,
-                        "y": 5,
-                        "width": 10,
-                        "height": 11,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-31"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "TabsLayoutTab",
-            "spec": {
-              "title": "Indicadores",
-              "layout": {
-                "kind": "GridLayout",
-                "spec": {
-                  "items": [
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": -1,
+                        "y": 29,
                         "width": 24,
-                        "height": 7,
+                        "height": 8,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-11"
+                          "name": "panel-206"
                         }
                       }
                     },
@@ -4418,25 +614,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 0,
-                        "y": 6,
-                        "width": 8,
+                        "y": 37,
+                        "width": 16,
                         "height": 9,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-12"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 8,
-                        "y": 6,
-                        "width": 8,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-13"
+                          "name": "panel-207"
                         }
                       }
                     },
@@ -4444,129 +627,12 @@
                       "kind": "GridLayoutItem",
                       "spec": {
                         "x": 16,
-                        "y": 6,
+                        "y": 37,
                         "width": 8,
                         "height": 9,
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-14"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 15,
-                        "width": 8,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-15"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 8,
-                        "y": 15,
-                        "width": 8,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-16"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 16,
-                        "y": 15,
-                        "width": 8,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-17"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          {
-            "kind": "TabsLayoutTab",
-            "spec": {
-              "title": "Semana tipo",
-              "layout": {
-                "kind": "GridLayout",
-                "spec": {
-                  "items": [
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": -1,
-                        "width": 24,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-19"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 8,
-                        "width": 12,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-20"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 8,
-                        "width": 12,
-                        "height": 9,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-21"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 0,
-                        "y": 17,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-22"
-                        }
-                      }
-                    },
-                    {
-                      "kind": "GridLayoutItem",
-                      "spec": {
-                        "x": 12,
-                        "y": 17,
-                        "width": 12,
-                        "height": 8,
-                        "element": {
-                          "kind": "ElementReference",
-                          "name": "panel-23"
+                          "name": "panel-208"
                         }
                       }
                     }
@@ -4580,124 +646,52 @@
     },
     "links": [
       {
+        "type": "link",
         "title": "Edificio 3D",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "EMS · Edificio 3D",
         "url": "/d/ems-edificio-3d-vivo",
-        "tags": [],
-        "asDropdown": false,
+        "icon": "dashboard",
         "targetBlank": false,
+        "keepTime": false,
         "includeVars": false,
-        "keepTime": false
+        "asDropdown": false,
+        "tags": [],
+        "tooltip": "EMS · Edificio 3D"
       },
       {
+        "type": "link",
         "title": "Tiempo real",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "EMS · Tiempo real",
         "url": "/d/ems-tiempo-real",
-        "tags": [],
-        "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": false,
-        "keepTime": false
-      },
-      {
-        "title": "Zonas",
-        "type": "link",
         "icon": "dashboard",
-        "tooltip": "EMS · Zonas",
-        "url": "/d/ems-zonas",
-        "tags": [],
-        "asDropdown": false,
         "targetBlank": false,
+        "keepTime": false,
         "includeVars": false,
-        "keepTime": false
+        "asDropdown": false,
+        "tags": [],
+        "tooltip": "EMS · Tiempo real"
       },
       {
-        "title": "Alarmas",
         "type": "link",
-        "icon": "dashboard",
-        "tooltip": "EMS · Alarmas",
-        "url": "/d/ems-alarmas",
-        "tags": [],
-        "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": false,
-        "keepTime": false
-      },
-      {
         "title": "Reglas",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "EMS · Reglas del EMS",
         "url": "/d/ems-reglas",
-        "tags": [],
-        "asDropdown": false,
+        "icon": "dashboard",
         "targetBlank": false,
+        "keepTime": false,
         "includeVars": false,
-        "keepTime": false
+        "asDropdown": false,
+        "tags": [],
+        "tooltip": "EMS · Reglas del EMS"
       },
       {
+        "type": "link",
         "title": "Resultados",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "EMS · Resultados",
         "url": "/d/ems-resultados",
-        "tags": [],
-        "asDropdown": false,
+        "icon": "dashboard",
         "targetBlank": false,
+        "keepTime": false,
         "includeVars": false,
-        "keepTime": false
-      },
-      {
-        "title": "Semana 9 feb",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "Semana tipo del 9 feb de 2026 (lun–dom)",
-        "url": "/d/ems-resultados?from=2026-02-09T05:00:00.000Z&to=2026-02-16T04:59:59.000Z",
-        "tags": [],
         "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": true,
-        "keepTime": false
-      },
-      {
-        "title": "Semana 11 may",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "Semana tipo del 11 may de 2026 (lun–dom)",
-        "url": "/d/ems-resultados?from=2026-05-11T05:00:00.000Z&to=2026-05-18T04:59:59.000Z",
         "tags": [],
-        "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": true,
-        "keepTime": false
-      },
-      {
-        "title": "Semana 10 ago",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "Semana tipo del 10 ago de 2026 (lun–dom)",
-        "url": "/d/ems-resultados?from=2026-08-10T05:00:00.000Z&to=2026-08-17T04:59:59.000Z",
-        "tags": [],
-        "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": true,
-        "keepTime": false
-      },
-      {
-        "title": "Semana 2 nov",
-        "type": "link",
-        "icon": "dashboard",
-        "tooltip": "Semana tipo del 2 nov de 2026 (lun–dom)",
-        "url": "/d/ems-resultados?from=2026-11-02T05:00:00.000Z&to=2026-11-09T04:59:59.000Z",
-        "tags": [],
-        "asDropdown": false,
-        "targetBlank": false,
-        "includeVars": true,
-        "keepTime": false
+        "tooltip": "EMS · Resultados"
       }
     ],
     "liveNow": false,
@@ -4721,36 +715,6 @@
       "fiscalYearStartMonth": 0
     },
     "title": "EMS · Resultados",
-    "variables": [
-      {
-        "kind": "CustomVariable",
-        "spec": {
-          "name": "escenario",
-          "query": "baseline,reglas,reglas_dr,mpc,baseline_fv,reglas_fv,reglas_dr_fv,mpc_fv",
-          "current": {
-            "text": [
-              "baseline_fv",
-              "reglas_fv",
-              "reglas_dr_fv",
-              "mpc_fv"
-            ],
-            "value": [
-              "baseline_fv",
-              "reglas_fv",
-              "reglas_dr_fv",
-              "mpc_fv"
-            ]
-          },
-          "options": [],
-          "multi": true,
-          "includeAll": true,
-          "label": "Escenario",
-          "hide": "dontHide",
-          "skipUrlSync": false,
-          "description": "Escenarios para los paneles de detalle (_fv = con paneles solares). Por defecto, las 4 estrategias sin paneles.",
-          "allowCustomValue": true
-        }
-      }
-    ]
+    "variables": []
   }
 }

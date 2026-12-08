@@ -21,8 +21,9 @@ from ems import config as m_config  # noqa: E402
 
 DASH = RAIZ / "deploy" / "arch" / "grafana" / "dashboards"
 DS = {"type": "influxdb", "uid": "ems-influx"}
+# dashboards eliminados: sus enlaces se quitan de la barra de los demás
+RETIRADOS = {"/d/ems-zonas", "/d/ems-alarmas"}
 ENLACES = [("Edificio 3D", "ems-edificio-3d-vivo", "EMS · Edificio 3D"), ("Tiempo real", "ems-tiempo-real", "EMS · Tiempo real"),
-           ("Zonas", "ems-zonas", "EMS · Zonas"), ("Alarmas", "ems-alarmas", "EMS · Alarmas"),
            ("Reglas", "ems-reglas", "EMS · Reglas del EMS"), ("Resultados", "ems-resultados", "EMS · Resultados")]
 
 # campo r_* → (nombre corto, color)
@@ -263,14 +264,14 @@ def reglas(cfg: dict) -> list[dict]:
           f"{h.get('transicion_min', 0)} min", "Luces y equipos se encienden a medida que llega la gente"),
         R("iluminacion", "Luz natural", "Zona ocupada con luz del sol",
           f"Atenúa las luces para mantener {e['lux_objetivo']} lux", f"{e['lux_objetivo']} lux", "Aprovechar la fachada de vidrio"),
-        R("iluminacion", "Corte de standby", "Zona vacía",
-          f"Enchufes al {e['equipos_desocupado_ems'] * 100:g} %, luces al {e['luces_desocupado_ems'] * 100:g} %",
-          f"{e['equipos_desocupado_ems'] * 100:g} %", "Eliminar el consumo fantasma"),
+        R("iluminacion", "Luces apagadas en zonas vacías", "Zona vacía",
+          f"Luces al {e['luces_desocupado_ems'] * 100:g} %; los enchufes no se regulan (siguen su horario de uso)",
+          f"{e['luces_desocupado_ems'] * 100:g} %", "No iluminar oficinas vacías"),
         R("demanda", "Rotación de compresores", f"La demanda se acerca a {e['limite_demanda_kw']:g} kW",
           "Reparte la capacidad: primero las zonas con gente cerca del límite de confort, luego los equipos ya en marcha y después por urgencia",
           f"Límite {e['limite_demanda_kw']:g} kW", "Recortar el pico sin perder confort"),
         R("demanda", "Deslastre (DR)", f"La demanda de 15 min supera {e['limite_demanda_kw']:g} kW",
-          f"Luces al {e['dr_luces_nivel'] * 100:g} %, enchufes al {e['dr_equipos_nivel'] * 100:g} %; sale con "
+          f"Luces al {e['dr_luces_nivel'] * 100:g} % (los enchufes no se regulan); sale con "
           f"{e['dr_histeresis_kw']:g} kW de margen", f"{e['dr_histeresis_kw']:g} kW", "Evitar el cargo por demanda máxima"),
         R("proteccion", "Protección por calor", f"Fuera de horario la zona pasa de {e['t_proteccion_max_c']:g} °C",
           f"Enfría hasta {e['t_proteccion_retorno_c']:g} °C y vuelve a apagar",
@@ -283,7 +284,7 @@ def reglas(cfg: dict) -> list[dict]:
           f"Luces al {em['luces_nivel'] * 100:g} %, consigna {em['setpoint_c']:g} °C (mínimo {em['setpoint_min_c']:g} °C), pasillos sin "
           f"aire y límite de {gen['potencia_kw'] * gen['carga_max']:g} kW sobre la planta. Toma de carga escalonada: tras la transferencia "
           f"(y al volver la red) todos los terminales paran y vuelven de {e['arranques_max_paso']} en {e['arranques_max_paso']} cada {paso} min; los paneles siguen aportando",
-          f"{gen['potencia_kw']:g} kW", "Mantener el edificio operando sin sobrecargar la planta"),
+          f"{gen.get('potencia_continua_kva', gen['potencia_kw']):g} kVA · {gen['potencia_kw']:g} kW", "Mantener el edificio operando sin sobrecargar la planta"),
         R("proteccion", "Zonas críticas", "Cuarto de servidores", "Nunca se deslastra ni se apaga; consigna fija",
           "22 °C", "Continuidad del servicio"),
     ]
@@ -471,6 +472,10 @@ def dashboard(cfg: dict) -> dict:
         "\n\n*Orden de prioridad:* protección y seguridad → control manual → limitador de demanda → secuencia → "
         "horario, ocupación e iluminación."))
     tabs.append(("Catálogo", auto([cat], 1)))
+    # el dashboard sólo muestra el catálogo (decisión del usuario, 05/12/2026); las demás pestañas se conservan
+    # en el código por si se quieren recuperar
+    tabs = [t for t in tabs if t[0] == "Catálogo"]
+    T.elementos = {k: v for k, v in T.elementos.items() if k == cat}
 
     spec = {
         "annotations": [{"kind": "AnnotationQuery", "spec": {
@@ -506,7 +511,8 @@ def main():
             continue
         x = json.loads(f.read_text())
         destino = x["spec"] if "spec" in x else x  # esquema v2 (recurso Kubernetes) o clásico
-        propios = [lk for lk in destino.get("links", []) if lk.get("url", "") not in {f"/d/{u}" for _, u, _ in ENLACES}]
+        propios = [lk for lk in destino.get("links", [])
+                   if lk.get("url", "") not in {f"/d/{u}" for _, u, _ in ENLACES} | RETIRADOS]
         destino["links"] = enlaces() + propios
         f.write_text(json.dumps(x, ensure_ascii=False, indent=2) + "\n")
     tabs = d["spec"]["layout"]["spec"]["tabs"]

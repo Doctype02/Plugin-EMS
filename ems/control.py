@@ -48,6 +48,8 @@ class Supervisor:
         self.cont = defaultdict(int)
         self.activas: set[tuple[str, str]] = set()
         self.invalidos: set[str] = set()
+        # aforo de diseño por zona (personas) para las alertas de ocupación
+        self.aforo = {z.id: z.ocupantes for z in zonas(cfg) if z.ocupantes > 0}
 
     def sensor_valido(self, zid: str, temp: float) -> bool:
         h = self.hist[zid]
@@ -88,6 +90,29 @@ class Supervisor:
         o = self.cfg["ocupacion"]
         adelanto = max(self.e.get("precool_max_min", 0), self.e.get("precool_min", 0)) / 60
         en_precool = t.dayofweek < 5 and o["hora_entrada"] - adelanto <= hora(t) < o["hora_entrada"] + 0.5
+        # ocupación sostenida 15 min sobre el aforo: alerta (> aforo_alerta_pct) o crítica (≥ aforo_critico_pct)
+        pct_alerta = self.e.get("aforo_alerta_pct", 100)
+        pct_crit = self.e.get("aforo_critico_pct", 125)
+        pasos_ocup = max(1, int(15 / self.paso))
+        personas = aforo_total = 0
+        for z in tel:
+            cap = self.aforo.get(z["zona"])
+            n = z.get("ocupantes")
+            if not cap or n is None:
+                continue
+            personas += n
+            aforo_total += cap
+            pct = 100 * n / cap
+            texto = f"{n} personas en {z['zona']} (aforo {cap}, {pct:.0f} %)"
+            if self._cond((z["zona"], "OCUP_CRIT"), pct >= pct_crit, pasos_ocup):
+                add("crit", "OCUPACION_CRITICA", z["zona"], texto, n)
+            if self._cond((z["zona"], "OCUP_ALTA"), pct_alerta < pct < pct_crit, pasos_ocup):
+                add("warn", "OCUPACION_ALTA", z["zona"], texto, n)
+        if aforo_total:
+            pct = 100 * personas / aforo_total
+            if self._cond(("EDIF", "OCUP"), pct > pct_alerta):
+                add("crit" if pct >= pct_crit else "warn", "OCUPACION_EDIFICIO", "EDIF",
+                    f"{personas} personas en el edificio (aforo {aforo_total}, {pct:.0f} %)", personas)
         for z in tel:
             zid, tm = z["zona"], z["temp_c"]
             valido = self.sensor_valido(zid, tm)
@@ -157,18 +182,30 @@ class Controlador:
             return None
         h = hora(t)
         ini, fin = ap.get("sin_reglas_temperatura_h", [ap["inicio_h"], self.cfg["ocupacion"]["hora_entrada"]])
+        ini0, paso = self.turno_arranque(t)
+        ini = min(ini, ini0)
         orden = list(ap.get("orden", []))
         # la ventana incluye el paso en que arranca la última planta (si no, competiría por el turno con las
         # zonas que vuelven a las reglas normales)
         paso_h = self.cfg["edificio"]["paso_min"] / 60.0
-        fin = max(fin, ap["inicio_h"] + (len(orden) - 1) * ap["intervalo_min"] / 60.0 + paso_h)
+        fin = max(fin, ini0 + (len(orden) - 1) * paso / 60.0 + paso_h)
         if not ini <= h < fin - 1e-9:
             return None
         planta = self.zmap[zid].planta
         if tipo in (ap.get("excluir_tipos") or []) or planta not in orden:
             return False, float(ap["setpoint_c"])
-        inicio = ap["inicio_h"] + orden.index(planta) * ap["intervalo_min"] / 60.0
+        ini0, paso = self.turno_arranque(t)
+        inicio = ini0 + orden.index(planta) * paso / 60.0
         return h >= inicio - 1e-9, float(ap["setpoint_c"])
+
+    def turno_arranque(self, t) -> tuple[float, float]:
+        """Hora del primer encendido y minutos entre plantas. Tras un día sin actividad (lunes) el edificio está
+        caliente: empieza antes y más espaciado (`tras_descanso`) para enfriarlo poco a poco antes de abrir."""
+        ap = self.e["arranque_por_planta"]
+        td = ap.get("tras_descanso")
+        if td and (t - pd.Timedelta(days=1)).dayofweek >= 5:
+            return float(td["inicio_h"]), float(td["intervalo_min"])
+        return float(ap["inicio_h"]), float(ap["intervalo_min"])
 
     def precool(self, t, temp_c: float | None = None) -> bool:
         """Pre-enfriamiento antes de la entrada. Con la temperatura de la zona aplica el arranque óptimo: cuanto
@@ -211,6 +248,10 @@ class Controlador:
         for zid, c in cmds.items():
             if zid not in self.modo_seguro and "hvac_mod" not in c:
                 c["hvac_mod"] = None
+            # el cuarto de servidores nunca queda a oscuras: ninguna regla (DR, emergencia) baja de su mínimo
+            z = self.zmap.get(zid)
+            if z is not None and z.min_luces > 0 and "luces_nivel" in c:
+                c["luces_nivel"] = max(c["luces_nivel"], z.min_luces)
         return cmds
 
     def _decidir(self, t, tel, med) -> dict[str, dict]:
@@ -270,8 +311,8 @@ class Controlador:
            capacidad a las zonas que piden frío en orden de urgencia (T − setpoint); las demás quedan
            forzadas a 0 este paso. Zonas a menos de `dr_margen_confort_c` del límite de confort siempre
            reciben frío (el confort tiene prioridad sobre el límite de demanda).
-        2. Si la demanda de 15 min aún supera el límite: deslastre de iluminación y enchufes no críticos
-           (con histéresis de salida de `dr_histeresis_kw` durante 3 pasos).
+        2. Si la demanda de 15 min aún supera el límite: deslastre de iluminación no crítica (con histéresis de
+           salida de `dr_histeresis_kw` durante 3 pasos). Los enchufes no se regulan.
         """
         e_cfg = self.cfg["edificio"]
         banda = self.e["banda_histeresis_c"]
@@ -345,8 +386,6 @@ class Controlador:
                     continue
                 if "luces_nivel" in c:
                     c["luces_nivel"] = round(c["luces_nivel"] * self.e["dr_luces_nivel"], 3)
-                if "equipos_nivel" in c:
-                    c["equipos_nivel"] = min(c["equipos_nivel"], self.e["dr_equipos_nivel"])
 
 
 class Baseline(Controlador):
@@ -391,7 +430,7 @@ class Reglas(Controlador):
                 luces = float(np.clip((self.e["lux_objetivo"] - lux_dia) / LUX_ARTIFICIAL, 0.1, 1.0))
                 luces, equipos = round(round(luces / 0.05) * 0.05, 2), 1.0
             else:
-                luces, equipos = self.e["luces_desocupado_ems"], self.e["equipos_desocupado_ems"]
+                luces, equipos = self.e["luces_desocupado_ems"], 1.0   # los enchufes no se regulan
                 r["standby"] += 1
             return {"hvac_enable": en, "setpoint_c": sp, "ventilacion": "dcv", "luces_nivel": luces, "equipos_nivel": equipos}
         if z["ocupado"]:
@@ -430,7 +469,7 @@ class Reglas(Controlador):
                 r["luz_natural"] += 1
         else:
             luces = self.e["luces_desocupado_ems"]
-            equipos = self.e["equipos_desocupado_ems"]
+            equipos = 1.0   # los enchufes no se regulan (sólo se apagan las luces)
             r["standby"] += 1
         vent = "dcv"
         if z["temp_c"] < self.e["confort_min_c"] + 1.0:

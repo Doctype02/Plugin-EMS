@@ -5,6 +5,7 @@ export default defineConfig([
   {
     ignores: [
       '**/logs',
+      'dist-server/**',
       '**/*.log',
       '**/npm-debug.log*',
       '**/yarn-debug.log*',

@@ -10,6 +10,9 @@ edificio:
   latitud: 8.97                # EPW Panamá-Albrook
   longitud: -79.5
   paso_min: 5
+  # fechas que se pueden simular desde el panel 3D (barra de tiempo, Node-RED y gemelo)
+  fecha_sim_min: "2011-01-01"
+  fecha_sim_max: "2027-12-31"
   plantas: 5                   # PB, P1, P2, P3, P4
   nombres_plantas: [PB, P1, P2, P3, P4]
   altura_piso_m: 3.0           # floorplan.json: floor_to_ceiling 3 m (losa de techo FV a 15.3 m)
@@ -44,6 +47,10 @@ edificio:
     factor_vrf: 1.5            # VRF inverter con arranque suave
     factor_ptac: 5.0           # PTAC de pared, arranque directo
   rampa_compresor_por_min: 0.10  # el inverter del VRF sube 10 % de capacidad por minuto (0 → 100 % en 10 min)
+  rampa_compresor_bajada_por_min: 0.25  # y baja 25 %/min al descargar (salvo pérdida de energía o falla: paro inmediato)
+  rampa_luces_por_min: 0.10      # atenuación suave de los cambios de iluminación del EMS (DALI): 10 %/min
+  rampa_equipos_por_min: 0.20    # deslastre/reconexión gradual de tomacorrientes: 20 %/min
+  rampa_ocupacion_min: 15        # la gente forzada por el operador entra o sale en ~15 min, no de golpe
   factor_solar: 0.5
   delta_t_cielo_c: 3.0         # radiación al cielo: Text equivalente para la conducción de la envolvente
 
@@ -128,7 +135,6 @@ economia:
     sensores_ocupacion_temp_lux: 6800   # 26 zonas: PIR, T/HR, lux
     controladores_vrf_bacnet: 9000      # pasarela BACnet/Modbus para 6 VRF + 21 terminales + 5 PTAC
     control_iluminacion: 24000          # drivers dimerizables ≈ 12 USD/m2
-    enchufes_inteligentes_pdu: 5000
     medicion_electrica: 4000            # medidor de red + submedición por planta y FV
     gateway_servidor_red: 3000
     software_integracion: 8000
@@ -157,6 +163,10 @@ ems:
   arranque_por_planta:
     inicio_h: 7.0                  # 7:00 PB · 7:15 P1 · 7:30 P2 · 7:45 P3 · 8:00 P4
     intervalo_min: 15
+    # tras un día sin actividad (lunes, después del fin de semana con el aire apagado) el edificio está caliente:
+    # se empieza antes y una planta por hora (3:00 PB · 4:00 P1 · 5:00 P2 · 6:00 P3 · 7:00 P4), bajo el tope de
+    # `limite_precool_kw`. Así se evita el pico de las 9:00 que dejaba la demanda máxima por encima de la línea base.
+    tras_descanso: {inicio_h: 3.0, intervalo_min: 60}
     orden: [0, 1, 2, 3, 4]         # plantas en orden de encendido
     setpoint_c: 24.0
     excluir_tipos: [pasillo, bano] # no se encienden en la secuencia (siguen las reglas normales desde las 8:00)
@@ -166,7 +176,8 @@ ems:
   t_proteccion_max_c: 32.0         # fuera de horario el aire está apagado salvo que la zona pase de 32 °C…
   t_proteccion_retorno_c: 30.0     # …y entonces enfría sólo hasta 30 °C
   lux_objetivo: 500
-  equipos_desocupado_ems: 0.10
+  # los enchufes NO se regulan (ni por vacancia ni por demanda): siguen su horario de uso con y sin EMS; sólo
+  # se cortan en contingencia (con la planta de respaldo los tomacorrientes de oficina quedan fuera del tablero)
   retardo_vacancia_min: 15
   luces_desocupado_ems: 0.0
   limite_demanda_kw: 170           # potencia máxima del edificio (kW)
@@ -174,10 +185,12 @@ ems:
   dr_margen_confort_c: 0.75
   dr_setpoint_extra_c: 1.5
   dr_luces_nivel: 0.70
-  dr_equipos_nivel: 0.85
   confort_max_c: 26.0
   confort_min_c: 21.0
   alarma_servidor_c: 27.0
+  # alertas de ocupación (personas / aforo de diseño de la zona): alerta por encima del aforo, crítica muy por encima
+  aforo_alerta_pct: 100            # > 100 % del aforo → alerta (OCUPACION_ALTA)
+  aforo_critico_pct: 125           # ≥ 125 % del aforo → crítica (OCUPACION_CRITICA)
   mpc_horizonte_pasos: 6
   mpc_niveles: [0.0, 0.25, 0.5, 0.75, 1.0]
   mpc_peso_confort: 25.0
@@ -194,21 +207,36 @@ cargas_fijas:
 respaldo:
   generador:
     habilitado: true
-    potencia_kw: 110             # potencia continua (prime): 137.5 kVA a fp 0.8 (clase 150 kVA en emergencia)
+    # Los grupos electrógenos se especifican en kVA (el alternador se limita por corriente) a fp 0.8:
+    potencia_kva: 150            # placa: potencia de emergencia (standby) = 120 kW
+    potencia_continua_kva: 137.5 # potencia continua (prime) = 110 kW: la que usa el EMS para sus límites
+    fp_nominal: 0.8              # potencia_kw = potencia_continua_kva × fp_nominal (la calcula ems/config.py)
     carga_max: 0.80              # el EMS mantiene la planta por debajo del 80 % de su potencia
     carga_min: 0.30              # los paneles se recortan para que la planta no baje del 30 % (wet stacking)
-    arranque_s: 15               # arranque + transferencia automática (lo cubre el UPS de los servidores)
+    arranque_s: 60               # arranque, calentamiento y estabilización de tensión/frecuencia antes de aceptar carga
+                                 # (≈ 1 min; lo cubre el UPS de los servidores)
     consumo_vacio_l_h_kw: 0.03   # diésel: L/h por kW nominal en vacío…
     consumo_l_kwh: 0.24          # …más L por kWh entregado (≈ 30 L/h al 100 %, 16.5 L/h al 50 %)
     tanque_l: 600
   ups:
-    potencia_kw: 2.7             # 3 kVA en línea de doble conversión para los servidores (1.8 kW de TI)
+    potencia_kva: 3.0            # en línea de doble conversión para los servidores (se especifica en kVA)
+    potencia_kw: 2.7             # 3 kVA × fp 0.9 de salida (1.8 kW de TI)
+    fp_carga: 0.9                # fp de las fuentes de los servidores (ver docs/PLANTA_RESPALDO.md)
     autonomia_min: 20            # con la carga de TI; cubre el arranque de la planta y un apagado ordenado
   corte_programado:              # corte de demostración en vivo, cada día laborable tras el encendido escalonado
     hora: 10.0                   # 10:00 (EMS_CORTE_DIARIO=no lo desactiva)
     duracion_min: 30
     solo_laborables: true
   rearranque_min: 3              # protección de los compresores tras un microcorte (transferencia o retorno)
+  toma_carga:                    # bloques de la transferencia a la planta, en s desde que la planta está lista
+    iluminacion_s: 0             # 1.º iluminación de las zonas (el cuarto de servidores ya estaba en el UPS)
+    ventiladores_s: 30           # 2.º ventiladores de los terminales VRF
+    ascensor_s: 60               # 3.º ascensor (variador); los compresores entran después, por turnos (EMS)
+  retorno:                       # fin del corte: la vuelta a la red también es secuencial
+    confirmacion_red_min: 5      # la transferencia automática espera red estable antes de retransferir
+    escalon_planta_min: 2        # después, tomacorrientes y PTAC vuelven planta por planta (PB primero)
+    enfriamiento_min: 5          # la planta queda en vacío enfriándose y luego se apaga
+    reabastecer_hora: 0          # el diésel gastado se repone a esa hora del día siguiente (camión cisterna)
   fv_reconexion_min: 5           # el inversor vuelve 5 min después de que la planta estabiliza la red (IEEE 1547)
   emergencia:                    # reglas del EMS mientras el edificio está en la planta
     setpoint_c: 25.0             # consigna con ocupación
@@ -274,7 +302,7 @@ zonas:
      horario_equipos: equipos_oficina, horario_ac: ac_banos, horario_ocupacion: ocupacion_bano,
      ventanas: {}, muros: {S: 27, W: 12}, techo: 0, suelo: 36}
   - {id: Z06, nombre: Cuarto de servidores, tipo: servidores, critica: true, planta: 0, rect: [6, 4, 3, 4],
-     area: 12, ocupantes: 0, lpd: 5, epd: 0.0, it_kw: 1.8, setpoint_fijo: 22.0, hvac_kw: 3.87, sistema: VRF-SRV, fan_w: 117, ventilador: continuo,
+     area: 12, ocupantes: 0, lpd: 5, epd: 0.0, it_kw: 1.8, min_luces: 0.25, setpoint_fijo: 22.0, hvac_kw: 3.87, sistema: VRF-SRV, fan_w: 117, ventilador: continuo,
      horario_equipos: continuo, horario_ac: ac_servidores,
      ventanas: {}, muros: {}, techo: 0, suelo: 12}
   # --- Planta 1

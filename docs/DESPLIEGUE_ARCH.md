@@ -189,6 +189,20 @@ sudo install -m 644 /opt/Plugin-EMS/deploy/arch/node-red-ems.service /etc/system
 sudo systemctl daemon-reload && sudo systemctl enable --now node-red-ems
 ```
 
+**Simulación de demostración (fuente de los datos en vivo).** El servicio `ems-demo` corre en el servidor el mismo
+simulador que el panel 3D, con el estado que elige el operador (reloj, día, velocidad, eventos, controles), y
+escribe los datos en InfluxDB; sustituye a `ems-simulador` (nunca los dos a la vez: escribirían los mismos datos).
+Sigue las mismas reglas y tiempos que el gemelo en Python (docs/PLANTA_RESPALDO.md):
+
+```bash
+cd /opt/Plugin-EMS/grafana-ems-panel && npm run build:server
+sudo install -m 644 /opt/Plugin-EMS/deploy/arch/ems-demo.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl disable --now ems-simulador && sudo systemctl enable --now ems-demo
+```
+
+En la red local agrega `EMS_DEMO_HOST=0.0.0.0` a `/etc/ems/ems.env` (el panel llega por `http://host:1881`); con
+HTTPS queda en 127.0.0.1 y Caddy lo publica en `/ems/demo` sólo con sesión de Grafana.
+
 Para que los controles manuales, los parámetros (límite de demanda, consigna) y el estado de las reglas sigan
 vigentes tras un reinicio, activa el contexto en disco en `/var/lib/node-red-ems/settings.js`:
 
@@ -395,10 +409,9 @@ integran esa serie ya filtrada.
 | Archivo | uid | Contenido |
 |---|---|---|
 | `ems-edificio-3d.json` | `ems-edificio-3d-vivo` | 4 estados (potencia frente a 170 kW, solar, red, alarmas) y el gemelo digital `doctype02-ems-panel` |
-| `ems-tiempo-real.json` | `ems-tiempo-real` | 12 paneles: potencia (indicador hasta 170 kW), solar, energía y costo de hoy, red, alarmas · consumo frente al límite · en qué se usa la energía · de dónde viene (red/solar) · temperatura por planta · carga de cada equipo de clima · últimas alarmas. Colapsadas: *energía y estado del EMS* (estrategia, DR, límite, latencia, potencia por uso, demanda vs límite del EMS, balance, FV, irradiancia, precio, FP, clima) y *equipos VRF/PTAC* (measurement `unidad`) |
-| `ems-zonas.json` | `ems-zonas` | Variables `planta` y `zona`. Temperatura media, zonas fuera de confort, personas, servidores · ¿están cómodas? (media y más caliente sobre la banda 21–26 °C) · por planta · top 5 más calientes · Z06 frente a consigna · personas. Colapsadas: *detalle por zona* y *sensores, consumo y entorno* |
-| `ems-alarmas.json` | `ems-alarmas` | Activas, críticas, avisos, informativas · registro · tipos más frecuentes · alarmas por hora y gravedad. Colapsada: *estado del EMS* |
-| `ems-resultados.json` | `ems-resultados` | Conclusión en texto con los KPI reales (medida `kpi`) · barras de energía, costo, pico frente a 170 kW, confort, aporte de los paneles y ahorro anual por estrategia. Colapsadas: comparativa completa y *semana elegida* (enlaces *Semana 9 feb / 11 may / 10 ago / 2 nov*; variable `escenario`, por defecto las 4 estrategias sin FV) |
+| `ems-tiempo-real.json` | `ems-tiempo-real` | 12 paneles: potencia (indicador hasta 170 kW), solar, energía y costo de hoy, red, alarmas · consumo frente al límite · en qué se usa la energía · de dónde viene (red/solar) · temperatura por planta · carga de cada equipo de clima · últimas alarmas · gráficas del día simulado (consumo, costo, tipo de consumo, CO₂, irradiación) |
+| `ems-reglas.json` | `ems-reglas` | Catálogo de las 19 reglas del EMS con sus parámetros actuales (`tools/generar_dashboard_reglas.py`) |
+| `ems-resultados.json` | `ems-resultados` | Pestaña «Año 2026»: línea base frente a EMS por meses (medida `anual`): consumo, costo, consumo por tipo, demanda máxima, CO₂ e irradiación |
 
 Los paneles en vivo filtran `escenario == "live"`. Las series de UPS sólo aparecen durante un corte
 (`corte_energia`). La anotación «Alarmas críticas» está **apagada por defecto**; el interruptor de la cabecera la

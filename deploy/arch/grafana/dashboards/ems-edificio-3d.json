@@ -167,15 +167,16 @@
                 "defaultFloor": "auto",
                 "defaultView": "status",
                 "demoController": "reglas_dr",
-                "demoMode": false,
-                "demoSpeed": 60,
+                "demoMode": true,
+                "demoSpeed": 1,
                 "exploded": true,
                 "limitKw": 170,
                 "pvMode": "auto",
                 "refreshSeconds": 2,
                 "showSidebar": true,
                 "showSummary": true,
-                "showTimeBar": true
+                "showTimeBar": true,
+                "syncDemo": true
               },
               "fieldConfig": {
                 "defaults": {},
@@ -230,30 +231,6 @@
         "asDropdown": false,
         "tags": [],
         "tooltip": "EMS · Tiempo real"
-      },
-      {
-        "type": "link",
-        "title": "Zonas",
-        "url": "/d/ems-zonas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
-        "tags": [],
-        "tooltip": "EMS · Zonas"
-      },
-      {
-        "type": "link",
-        "title": "Alarmas",
-        "url": "/d/ems-alarmas",
-        "icon": "dashboard",
-        "targetBlank": false,
-        "keepTime": false,
-        "includeVars": false,
-        "asDropdown": false,
-        "tags": [],
-        "tooltip": "EMS · Alarmas"
       },
       {
         "type": "link",

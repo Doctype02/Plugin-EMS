@@ -42,7 +42,7 @@ const fmtTime = (t: number) =>
     hour12: false,
   });
 
-/** Control manual de una zona: setpoint, HVAC, iluminación y enchufes por un tiempo limitado. */
+/** Control manual de una zona: setpoint, HVAC e iluminación por un tiempo limitado (los enchufes no se regulan). */
 export const ZoneControl: React.FC<Props> = ({
   zone,
   state,
@@ -61,9 +61,6 @@ export const ZoneControl: React.FC<Props> = ({
   const [hvac, setHvac] = useState<Mode>(override?.hvac ?? 'auto');
   const [lightsMode, setLightsMode] = useState<'auto' | 'manual'>(override?.lights !== undefined ? 'manual' : 'auto');
   const [lights, setLights] = useState(Math.round((override?.lights ?? state?.lights ?? 0.8) * 100));
-  const [plugs, setPlugs] = useState<Mode>(
-    override?.plugs === undefined ? 'auto' : override.plugs > 0.5 ? 'on' : 'off'
-  );
   const [duration, setDuration] = useState(15);
   const hasPeople = zone.occupants > 0;
   const [peopleMode, setPeopleMode] = useState<'auto' | 'manual'>(occupancy?.people !== undefined ? 'manual' : 'auto');
@@ -83,7 +80,6 @@ export const ZoneControl: React.FC<Props> = ({
     setpoint: useSetpoint && hvac !== 'off' ? setpoint : undefined,
     hvac: hvac === 'auto' ? undefined : hvac,
     lights: lightsMode === 'manual' ? lights / 100 : undefined,
-    plugs: plugs === 'auto' ? undefined : plugs === 'on' ? 1 : 0.1,
     durationMin: duration,
   };
   const hvacChange = validate(cmd) === undefined;
@@ -181,7 +177,7 @@ export const ZoneControl: React.FC<Props> = ({
         )}
       </ControlGroup>
 
-      <ControlGroup title="Iluminación y enchufes" icon={<Glyph name="bolt" size={16} />}>
+      <ControlGroup title="Iluminación" icon={<Glyph name="bolt" size={16} />}>
         <div className={styles.row}>
           <span className={styles.label}>Iluminación</span>
           <RadioButtonGroup
@@ -207,20 +203,7 @@ export const ZoneControl: React.FC<Props> = ({
             onChange={setLights}
           />
         )}
-        <div className={styles.row}>
-          <span className={styles.label}>Enchufes</span>
-          <RadioButtonGroup
-            size="sm"
-            disabled={disabled}
-            value={plugs}
-            onChange={setPlugs}
-            options={[
-              { value: 'auto', label: 'Auto' },
-              { value: 'on', label: 'Energizar' },
-              { value: 'off', label: 'Cortar standby' },
-            ]}
-          />
-        </div>
+        <div className={styles.hint}>Los enchufes no se regulan: siguen el uso de la oficina.</div>
       </ControlGroup>
       {hasPeople && (
         <ControlGroup
@@ -351,6 +334,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
     justify-content: space-between;
     gap: ${theme.spacing(1)};
     flex-wrap: wrap;
+  `,
+  hint: css`
+    font-size: ${theme.typography.bodySmall.fontSize};
+    color: ${theme.colors.text.secondary};
   `,
   label: css`
     color: ${theme.colors.text.secondary};

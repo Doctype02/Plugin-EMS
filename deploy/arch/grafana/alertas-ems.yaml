@@ -24,9 +24,26 @@ groups:
             model:
               refId: A
               query: |
-                from(bucket: "ems")
+                import "date"
+                import "timezone"
+
+                option location = timezone.location(name: "America/Panama")
+
+                // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
+                reloj = from(bucket: "ems")
                   |> range(start: -15m)
-                  |> filter(fn: (r) => r._measurement == "zona" and r.escenario == "live" and r.tipo == "servidores" and r._field == "temp_c")
+                  |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
+                  |> last()
+                  |> findColumn(fn: (key) => true, column: "_value")
+                tsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()
+                dia0 = date.truncate(t: tsim, unit: 1d)
+                dia1 = date.add(d: 1d, to: dia0)
+                ahora = date.add(d: 1s, to: tsim)
+                off = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))
+
+                from(bucket: "ems")
+                  |> range(start: dia0, stop: ahora)
+                  |> filter(fn: (r) => r._measurement == "zona" and r.escenario == "sim" and r.tipo == "servidores" and r._field == "temp_c")
                   |> last()
                   |> keep(columns: ["_time", "_value"])
           - refId: B
@@ -55,9 +72,26 @@ groups:
             model:
               refId: A
               query: |
-                from(bucket: "ems")
+                import "date"
+                import "timezone"
+
+                option location = timezone.location(name: "America/Panama")
+
+                // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
+                reloj = from(bucket: "ems")
                   |> range(start: -15m)
-                  |> filter(fn: (r) => r._measurement == "medidor" and r.escenario == "live" and r._field == "demanda_15min_kw")
+                  |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
+                  |> last()
+                  |> findColumn(fn: (key) => true, column: "_value")
+                tsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()
+                dia0 = date.truncate(t: tsim, unit: 1d)
+                dia1 = date.add(d: 1d, to: dia0)
+                ahora = date.add(d: 1s, to: tsim)
+                off = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))
+
+                from(bucket: "ems")
+                  |> range(start: dia0, stop: ahora)
+                  |> filter(fn: (r) => r._measurement == "medidor" and r.escenario == "sim" and r._field == "demanda_15min_kw")
                   |> last()
                   |> keep(columns: ["_time", "_value"])
           - refId: B
@@ -86,9 +120,26 @@ groups:
             model:
               refId: A
               query: |
-                from(bucket: "ems")
+                import "date"
+                import "timezone"
+
+                option location = timezone.location(name: "America/Panama")
+
+                // día que se está simulando en el Edificio 3D (medida reloj): sus datos se dibujan sobre el eje de hoy
+                reloj = from(bucket: "ems")
                   |> range(start: -15m)
-                  |> filter(fn: (r) => r._measurement == "zona" and r.escenario == "live" and r._field == "temp_c")
+                  |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
+                  |> last()
+                  |> findColumn(fn: (key) => true, column: "_value")
+                tsim = if length(arr: reloj) > 0 then time(v: int(v: reloj[0]) * 1000000) else now()
+                dia0 = date.truncate(t: tsim, unit: 1d)
+                dia1 = date.add(d: 1d, to: dia0)
+                ahora = date.add(d: 1s, to: tsim)
+                off = duration(v: int(v: date.truncate(t: now(), unit: 1d)) - int(v: dia0))
+
+                from(bucket: "ems")
+                  |> range(start: dia0, stop: ahora)
+                  |> filter(fn: (r) => r._measurement == "zona" and r.escenario == "sim" and r._field == "temp_c")
                   |> last()
                   |> group()
                   |> max()
@@ -111,7 +162,7 @@ groups:
         execErrState: Error
         labels: {severidad: critica}
         annotations:
-          summary: No llegan lecturas del medidor desde hace más de 15 min (simulador, MQTT o InfluxDB detenidos).
+          summary: La simulación no escribe su reloj desde hace más de 15 min (servicio ems-demo o InfluxDB detenidos).
         data:
           - refId: A
             relativeTimeRange: {from: 900, to: 0}
@@ -121,7 +172,7 @@ groups:
               query: |
                 from(bucket: "ems")
                   |> range(start: -15m)
-                  |> filter(fn: (r) => r._measurement == "medidor" and r.escenario == "live" and r._field == "p_total_kw")
+                  |> filter(fn: (r) => r._measurement == "reloj" and r.escenario == "live" and r._field == "t_sim_ms")
                   |> count()
                   |> keep(columns: ["_value"])
           - refId: B

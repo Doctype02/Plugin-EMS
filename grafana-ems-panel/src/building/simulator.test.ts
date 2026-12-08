@@ -1,4 +1,5 @@
 import { ZONES } from './model';
+import { newEvent } from './events';
 import { clock, incident, instant, simulate, simulateHistory } from './simulator';
 
 // martes 3 nov 2026 (hora de Panamá = UTC-5)
@@ -139,5 +140,93 @@ describe('simulador del edificio', () => {
     const h = simulateHistory(at(12), 3600000, 13, opts);
     expect(h.Z02.temp).toHaveLength(13);
     expect(h.EDIF.pTotal).toHaveLength(13);
+  });
+
+  describe('comportamiento escalonado y normativa', () => {
+    const t0 = at(10);
+    const corte = newEvent('corte_energia', t0, 30, { id: 'c' });
+    const ev = { ...opts, events: [corte], demoIncidents: false, pv: true };
+
+    it('la planta tarda 1 min en tomar la carga (el UPS cubre ese minuto)', () => {
+      expect(simulate(t0 + 30_000, ev).meter!.powerMode).toBe('ups');
+      expect(simulate(t0 + 90_000, ev).meter!.powerMode).toBe('generador');
+    });
+
+    it('al volver la red la planta sigue 5 min (verificación) y luego retransfiere', () => {
+      const fin = t0 + 30 * 60_000;
+      const verif = simulate(fin + 2 * 60_000, ev).meter!;
+      expect(verif.gridOk).toBe(true);
+      expect(verif.powerMode).toBe('generador');
+      const red = simulate(fin + 6 * 60_000, ev).meter!;
+      expect(red.powerMode).toBe('red');
+      expect(red.pPv ?? 0).toBe(0); // el inversor espera 5 min tras la retransferencia
+      expect(simulate(fin + 12 * 60_000, ev).meter!.pPv ?? 0).toBeGreaterThan(0);
+    });
+
+    it('el cuarto de servidores nunca baja del 25 % de iluminación', () => {
+      for (let h = 0; h < 24; h += 3) {
+        expect(simulate(at(h), opts).zones.Z06.lights).toBeGreaterThanOrEqual(0.25);
+      }
+    });
+
+    it('la ola de calor sube de forma gradual', () => {
+      const ola = { ...opts, demoIncidents: false, events: [newEvent('ola_calor', t0, 120, { intensity: 4 })] };
+      const base = simulate(t0 + 10 * 60_000, opts).meter!.tExt;
+      const d10 = simulate(t0 + 10 * 60_000, ola).meter!.tExt - base;
+      expect(d10).toBeGreaterThan(0.3);
+      expect(d10).toBeLessThan(1);
+    });
+
+    it('la transferencia pasa por arranque, planta, verificación, reconexión por plantas y red', () => {
+      const fin = t0 + 30 * 60_000;
+      const fase = (t: number) => simulate(t, ev).meter!;
+      expect(fase(t0 + 20_000).transfer).toBe('arranque_planta');
+      expect(fase(t0 + 20_000).genState).toBe('arrancando');
+      expect(fase(t0 + 20_000).genStartLeftS).toBe(40);
+      expect(fase(t0 + 5 * 60_000).transfer).toBe('planta');
+      expect(fase(fin + 2 * 60_000).transfer).toBe('verificando_red');
+      expect(fase(fin + 6 * 60_000).transfer).toBe('reconexion_por_plantas');
+      expect(fase(fin + 6 * 60_000).genState).toBe('enfriamiento');
+      expect(fase(fin + 30 * 60_000).transfer).toBe('red');
+      expect(fase(fin + 30 * 60_000).genState).toBe('apagada');
+      expect(fase(fin + 30 * 60_000).transferCode).toBe(0);
+    });
+
+    it('el diésel gastado no vuelve hasta la medianoche', () => {
+      const fin = t0 + 30 * 60_000;
+      const durante = simulate(fin, ev).meter!.genFuelL!;
+      const despues = simulate(fin + 2 * 60 * 60_000, ev).meter!.genFuelL!;
+      expect(durante).toBeLessThan(600);
+      expect(despues).toBeLessThan(durante); // la verificación y el enfriamiento también gastan
+      expect(simulate(at(1, 0, 4), ev).meter!.genFuelL).toBe(600);
+    });
+
+    it('el UPS se muestra en kVA sobre su potencia nominal', () => {
+      const sinPlanta = { ...ev, events: [corte, newEvent('falla_generador', t0, 30)] };
+      const m = simulate(t0 + 5 * 60_000, sinPlanta).meter!;
+      expect(m.upsKva!).toBeCloseTo(m.upsKw! / 0.9);
+      expect(m.upsLoadPct!).toBeCloseTo((100 * m.upsKva!) / 3);
+    });
+
+    it('la gente forzada por el operador entra y sale poco a poco', () => {
+      const z = ZONES.find((x) => x.id === 'Z02')!;
+      const occ = { Z02: { people: z.occupants * 2, since: t0, until: t0 + 60 * 60_000, user: 'op' } };
+      const o = { ...opts, demoIncidents: false, occupancy: occ };
+      const base = simulate(t0, { ...opts, demoIncidents: false }).zones.Z02.occupants;
+      const a5 = simulate(t0 + 5 * 60_000, o).zones.Z02.occupants;
+      expect(a5).toBeGreaterThan(base);
+      expect(a5).toBeLessThan(z.occupants * 2);
+      expect(simulate(t0 + 40 * 60_000, o).zones.Z02.occupants).toBe(z.occupants * 2);
+      const salida = simulate(t0 + 65 * 60_000, o).zones.Z02.occupants;
+      expect(salida).toBeLessThan(z.occupants * 2);
+      expect(salida).toBeGreaterThan(base);
+    });
+
+    it('el fuego crece con t² hasta 150 kW', () => {
+      const f = { ...opts, demoIncidents: false, events: [newEvent('incendio', t0, 30, { zone: 'Z02' })] };
+      const t30s = simulate(t0 + 30_000, f).zones.Z02.temp;
+      const t5m = simulate(t0 + 5 * 60_000, f).zones.Z02.temp;
+      expect(t5m - t30s).toBeGreaterThan(1);
+    });
   });
 });

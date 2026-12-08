@@ -23,13 +23,14 @@ const CRITICAS = /*@CRITICAS@*/["Z06"]/*@FIN@*/;
 const SIN_PERSONAS = /*@SIN_PERSONAS@*/["Z06"]/*@FIN@*/;
 const UNIDADES = /*@UNIDADES@*/["VRF-PB", "VRF-P1", "VRF-P2", "VRF-P3", "VRF-P4", "VRF-SRV", "PTAC-PB", "PTAC-P1", "PTAC-P2", "PTAC-P3", "PTAC-P4"]/*@FIN@*/;
 const UNIDADES_CRITICAS = /*@UNIDADES_CRITICAS@*/["VRF-SRV"]/*@FIN@*/;
+const [FECHA_SIM_MIN, FECHA_SIM_MAX] = /*@FECHAS_SIM@*/["2011-01-01", "2027-12-31"]/*@FIN@*/;
 const LIMITE_KW = /*@LIMITE_KW@*/[22, 297]/*@FIN@*/;
 const zonaValida = (z) => ZONAS.includes(z);
 if (b.tipo === "override") {
     if (!zonaValida(b.zona) || CRITICAS.includes(b.zona)) {
         return [null, null, responder(400, { ok: false, mensaje: `Zona ${b.zona} no admite control manual` })];
     }
-    const campos = ["setpoint_c", "hvac_enable", "luces_nivel", "equipos_nivel"].filter((k) => b[k] !== undefined);
+    const campos = ["setpoint_c", "hvac_enable", "luces_nivel"].filter((k) => b[k] !== undefined);   // los enchufes no se regulan
     if (!campos.length) return [null, null, responder(400, { ok: false, mensaje: "Sin cambios" })];
     const out = { zona: b.zona, duracion_min: b.duracion_min || 60, usuario: b.usuario || "" };
     for (const k of campos) out[k] = b[k];
@@ -75,7 +76,7 @@ if (b.tipo === "ocupacion") {
 }
 if (b.tipo === "evento") {
     // simulación de fallas y accidentes en el gemelo digital (ems/eventos.py)
-    const tipos = ["incendio", "corte_energia", "falla_generador", "falla_vrf", "falla_terminal", "puerta_abierta", "sensor",
+    const tipos = ["incendio", "corte_energia", "falla_generador", "falla_vrf", "falla_terminal", "sensor",
         "ola_calor", "sobreocupacion", "pico_carga"];
     if (b.accion === "detener") {
         return [{ topic: `${base}/sim/control`, payload: { accion: "evento", operacion: "detener", id: String(b.id || "*") } },
@@ -99,6 +100,8 @@ if (b.tipo === "reloj" || b.tipo === "dia") {
     if (b.fecha !== undefined) {
         const f = String(b.fecha);
         if (f !== "hoy" && !/^\d{4}-\d{2}-\d{2}$/.test(f)) return [null, null, responder(400, { ok: false, mensaje: "Fecha inválida (AAAA-MM-DD u hoy)" })];
+        // sólo se simulan fechas de 2011 a finales de 2027 (config/edificio.yaml → fecha_sim_min/fecha_sim_max)
+        if (f !== "hoy" && (f < FECHA_SIM_MIN || f > FECHA_SIM_MAX)) return [null, null, responder(400, { ok: false, mensaje: `Fecha fuera de rango (${FECHA_SIM_MIN} a ${FECHA_SIM_MAX})` })];
         p.fecha = f;
     }
     if (b.hora !== undefined) {

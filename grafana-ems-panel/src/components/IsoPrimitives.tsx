@@ -263,6 +263,35 @@ export const SceneDefs: React.FC<{
           <stop offset="100%" stopColor="#000" stopOpacity={0} />
         </linearGradient>
       ))}
+      {/* luz natural que entra por las ventanas: del muro con vidrio hacia el interior */}
+      {(
+        [
+          ['n', 0, 1, 0, 0],
+          ['s', 0, 0, 0, 1],
+          ['e', 1, 0, 0, 0],
+          ['w', 0, 0, 1, 0],
+        ] as const
+      ).map(([k, x1, y1, x2, y2]) => (
+        <linearGradient key={`d${k}`} id={`${id}-day-${k}`} x1={x1} y1={y1} x2={x2} y2={y2}>
+          <stop
+            offset="0%"
+            stopColor={night ? '#9fb4d0' : '#fff8e8'}
+            stopOpacity={night ? 0.04 : M.dark ? 0.16 : 0.42}
+          />
+          <stop offset="100%" stopColor={night ? '#9fb4d0' : '#fff8e8'} stopOpacity={0} />
+        </linearGradient>
+      ))}
+      {/* sombra ambiental vertical de cada paño (más claro arriba, más oscuro al pie) */}
+      <linearGradient id={`${id}-faceShade`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#fff" stopOpacity={M.dark ? 0.05 : 0.12} />
+        <stop offset="55%" stopColor="#000" stopOpacity={0} />
+        <stop offset="100%" stopColor="#000" stopOpacity={M.dark ? 0.22 : 0.12} />
+      </linearGradient>
+      {/* brillo suave de superficies (cubiertas de mesa, pantallas) */}
+      <linearGradient id={`${id}-sheen`} x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stopColor="#fff" stopOpacity={M.dark ? 0.18 : 0.35} />
+        <stop offset="60%" stopColor="#fff" stopOpacity={0} />
+      </linearGradient>
       {/* sombra de contacto de muebles y equipos */}
       <radialGradient id={`${id}-contact`}>
         <stop offset="40%" stopColor="#000" stopOpacity={M.aoOpacity * 1.3} />

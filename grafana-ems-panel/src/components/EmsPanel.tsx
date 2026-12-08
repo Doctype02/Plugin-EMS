@@ -1,12 +1,13 @@
-import React, { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import { css, cx } from '@emotion/css';
-import { Button, IconButton, Tab, TabsBar, useStyles2, useTheme2 } from '@grafana/ui';
+import { Button, IconButton, useStyles2, useTheme2 } from '@grafana/ui';
 import { config } from '@grafana/runtime';
 import { EmsOptions } from 'types';
 import { BUILDING, FLOORS, LIMIT_KW, VRF_UNITS, VrfUnit, ZONES, ZONE_BY_ID, Zone } from 'building/model';
 import { Azimuth, IsoConfig } from 'building/iso';
-import { SimOptions, instant, simulate, simulateHistory } from 'building/simulator';
+import { SimOptions, instant, simulate, simulateHistory, simulateIncidents } from 'building/simulator';
+import { Acknowledgement, Incident, ackFor, loadAcks, logIncidents, saveAcks } from 'building/incidents';
 import {
   EmsParams,
   History,
@@ -38,7 +39,7 @@ import {
   validateCommand,
 } from 'building/control';
 import { MAX_POWER_DENSITY, ViewMode, legendFor } from 'building/views';
-import { AlarmList, alarmKey } from './AlarmList';
+import { AlarmList } from './AlarmList';
 import { Building3D, useReducedMotion } from './Building3D';
 import { BuildingControl } from './BuildingControl';
 import { ZoneControl } from './ZoneControl';
@@ -55,6 +56,7 @@ import { TimeBar } from './TimeBar';
 import { SimulatePanel } from './SimulatePanel';
 import { EmergencyBanner, emergencyMessage } from './EmergencyBanner';
 import { HelpOverlay } from './HelpOverlay';
+import { SideTabs, panelId, tabId } from './SideTabs';
 import { VrfTooltip } from './VrfTooltip';
 import { OverviewPanel } from './OverviewPanel';
 import { SceneCompass } from './SceneCompass';
@@ -73,6 +75,8 @@ import {
   togglePlay,
 } from 'building/clock';
 import { SimEvent } from 'building/events';
+import { DemoState, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
+import { DEMO_CHANNEL } from './SimSyncBar';
 import { eventsFromSelections, mergeEvents, mergeOccupancy, occupancyFromSelections } from 'building/selections';
 import { useStatusColors } from './useStatusColors';
 import { useElementSize } from './useElementSize';
@@ -132,6 +136,7 @@ function useSimClock(demo: boolean, initialSpeed: number) {
     setSpeed: (v: number) => setClock((c) => setSpeed(c, v, Date.now())),
     togglePlay: () => setClock((c) => togglePlay(c, Date.now())),
     goLive: () => setClock(goLive(Date.now())),
+    replace: (c: ClockState) => setClock(c),
   };
 }
 
@@ -446,6 +451,94 @@ export const EmsPanel: React.FC<Props> = (props) => {
     [params, overrides, events, demoIncidents, occupancy, pvMode, controller, units, sensors]
   );
   const { snapshot, history, now } = useSnapshot(props, sim, simClock.now, simClock.real);
+  // la demostración se guarda en el servidor (ems-demo), que escribe los mismos datos en InfluxDB
+  const syncUrl = options.demoMode && options.syncDemo !== false ? demoUrl(options.controlUrl) : undefined;
+  const [syncState, setSyncState] = useState<'cargando' | 'ok' | 'error' | 'off'>(syncUrl ? 'cargando' : 'off');
+  const syncLoaded = useRef(false);
+  const syncSkip = useRef(false);
+  const syncLast = useRef(0);
+  // mientras se guarda un cambio del operador no se aplica lo que se lee del servidor (traería el estado anterior)
+  const syncBusyUntil = useRef(0);
+  const applyRemote = useRef<(s: DemoState) => void>(() => undefined);
+  const applyRemoteNow = (s: DemoState) => {
+    syncSkip.current = true;
+    syncLast.current = s.updatedAt;
+    simClock.replace(s.clock);
+    setParams((p) => ({ ...p, limitKw: s.opts.limitKw ?? p.limitKw, spOccupied: s.opts.spOccupied ?? p.spOccupied }));
+    setOverrides(s.opts.overrides ?? {});
+    setEvents(s.opts.events ?? []);
+    setOccupancy(s.opts.occupancy ?? {});
+    setUnits(s.opts.units ?? {});
+    setSensors(s.opts.sensors ?? {});
+    setDemoIncidents(s.opts.demoIncidents ?? false);
+  };
+  useEffect(() => {
+    applyRemote.current = applyRemoteNow;
+  });
+  useEffect(() => {
+    if (!syncUrl) {
+      return;
+    }
+    let alive = true;
+    const pull = (first: boolean) =>
+      fetchDemo(syncUrl)
+        .then((s) => {
+          if (!alive) {
+            return;
+          }
+          if (s && s.updatedAt > syncLast.current && wallNow() > syncBusyUntil.current) {
+            applyRemote.current(s);
+          }
+          syncLoaded.current = true;
+          setSyncState('ok');
+        })
+        .catch(() => {
+          if (alive) {
+            syncLoaded.current = syncLoaded.current || !first;
+            setSyncState('error');
+          }
+        });
+    void pull(true);
+    // otros navegadores pueden cambiar la simulación: se recoge cada 15 s
+    const timer = setInterval(() => void pull(false), 15_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [syncUrl]);
+  const clockState = simClock.clock;
+  useEffect(() => {
+    if (!syncUrl || !syncLoaded.current) {
+      return;
+    }
+    if (syncSkip.current) {
+      syncSkip.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      const st = { clock: clockState, opts: sim, user: config?.bootData?.user?.login };
+      syncBusyUntil.current = wallNow() + 15_000;
+      pushDemo(syncUrl, st, 15_000)
+        .then((at) => {
+          syncLast.current = Math.max(syncLast.current, at);
+          syncBusyUntil.current = wallNow() + 1000;
+          setSyncState('ok');
+          // aviso inmediato a Tiempo real, Zonas y Alarmas abiertos en otras pestañas
+          try {
+            const ch = new BroadcastChannel(DEMO_CHANNEL);
+            ch.postMessage(demoToJson({ ...st, updatedAt: at }));
+            ch.close();
+          } catch {
+            /* sin BroadcastChannel: lo recogen por sondeo */
+          }
+        })
+        .catch(() => {
+          syncBusyUntil.current = 0;
+          setSyncState('error');
+        });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [syncUrl, clockState, sim]);
   // en vivo, lo que está simulado lo guarda el gemelo: el panel lo recupera de los datos (al recargar o desde otro
   // navegador) y conserva lo recién enviado hasta que el gemelo lo confirme en su siguiente paso
   const twinAt = options.demoMode ? undefined : snapshot.simulationAt;
@@ -539,9 +632,23 @@ export const EmsPanel: React.FC<Props> = (props) => {
   const [unitHover, setUnitHover] = useState<{ id: string; x: number; y: number; w: number; h: number }>();
   const [statusFilter, setStatusFilter] = useState<Status>();
   const [sideTab, setSideTab] = useState<'overview' | 'alarms' | 'control' | 'controllers' | 'simulate'>('overview');
+  const sideId = `ems-side${useId().replace(/:/g, '')}`;
   const [help, setHelp] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  const [acknowledged, setAcknowledged] = useState<Set<string>>(() => new Set());
+  // reconocimientos de incidencias (se guardan en el navegador)
+  const [acks, setAcks] = useState<Acknowledgement[]>(() => loadAcks());
+  const acknowledge = useCallback(
+    (list: Incident[], note?: string) =>
+      setAcks((prev) => {
+        const fresh = list
+          .filter((i) => !ackFor(i, prev))
+          .map((i) => ({ key: i.key, start: i.start, at: now, user, note }));
+        const next = [...prev, ...fresh];
+        saveAcks(next);
+        return next;
+      }),
+    [now, user]
+  );
 
   const [last, setLast] = useState({ v: options.defaultView, a: options.azimuth, e: options.exploded });
   if (last.v !== options.defaultView || last.a !== options.azimuth || last.e !== options.exploded) {
@@ -604,11 +711,34 @@ export const EmsPanel: React.FC<Props> = (props) => {
     () => buildKpis(snapshot, statuses, viewMode, params.limitKw),
     [snapshot, statuses, viewMode, params.limitKw]
   );
-  const unacknowledged = useMemo(
-    () =>
-      new Set(snapshot.alarms.filter((a) => a.level === 'crit' && !acknowledged.has(alarmKey(a))).map((a) => a.zone)),
-    [snapshot.alarms, acknowledged]
-  );
+  // histórico de incidencias del día: se calcula después de pintar (la primera vez rehace el día entero, ≈ 0,5 s;
+  // luego sólo añade la muestra nueva)
+  const [incidents, setIncidents] = useState<Incident[]>();
+  const alarmLog = snapshot.alarmLog;
+  const alarmsNow = snapshot.alarms;
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setIncidents(
+        options.demoMode ? simulateIncidents(now, sim, alarmsNow) : logIncidents(alarmLog ?? alarmsNow, alarmsNow)
+      );
+    }, 0);
+    return () => clearTimeout(id);
+  }, [options.demoMode, now, sim, alarmsNow, alarmLog]);
+  const unacknowledged = useMemo(() => {
+    const crit = snapshot.alarms.filter((a) => a.level === 'crit');
+    if (!incidents) {
+      return new Set(crit.map((a) => a.zone));
+    }
+    const open = new Map(incidents.filter((i) => i.active).map((i) => [i.key, i]));
+    return new Set(
+      crit
+        .filter((a) => {
+          const inc = open.get(`${a.zone}:${a.code}`);
+          return !inc || !ackFor(inc, acks);
+        })
+        .map((a) => a.zone)
+    );
+  }, [snapshot.alarms, incidents, acks]);
 
   const iso: IsoConfig = useMemo(
     () => ({ azimuth, layout: exploded ? 'exploded' : 'stacked', scale: 10 }),
@@ -808,103 +938,129 @@ export const EmsPanel: React.FC<Props> = (props) => {
     />
   ) : (
     <div className={styles.sideContent}>
-      <TabsBar className={cx(styles.sideTabs, sidebarWidth < 380 && styles.sideTabsNarrow)}>
-        <Tab label="Resumen" active={sideTab === 'overview'} onChangeTab={() => setSideTab('overview')} />
-        <Tab
-          label="Alarmas"
-          active={sideTab === 'alarms'}
-          counter={snapshot.alarms.length || null}
-          onChangeTab={() => setSideTab('alarms')}
-        />
-        <Tab
-          label="Control"
-          active={sideTab === 'control'}
-          counter={manual.size || null}
-          onChangeTab={() => setSideTab('control')}
-        />
-        <Tab
-          label="Controladores"
-          active={sideTab === 'controllers'}
-          counter={nControllers || null}
-          onChangeTab={() => setSideTab('controllers')}
-        />
-        <Tab
-          label="Simular"
-          active={sideTab === 'simulate'}
-          counter={activeEventCount || null}
-          onChangeTab={() => setSideTab('simulate')}
-        />
-      </TabsBar>
-      {sideTab === 'overview' ? (
-        <OverviewPanel
-          snapshot={snapshot}
-          statuses={statuses}
-          statusColors={statusColors}
-          limitKw={params.limitKw}
-          dayCurve={dayCurve}
-          paidCurve={pvVisible ? paidCurve : undefined}
-          pvCurve={pvVisible ? pvCurve : undefined}
-          lineCurves={lineCurves}
-          now={shownNow}
-          onSelectZone={selectZone}
-          meter={<MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />}
-        />
-      ) : sideTab === 'simulate' ? (
-        <SimulatePanel
-          now={now}
-          snapshot={snapshot}
-          sim={sim}
-          events={shownEvents}
-          demoIncidents={demoIncidents}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onDemoIncidents={setDemoIncidents}
-        />
-      ) : sideTab === 'controllers' ? (
-        <ControllersPanel
-          snapshot={snapshot}
-          now={now}
-          units={activeUnits}
-          sensors={activeSensors}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          busy={busy}
-          feedback={feedback}
-          onDismissFeedback={() => setFeedback(undefined)}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onSelectZone={selectZone}
-        />
-      ) : sideTab === 'control' ? (
-        <BuildingControl
-          params={params}
-          overrides={activeOverrides}
-          occupancy={activeOccupancy}
-          log={log}
-          snapshot={snapshot}
-          now={now}
-          canControl={permission.canControl}
-          reason={permission.reason}
-          busy={busy}
-          feedback={feedback}
-          onDismissFeedback={() => setFeedback(undefined)}
-          live={!options.demoMode}
-          onCommand={runCommands}
-          onSelectZone={selectZone}
-        />
-      ) : sideTab === 'alarms' ? (
-        <AlarmList
-          alarms={snapshot.alarms}
-          acknowledged={acknowledged}
-          onSelectZone={selectZone}
-          onAcknowledge={(k) => setAcknowledged((s) => new Set(s).add(k))}
-          onAcknowledgeAll={() => setAcknowledged(new Set(snapshot.alarms.map(alarmKey)))}
-        />
-      ) : (
-        <MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />
-      )}
+      <SideTabs
+        idPrefix={sideId}
+        width={docked ? sidebarWidth - 26 : Math.min(380, canvasWidth - 16) - 66}
+        active={sideTab}
+        onChange={setSideTab}
+        onClose={docked ? undefined : () => setOverlayOpen(false)}
+        items={[
+          { key: 'overview', label: 'Resumen', icon: 'apps' },
+          {
+            key: 'alarms',
+            label: 'Alarmas',
+            icon: 'bell',
+            count: snapshot.alarms.length,
+            countLabel: `${snapshot.alarms.length} alarmas activas`,
+            tone: snapshot.alarms.some((a) => a.level === 'crit')
+              ? 'error'
+              : snapshot.alarms.some((a) => a.level === 'warn')
+                ? 'warning'
+                : 'neutral',
+          },
+          {
+            key: 'control',
+            label: 'Control',
+            icon: 'sliders-v-alt',
+            count: manual.size,
+            countLabel: `${manual.size} zonas en manual`,
+          },
+          {
+            key: 'controllers',
+            label: 'Controladores',
+            icon: 'cog',
+            count: nControllers,
+            countLabel: `${nControllers} controladores ajustados`,
+          },
+          {
+            key: 'simulate',
+            label: 'Simular',
+            icon: 'flask',
+            count: activeEventCount,
+            countLabel: `${activeEventCount} simulaciones en curso`,
+            tone: activeEventCount ? 'warning' : 'neutral',
+          },
+        ]}
+      />
+      <div
+        role="tabpanel"
+        id={panelId(sideId, sideTab)}
+        aria-labelledby={tabId(sideId, sideTab)}
+        className={styles.sidePanel}
+      >
+        {sideTab === 'overview' ? (
+          <OverviewPanel
+            snapshot={snapshot}
+            statuses={statuses}
+            statusColors={statusColors}
+            limitKw={params.limitKw}
+            dayCurve={dayCurve}
+            paidCurve={pvVisible ? paidCurve : undefined}
+            pvCurve={pvVisible ? pvCurve : undefined}
+            lineCurves={lineCurves}
+            now={shownNow}
+            onSelectZone={selectZone}
+            meter={<MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />}
+          />
+        ) : sideTab === 'simulate' ? (
+          <SimulatePanel
+            now={now}
+            snapshot={snapshot}
+            sim={sim}
+            events={shownEvents}
+            demoIncidents={demoIncidents}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onDemoIncidents={setDemoIncidents}
+          />
+        ) : sideTab === 'controllers' ? (
+          <ControllersPanel
+            snapshot={snapshot}
+            now={now}
+            units={activeUnits}
+            sensors={activeSensors}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            busy={busy}
+            feedback={feedback}
+            onDismissFeedback={() => setFeedback(undefined)}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onSelectZone={selectZone}
+          />
+        ) : sideTab === 'control' ? (
+          <BuildingControl
+            params={params}
+            overrides={activeOverrides}
+            occupancy={activeOccupancy}
+            log={log}
+            snapshot={snapshot}
+            now={now}
+            canControl={permission.canControl}
+            reason={permission.reason}
+            busy={busy}
+            feedback={feedback}
+            onDismissFeedback={() => setFeedback(undefined)}
+            live={!options.demoMode}
+            onCommand={runCommands}
+            onSelectZone={selectZone}
+          />
+        ) : sideTab === 'alarms' ? (
+          <AlarmList
+            incidents={incidents}
+            acks={acks}
+            now={now}
+            live={!options.demoMode}
+            onSelectZone={selectZone}
+            onAcknowledge={(inc, note) => acknowledge([inc], note)}
+            onAcknowledgeAll={(list) => acknowledge(list)}
+          />
+        ) : (
+          <MeterCard meter={snapshot.meter} ems={snapshot.ems} limitKw={params.limitKw} history={history} />
+        )}
+      </div>
     </div>
   );
 
@@ -928,6 +1084,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
           title={BUILDING.name}
           subtitle={`${ZONES.length} zonas · ${FLOORS.length} plantas${pvVisible ? ' · FV' : ''}${options.demoMode && controller === 'baseline' ? ' · línea base E+' : ''}${options.showTimeBar === false ? ` · ${timeLabel}` : ''}${dr ? ' · DR activo' : ''}${manual.size ? ` · ${manual.size} en manual` : ''}`}
           demoMode={options.demoMode}
+          syncState={syncState}
           kpis={kpis}
           showKpis={panelWidth >= 480 && panelHeight >= 340}
           compact={panelWidth < 1200}
@@ -1136,16 +1293,7 @@ export const EmsPanel: React.FC<Props> = (props) => {
                 />
               )}
             </div>
-            {!docked && (selected || overlayOpen) && (
-              <aside className={styles.overlay}>
-                {!selected && (
-                  <div className={styles.overlayClose}>
-                    <IconButton name="times" tooltip="Cerrar" onClick={() => setOverlayOpen(false)} />
-                  </div>
-                )}
-                {sidebar}
-              </aside>
-            )}
+            {!docked && (selected || overlayOpen) && <aside className={styles.overlay}>{sidebar}</aside>}
             {unitHover && (
               <VrfTooltip
                 unit={VRF_UNITS.find((u) => u.id === unitHover.id)!}
@@ -1305,42 +1453,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
     box-shadow: ${theme.shadows.z3};
     z-index: 3;
   `,
-  overlayClose: css`
-    position: absolute;
-    top: ${theme.spacing(1)};
-    right: ${theme.spacing(1)};
-  `,
   sideContent: css`
     display: flex;
     flex-direction: column;
     gap: ${theme.spacing(1)};
   `,
-  sideTabs: css`
-    margin: ${theme.spacing(-0.5, -1.5, 0)};
-    padding: ${theme.spacing(0, 1)};
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-    & [role='tablist'] {
-      flex-wrap: nowrap;
-    }
-    & [role='tablist'] {
-      gap: ${theme.spacing(0.5)};
-    }
-    & [role='tablist'] > div {
-      margin: 0;
-      padding: 0;
-    }
-    & [role='tab'] {
-      padding: ${theme.spacing(0, 0.75)};
-      font-size: ${theme.typography.bodySmall.fontSize};
-      white-space: nowrap;
-    }
-  `,
-  sideTabsNarrow: css`
-    & [role='tab'] {
-      padding: ${theme.spacing(0, 0.5)};
-      font-size: 11.5px;
-    }
+  sidePanel: css`
+    display: flex;
+    flex-direction: column;
+    gap: ${theme.spacing(1)};
+    min-width: 0;
   `,
 });

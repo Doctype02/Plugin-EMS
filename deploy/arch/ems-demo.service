@@ -1,0 +1,24 @@
+# /etc/systemd/system/ems-demo.service
+# Simulación de demostración del panel 3D en el servidor: mismo simulador que el panel, con el estado que elige
+# el operador (reloj, velocidad, eventos, controles). Escribe los datos en InfluxDB (escenario live) para
+# «Tiempo real» y los demás dashboards. Sustituye a ems-simulador como fuente de los datos en vivo.
+[Unit]
+Description=EMS — simulación de demostración (motor del panel 3D) → InfluxDB
+After=network-online.target influxdb.service
+Wants=influxdb.service
+
+[Service]
+Type=simple
+User=ems
+Group=ems
+EnvironmentFile=/etc/ems/ems.env
+StateDirectory=ems
+Environment=EMS_DEMO_ESTADO=/var/lib/ems/demo.json
+# EMS_DEMO_HOST=0.0.0.0 en /etc/ems/ems.env si el panel llega por http://host:1881 (red local); con HTTPS
+# queda en 127.0.0.1 y Caddy lo publica en /ems/demo con sesión de Grafana
+ExecStart=/usr/bin/node /opt/Plugin-EMS/grafana-ems-panel/dist-server/server/demo-engine.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

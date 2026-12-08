@@ -19,7 +19,6 @@ export type EventKind =
   | 'falla_generador'
   | 'falla_vrf'
   | 'falla_terminal'
-  | 'puerta_abierta'
   | 'sensor'
   | 'ola_calor'
   | 'sobreocupacion'
@@ -96,16 +95,6 @@ export const EVENTS: Record<EventKind, EventDef> = {
     target: 'zona',
     description: 'El terminal VRF de una zona deja de enfriar.',
     defaultMinutes: 120,
-  },
-  puerta_abierta: {
-    label: 'Puerta o ventana abierta',
-    glyph: 'door',
-    level: 'warn',
-    target: 'zona',
-    description: 'Entra aire exterior caliente y húmedo: sube la carga del VRF y la temperatura.',
-    defaultMinutes: 60,
-    intensity: { label: 'Apertura', min: 10, max: 100, step: 10, value: 50, unit: '%' },
-    zones: noCritica,
   },
   sensor: {
     label: 'Falla de sensor',

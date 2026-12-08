@@ -6,7 +6,7 @@
  * proyecto (ocupación, iluminación y equipos por horario; terminales VRF con COP estacional) y
  * reproduce de forma simplificada la lógica del EMS en Python (ems/control.py, clase ReglasDR):
  * setpoints por ocupación, pre-enfriamiento, terminal VRF modulante con histéresis, luz natural,
- * corte de standby y limitador de demanda. Inyecta un incidente diario para que se vean las alarmas.
+ * apagado de luces en zonas vacías y limitador de demanda (los enchufes no se regulan). Inyecta un incidente diario para que se vean las alarmas.
  * Con `controller: 'baseline'` reproduce la operación del modelo E+ (setpoint de horario 24 h, luces por
  * horario, sin limitador). Incluye las cargas fijas (ascensor, extractores) y, con `pv`, la fotovoltaica
  * de la azotea (la demanda de 15 min es la importación neta, como en ems/edificio.py).
@@ -34,6 +34,7 @@ import {
   totalConductance,
 } from './model';
 import { EVENTS, EventKind, SimEvent, activeEvents, affectsZone } from './events';
+import { Incident, dayIncidents } from './incidents';
 import {
   EmsAlarm,
   EmsState,
@@ -60,6 +61,64 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 const TZ_OFFSET = -5 * HOUR; // America/Panama (sin horario de verano)
 const FIRE_KW = 150;
+/** Crecimiento t² del fuego (NFPA 72/92, «rápido»: α = 0,01172 kW/s²) hasta los 150 kW, igual que ems/eventos.py. */
+const FIRE_ALPHA = 0.01172;
+const fireKw = (ms: number) => Math.min(FIRE_KW, FIRE_ALPHA * Math.max(0, ms / 1000) ** 2);
+
+/**
+ * Fin efectivo de un corte para el edificio: al volver la red la transferencia automática la verifica
+ * `retransferDelayMin` (NFPA 110: ≥ 5 min) y la planta sigue con la carga hasta retransferir. Sin planta
+ * disponible las cargas vuelven al instante (a la red), aunque por plantas.
+ */
+function effEnd(e: SimEvent, events: SimEvent[] | undefined): number {
+  if (e.kind !== 'corte_energia' || !BACKUP.enabled) {
+    return e.end;
+  }
+  const genFault = (events ?? []).some((g) => g.kind === 'falla_generador' && g.start <= e.end && g.end >= e.end);
+  return genFault ? e.end : e.end + (BACKUP.retransferDelayMin ?? 0) * MIN;
+}
+
+/** Eventos activos para la física del edificio (el corte sigue «activo» mientras la planta lleva la carga). */
+function simActive(events: SimEvent[] | undefined, t: number): SimEvent[] {
+  return (events ?? []).filter((e) => e.start <= t && t < effEnd(e, events));
+}
+
+/** Último instante en que el edificio volvió a la red tras un corte (retransferencia), si lo hubo. */
+function lastReturn(events: SimEvent[] | undefined, t: number): number | undefined {
+  let at: number | undefined;
+  for (const e of events ?? []) {
+    const x = e.kind === 'corte_energia' ? effEnd(e, events) : undefined;
+    if (x !== undefined && x <= t && (at === undefined || x > at)) {
+      at = x;
+    }
+  }
+  return at;
+}
+
+/** Rampas de subida y bajada (min) de los efectos de cada evento (mismos valores que ems/eventos.py). */
+const EFFECT_RAMPS: Partial<Record<EventKind, [number, number]>> = {
+  ola_calor: [60, 60],
+  sobreocupacion: [15, 15],
+  pico_carga: [10, 5],
+};
+
+/** Fracción del efecto de un evento en t: sube en rampa al empezar y se desvanece al terminar. */
+function effectFactor(e: SimEvent, t: number): number {
+  const [up, down] = EFFECT_RAMPS[e.kind] ?? [0, 0];
+  const at = (x: number) => (up > 0 ? Math.min(1, Math.max(0, (x - e.start) / (up * MIN))) : x >= e.start ? 1 : 0);
+  if (t < e.start) {
+    return 0;
+  }
+  if (t < e.end) {
+    return at(t);
+  }
+  return down > 0 ? at(e.end) * Math.max(0, 1 - (t - e.end) / (down * MIN)) : 0;
+}
+
+/** Eventos de un tipo que todavía tienen efecto en t (activos o desvaneciéndose). */
+function fading(events: SimEvent[] | undefined, kind: EventKind, t: number): SimEvent[] {
+  return (events ?? []).filter((e) => e.kind === kind && effectFactor(e, t) > 0);
+}
 
 /** Control que simula el gemelo: EMS por reglas con limitador (por defecto) o la línea base del modelo E+. */
 export type SimController = 'reglas_dr' | 'baseline';
@@ -114,20 +173,44 @@ const forceOf = (s: SensorOverride): SensorForce => {
   return f;
 };
 
+/** La gente forzada por el operador entra y sale poco a poco: toda la capacidad de la zona en este tiempo. */
+const OCC_RAMP = (EMS_RULES.occupancyRampMin ?? 0) * MIN;
+
+/** Ajuste de ocupación vigente o que todavía se está deshaciendo (la gente sale durante `OCC_RAMP`). */
 function activeOcc(key: string, t: number, opts: SimOptions): OccupancyOverride | undefined {
   const o = opts.occupancy?.[key];
-  return o && t >= o.since && t < o.until ? o : undefined;
+  return o && t >= o.since && t < o.until + OCC_RAMP ? o : undefined;
+}
+
+/**
+ * Personas que llegan a cambiar desde el horario hacia el valor forzado: como mucho la capacidad de la zona
+ * cada `OCC_RAMP` (mismo límite que ems/edificio.py); al vencer el ajuste vuelven al horario igual de despacio.
+ */
+function occupancyRamp(z: Zone, o: OccupancyOverride, sched: number, target: number, t: number): number {
+  if (OCC_RAMP <= 0) {
+    return t < o.until ? target : sched;
+  }
+  const cap = Math.max(z.occupants, 1);
+  const up = (cap * (Math.min(t, o.until) - o.since)) / OCC_RAMP;
+  const diff = Math.max(-up, Math.min(up, target - sched));
+  const down = t < o.until ? 0 : (cap * (t - o.until)) / OCC_RAMP;
+  const left = Math.max(0, Math.abs(diff) - down) * Math.sign(diff);
+  return Math.round(sched + left);
 }
 
 /** Personas en la zona según el horario, con el ajuste del operador (zona fija > % del edificio). */
 function plannedOccupants(z: Zone, t: number, c: Clock, opts: SimOptions): number {
+  const noise = 1 + EMS_RULES.noise * (hash(z.id, Math.floor(t / (5 * MIN))) - 0.5);
+  const sched = occupancyFraction(z, c) * z.occupants * noise;
   const fixed = activeOcc(z.id, t, opts);
   if (fixed?.people !== undefined && z.occupants > 0) {
-    return fixed.people;
+    return occupancyRamp(z, fixed, sched, fixed.people, t);
   }
-  const noise = 1 + EMS_RULES.noise * (hash(z.id, Math.floor(t / (5 * MIN))) - 0.5);
-  const pct = activeOcc('*', t, opts)?.pct ?? 100;
-  return Math.round(occupancyFraction(z, c) * z.occupants * noise * (pct / 100));
+  const all = activeOcc('*', t, opts);
+  if (all?.pct !== undefined) {
+    return occupancyRamp(z, all, sched, (sched * all.pct) / 100, t);
+  }
+  return Math.round(sched);
 }
 
 export function activeOverride(zone: Zone, t: number, opts: SimOptions): ZoneOverride | undefined {
@@ -225,9 +308,8 @@ function occupancyFraction(z: Zone, c: Clock): number {
 
 export function weather(t: number, events?: SimEvent[]) {
   const w = baseWeather(t);
-  const calor = activeEvents(events, t)
-    .filter((e) => e.kind === 'ola_calor')
-    .reduce((a, e) => a + (e.intensity ?? 4), 0);
+  // la ola de calor sube y baja en ~1 h (inercia del aire exterior), no de golpe
+  const calor = fading(events, 'ola_calor', t).reduce((a, e) => a + (e.intensity ?? 4) * effectFactor(e, t), 0);
   return calor ? { tExt: w.tExt + calor, irr: w.irr * 1.08, rh: Math.max(50, w.rh - 2 * calor) } : w;
 }
 
@@ -287,7 +369,6 @@ interface ZoneEvents {
   afterBackup: boolean;
   /** El UPS se agotó: las cargas críticas también se apagan. */
   upsDepleted: boolean;
-  doorFlow: number;
   extraKw: number;
   overcrowd: number;
   sensor: boolean;
@@ -323,7 +404,7 @@ function lastTransfer(events: SimEvent[] | undefined, t: number): number | undef
     if (e.kind !== 'corte_energia') {
       continue;
     }
-    for (const x of [e.start, e.end]) {
+    for (const x of [e.start, effEnd(e, events)]) {
       if (x <= t && t - x < TRANSFER_WINDOW && (at === undefined || x > at)) {
         at = x;
       }
@@ -343,7 +424,7 @@ const PTAC_SYSTEMS = new Set(HVAC_SYSTEMS.filter((u) => u.kind === 'ptac').map((
 const isPtac = (z: Zone) => PTAC_SYSTEMS.has(z.system);
 
 function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
-  const act = activeEvents(events, t);
+  const act = simActive(events, t);
   const mine = act.filter((e) => affectsZone(e, z.id));
   const fireAnywhere = act.find((e) => e.kind === 'incendio');
   const outage = act.find((e) => e.kind === 'corte_energia');
@@ -371,18 +452,20 @@ function zoneEvents(z: Zone, t: number, events?: SimEvent[]): ZoneEvents {
     transferAt,
     afterBackup:
       transferAt !== undefined &&
-      (events ?? []).some((e) => e.kind === 'corte_energia' && e.end === transferAt) &&
+      (events ?? []).some((e) => e.kind === 'corte_energia' && effEnd(e, events) === transferAt) &&
       !(events ?? []).some((e) => e.kind === 'falla_generador' && e.start < transferAt && e.end >= transferAt),
     recoverSince:
       restartAt !== undefined && !waiting && !outageCutsCooling && t < restartAt + 5 * RECOVERY_MIN * MIN
         ? restartAt
         : undefined,
     upsDepleted,
-    doorFlow: mine
-      .filter((e) => e.kind === 'puerta_abierta')
-      .reduce((a, e) => a + 0.6 * ((e.intensity ?? 50) / 100), 0),
-    extraKw: mine.filter((e) => e.kind === 'pico_carga').reduce((a, e) => a + (e.intensity ?? 10), 0),
-    overcrowd: mine.filter((e) => e.kind === 'sobreocupacion').reduce((a, e) => a + (e.intensity ?? 50) / 100, 0),
+    // los equipos de un pico de carga entran por partes y la gente de una sobreocupación entra y sale poco a poco
+    extraKw: fading(events, 'pico_carga', t)
+      .filter((e) => affectsZone(e, z.id))
+      .reduce((a, e) => a + (e.intensity ?? 10) * effectFactor(e, t), 0),
+    overcrowd: fading(events, 'sobreocupacion', t)
+      .filter((e) => affectsZone(e, z.id))
+      .reduce((a, e) => a + ((e.intensity ?? 50) / 100) * effectFactor(e, t), 0),
     sensor: mine.some((e) => e.kind === 'sensor'),
   };
 }
@@ -423,12 +506,23 @@ const START_RANK = new Map(
 );
 
 /** Hora local (h) en que arranca el pre-enfriamiento de la zona: STARTS_PER_STEP terminales cada 5 min. */
-export function precoolStartH(z: Zone): number {
-  const fs = EMS_RULES.floorStart;
+export function precoolStartH(z: Zone, dow = 2): number {
+  const fs = EMS_RULES.floorStart as
+    | {
+        startH: number;
+        intervalMin: number;
+        order: number[];
+        exclude: string[];
+        afterRest?: { startH: number; intervalMin: number } | null;
+      }
+    | null
+    | undefined;
   if (fs) {
-    // encendido escalonado por planta: una planta cada `intervalMin`; pasillos y baños no entran en la secuencia
-    const i = (fs.order as number[]).indexOf(z.floor);
-    return (fs.exclude as string[]).includes(z.type) || i < 0 ? ENTRY : fs.startH + (i * fs.intervalMin) / 60;
+    // encendido escalonado por planta: una planta cada `intervalMin`; pasillos y baños no entran en la secuencia.
+    // Los lunes (tras el fin de semana con el aire apagado) empieza antes y más espaciado (`afterRest`).
+    const turn = dow === 1 && fs.afterRest ? fs.afterRest : fs;
+    const i = fs.order.indexOf(z.floor);
+    return fs.exclude.includes(z.type) || i < 0 ? ENTRY : turn.startH + (i * turn.intervalMin) / 60;
   }
   const rank = START_RANK.get(z.id) ?? 0;
   return ENTRY - PRECOOL_H + Math.floor(rank / STARTS_PER_STEP) * (5 / 60);
@@ -455,9 +549,7 @@ function driftStep(z: Zone, temp: number, ta: number, tb: number): number {
   const c = clock(mid);
   const w = baseWeather(mid);
   const th = thermal(z);
-  const plugs =
-    ((z.epd * z.area) / 1000) * scheduleValue(z.schedules.equipment, c.dow, c.h) * EMS_RULES.plugsUnoccupied +
-    (z.itKw ?? 0);
+  const plugs = ((z.epd * z.area) / 1000) * scheduleValue(z.schedules.equipment, c.dow, c.h) + (z.itKw ?? 0);
   const opaque = Object.entries(th.solarOpaque).reduce((a, [o, k]) => a + (k ?? 0) * w.irr * (o === 'h' ? 1 : 0.4), 0);
   const solar = (th.glass * ENVELOPE.shgc * ENVELOPE.solarFactor * w.irr * 0.4) / 1000 + opaque;
   // las plantas vecinas también están apagadas: el acople por las losas no cambia la deriva
@@ -489,13 +581,12 @@ export function offTemp(z: Zone, t: number): number {
   return t > ta ? driftStep(z, temp, ta, t) : temp;
 }
 
-function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
-  const c = clock(t);
-  const w = weather(t, opts.events);
+/** Personas presentes en la zona en `t`: horario, ajustes del operador, sobreocupación y evacuación. */
+function zoneOccupants(z: Zone, t: number, opts: SimOptions): number {
   const inc = incident(t, opts.demoIncidents !== false);
   const ev = zoneEvents(z, t, opts.events);
   const forced = activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0;
-  let occupants = plannedOccupants(z, t, c, opts);
+  let occupants = plannedOccupants(z, t, clock(t), opts);
   if (!forced && inc?.zone === z.id && inc.kind === 'sobreocupacion') {
     occupants = Math.round(z.occupants * 1.2);
   }
@@ -506,6 +597,15 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     // evacuación: el edificio se vacía en ≈ 5 minutos
     occupants = Math.round(occupants * Math.max(0, 1 - (t - ev.fireAnywhere.start) / (5 * MIN)));
   }
+  return occupants;
+}
+
+function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
+  const c = clock(t);
+  const w = weather(t, opts.events);
+  const inc = incident(t, opts.demoIncidents !== false);
+  const ev = zoneEvents(z, t, opts.events);
+  const occupants = zoneOccupants(z, t, opts);
   // el pasillo no tiene aforo: se considera ocupado (tránsito) cuando hay gente en el edificio
   const occupiedReal = occupants > 0 || (z.type === 'pasillo' && buildingOccupied);
   // el EMS y el terminal usan el detector de presencia (que puede estar forzado o congelado)
@@ -514,7 +614,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const occupied = frozen ? frozen.occupied : (sensor?.presence ?? occupiedReal);
   const unitAdj = activeUnit(z.system, t, opts);
   // pre-enfriamiento escalonado: cada zona arranca en su turno y baja la consigna en rampa (RAMP_C_H °C/h)
-  const startH = precoolStartH(z);
+  const startH = precoolStartH(z, c.dow);
   const precool = c.weekday && c.h >= startH && c.h < ENTRY;
   let rampSp: number | undefined;
   let pulldownKw = 0;
@@ -612,7 +712,10 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   if (emergency) {
     lights = Math.min(lights, BACKUP.lights);
   }
-  const plugs = z.critical || baseline ? 1 : (ov?.plugs ?? (occupied ? 1 : EMS_RULES.plugsUnoccupied));
+  // el cuarto de servidores nunca queda a oscuras (mínimo de la zona, también contra un ajuste manual)
+  lights = Math.max(lights, z.minLights ?? 0);
+  // los enchufes no se regulan: siguen su horario de uso con y sin EMS (sólo se cortan en contingencia)
+  const plugs = 1;
   const fEq = scheduleValue(z.schedules.equipment, c.dow, c.h);
   let pPlugs =
     ((z.epd * z.area) / 1000) * fEq * Math.max(plugs, 0.1) +
@@ -621,10 +724,15 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   if (ev.backup && !z.critical) {
     pPlugs = 0; // los tomacorrientes de oficina no están en el tablero de emergencia
   }
+  // vuelta a la red: los tomacorrientes y equipos de cada planta se reconectan en su turno (PB primero)
+  const back = lastReturn(opts.events, t);
+  if (back !== undefined && !z.critical && !ev.outage && t < back + z.floor * (BACKUP.floorStepMin ?? 0) * MIN) {
+    pPlugs = 0;
+  }
   if (sinRed) {
     // sin red ni planta: sólo las cargas críticas siguen (UPS) hasta agotar su autonomía
     pPlugs = z.critical && !ev.upsDepleted ? pPlugs : 0;
-    lights = z.critical && !ev.upsDepleted ? 0.3 : 0;
+    lights = z.critical && !ev.upsDepleted ? Math.max(0.3, z.minLights ?? 0) : 0;
   }
   const pLights = ((z.lpd * z.area) / 1000) * lights;
   const opaqueSolar = Object.entries(th.solarOpaque).reduce(
@@ -639,9 +747,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const envelope = th.ua * (w.tExt - spPhys) - th.uaSky * ENVELOPE.skyDeltaT + (th.gInf + vent) * (w.tExt - spPhys);
   const ground = th.uaGround * (ENVELOPE.tGround - spPhys);
   const internal = occupants * Q_PERSON + pLights + pPlugs + z.fanKw;
-  // puerta o ventana abierta: aire exterior caliente (sensible) — el VRF también debe retirar su humedad
-  const door = ev.doorFlow * ENVELOPE.rhoCp * Math.max(w.tExt - spPhys, 0) * 1.6;
-  const load = Math.max(0, internal + solar + envelope + ground + door + pulldownKw);
+  const load = Math.max(0, internal + solar + envelope + ground + pulldownKw);
   const plr = Math.min(1, load / Math.max(z.hvacKw, 0.01));
   const period = 30 * MIN;
   const phase = (((t / period + hash('fase', z.id)) % 1) + 1) % 1;
@@ -659,7 +765,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     // sin enfriamiento (falla, incendio o corte): libre flotación desde el inicio del evento
     const hours = (t - ev.noCoolingSince) / HOUR;
     // conato de incendio: 150 kW de calor en la zona (mismo valor que ems/eventos.py)
-    const gains = occupants * Q_PERSON + pLights + pPlugs + solar * 2 + (ev.fire ? FIRE_KW : 0);
+    const gains = occupants * Q_PERSON + pLights + pPlugs + solar * 2 + (ev.fire ? fireKw(t - ev.fire.start) : 0);
     // parte de la temperatura que tenía la zona: la de consigna si estaba climatizada, o la de deriva si el
     // aire ya estaba apagado por horario (así el corte no produce un salto)
     const scheduledOff = !occupied && !precool && !workHours && z.fixedSetpoint === undefined && !baseline;
@@ -670,7 +776,7 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
       : ev.afterBackup && !baseline && z.fixedSetpoint === undefined && !ev.outage
         ? Math.max(spBefore, BACKUP.setpoint) // venía de la consigna de emergencia
         : spBefore;
-    temp = freeFloat(z, from, hours, gains, w.tExt, ev.doorFlow * ENVELOPE.rhoCp);
+    temp = freeFloat(z, from, hours, gains, w.tExt);
     if (ev.fire) {
       temp = Math.min(temp, 95);
     } else if (ev.fireAnywhere && z.floor === ZONE_BY_ID[ev.fireAnywhere.zone ?? '']?.floor) {
@@ -736,9 +842,6 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     temp += rise * k;
     mod = Math.min(1, mod + 0.5 * k) * Math.min(1, (t - ev.recoverSince) / (10 * MIN));
   }
-  if (ev.doorFlow > 0) {
-    temp += Math.min(2.5, ev.doorFlow * 3);
-  }
   const tempReal = temp;
   if (fault?.kind === 'sensor' || ev.sensor) {
     temp = setpoint + 0.12; // lectura congelada: el sensor deja de variar
@@ -795,7 +898,10 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
     events: ev.kinds.length ? ev.kinds : undefined,
     fire: !!ev.fire,
     noPower: sinRed,
-    peopleForced: forced || activeOcc('*', t, opts)?.pct !== undefined || undefined,
+    peopleForced:
+      (activeOcc(z.id, t, opts)?.people !== undefined && z.occupants > 0) ||
+      activeOcc('*', t, opts)?.pct !== undefined ||
+      undefined,
     override: !!ov,
     updatedAt: t,
     wantsCooling: hvacOn,
@@ -809,15 +915,21 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
 /** Cargas sin zona (ascensor, extractores de los baños): kW × horario del modelo E+. */
 function fixedLoads(t: number, opts: SimOptions) {
   const c = clock(t);
-  const act = activeEvents(opts.events, t);
-  const outage = act.some((e) => e.kind === 'corte_energia');
+  const act = simActive(opts.events, t);
+  const outageEv = act.find((e) => e.kind === 'corte_energia');
+  const outage = !!outageEv;
+  // el ascensor entra en el último bloque de la toma de carga de la planta
+  const liftReady = !outageEv || t - outageEv.start >= (BACKUP.startSeconds + (BACKUP.liftBlockS ?? 0)) * 1000;
   const backup = backupOn(act, t);
+  // alarma de incendio: retorno de emergencia de los ascensores (ASME A17.1 / NFPA 72) y fuera de servicio
+  const fire = act.find((e) => e.kind === 'incendio');
+  const recalled = !!fire && t - fire.start >= 2 * MIN;
   let total = 0;
   let critical = 0;
   let q = 0;
   for (const f of FIXED_LOADS) {
-    const fed = !outage || f.critical || (backup && f.backup);
-    const p = fed ? f.kw * scheduleValue(f.schedule, c.dow, c.h) : 0;
+    const fed = !outage || f.critical || (backup && f.backup && liftReady);
+    const p = fed ? f.kw * scheduleValue(f.schedule, c.dow, c.h) * (recalled && f.backup ? 0.05 : 1) : 0;
     total += p;
     critical += f.critical ? p : 0;
     q += p * Math.tan(Math.acos(f.pf));
@@ -835,10 +947,15 @@ interface Core {
 
 /** Fotovoltaica del instante: área × fracción activa × eficiencia × G horizontal × inversor. */
 export function pvKw(t: number, opts: SimOptions): number {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.find((e) => e.kind === 'corte_energia');
   // en un corte el inversor sólo sigue si la planta forma la red, y se reconecta unos minutos después
   if (!opts.pv || (outage && (!backupOn(act, t) || t - outage.start < BACKUP.pvReconnectMin * MIN))) {
+    return 0;
+  }
+  // tras la retransferencia a la red el inversor espera 5 min con tensión y frecuencia normales (NEC 705, IEEE 1547)
+  const back = lastReturn(opts.events, t);
+  if (!outage && back !== undefined && t - back < BACKUP.pvReconnectMin * MIN) {
     return 0;
   }
   return pvPowerKw(weather(t, opts.events).irr);
@@ -927,7 +1044,7 @@ export interface PhaseLines {
  * monofásicos (zona i → línea i mod 3) y el UPS de los servidores cuelga de L1.
  */
 function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   // las líneas son las de la acometida (medidor general): en un corte quedan sin tensión aunque la planta
   // alimente el edificio, y los paneles (fp 1, trifásicos) restan su potencia por igual a cada línea
   const energized = !act.some((e) => e.kind === 'corte_energia');
@@ -966,6 +1083,63 @@ function phaseLines(t: number, opts: SimOptions, k: Core): PhaseLines {
   };
 }
 
+/** Diésel (L) que gasta la planta mientras lleva la carga de un corte, integrado por tramos de hasta 10 min. */
+function genFuelUsedL(outage: SimEvent, end: number, opts: SimOptions): number {
+  const from = outage.start + BACKUP.startSeconds * 1000;
+  if (end <= from) {
+    return 0;
+  }
+  const n = Math.min(12, Math.ceil((end - from) / (10 * MIN)));
+  const dt = (end - from) / n;
+  let litres = 0;
+  for (let i = 0; i < n; i++) {
+    const k = core(from + (i + 0.5) * dt, opts);
+    const pv = Math.max(0, Math.min(k.pPv, k.pTotal - BACKUP.loadMin * BACKUP.genKw));
+    const pGen = Math.max(0, k.pTotal - pv);
+    litres += ((BACKUP.idleLPerHKw * BACKUP.genKw + BACKUP.lPerKwh * pGen) * dt) / HOUR;
+  }
+  return litres;
+}
+
+/** Planta más alta: la última en reconectar sus tomacorrientes al volver a la red. */
+const MAX_FLOOR = Math.max(0, ...ZONES.map((z) => z.floor));
+
+/** Medianoche local (Panamá) siguiente a `t`: hora en que se repone el diésel gastado. */
+const nextMidnight = (t: number) => (Math.floor((t + TZ_OFFSET) / DAY) + 1) * DAY - TZ_OFFSET;
+
+/**
+ * Último corte que llevó la planta y cuyo diésel aún no se repuso (se repone a medianoche, como en
+ * ems/edificio.py), con el instante en que el edificio volvió a la red.
+ */
+function lastPlantOutage(events: SimEvent[] | undefined, t: number): { ev: SimEvent; back: number } | undefined {
+  let best: { ev: SimEvent; back: number } | undefined;
+  for (const e of events ?? []) {
+    if (e.kind !== 'corte_energia') {
+      continue;
+    }
+    const back = effEnd(e, events);
+    if (back > t || back === e.end || t >= nextMidnight(back) || (best && back < best.back)) {
+      continue;
+    }
+    best = { ev: e, back };
+  }
+  return best;
+}
+
+/** Códigos numéricos de la transferencia y del estado de la planta (mismos que ems/influx.py). */
+export const TRANSFER_CODES = {
+  red: 0,
+  arranque_planta: 1,
+  planta: 2,
+  verificando_red: 3,
+  reconexion_por_plantas: 4,
+  ups: 5,
+  sin_energia: 6,
+} as const;
+export const GEN_STATE_CODES = { apagada: 0, arrancando: 1, en_carga: 2, enfriamiento: 3, falla: 4 } as const;
+export type TransferPhase = keyof typeof TRANSFER_CODES;
+export type GenState = keyof typeof GEN_STATE_CODES;
+
 /** `lite` omite la energía acumulada del día (para series históricas). */
 export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const now = core(t, opts);
@@ -974,8 +1148,11 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   const w = weather(t, opts.events);
   const c = clock(t);
   const fixed = fixedLoads(t, opts);
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.find((e) => e.kind === 'corte_energia');
+  // eventos tal como los eligió el operador (el corte ya terminó aunque la planta siga hasta retransferir)
+  const declared = activeEvents(opts.events, t);
+  const gridBack = !!outage && !declared.some((e) => e.kind === 'corte_energia');
   const fire = act.find((e) => e.kind === 'incendio');
 
   const zones: Record<string, ZoneState> = {};
@@ -1006,14 +1183,56 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
   }
   const pvUsed = backup ? Math.max(0, Math.min(now.pPv, pTotal - BACKUP.loadMin * BACKUP.genKw)) : dark ? 0 : now.pPv;
   const pGen = backup ? pTotal - pvUsed : 0;
-  const lPerH = backup ? BACKUP.idleLPerHKw * BACKUP.genKw + BACKUP.lPerKwh * pGen : 0;
-  // sin estado: el diésel gastado se estima con el consumo actual durante lo que lleva el corte
-  const fuelL = outage && backup ? Math.max(0, BACKUP.tankL - (lPerH * (t - outage.start)) / HOUR) : BACKUP.tankL;
+  // vuelta a la red: la planta se enfría en vacío `cooldownMin` antes de apagarse (NFPA 110)
+  const prev = !outage ? lastPlantOutage(opts.events, t) : undefined;
+  const coolingDown = !!prev && t < prev.back + (BACKUP.cooldownMin ?? 0) * MIN;
+  const idleLPerH = BACKUP.idleLPerHKw * BACKUP.genKw;
+  const lPerH = backup ? idleLPerH + BACKUP.lPerKwh * pGen : coolingDown ? idleLPerH : 0;
+  // sin estado: el diésel gastado se integra con la carga de cada tramo del corte (o, en series históricas, con
+  // el consumo actual); lo gastado no vuelve hasta que se repone a medianoche
+  const usedL =
+    outage && backup
+      ? lite
+        ? (lPerH * (t - outage.start - BACKUP.startSeconds * 1000)) / HOUR
+        : genFuelUsedL(outage, t, opts)
+      : prev
+        ? genFuelUsedL(prev.ev, prev.back, opts) +
+          (idleLPerH * Math.min(t - prev.back, (BACKUP.cooldownMin ?? 0) * MIN)) / HOUR
+        : 0;
+  const fuelL = Math.max(0, BACKUP.tankL - Math.max(0, usedL));
+  const genFault = act.some((e) => e.kind === 'falla_generador');
+  const starting = !!outage && !backup && BACKUP.enabled && !genFault && t - outage.start < BACKUP.startSeconds * 1000;
+  const back = !outage ? lastReturn(opts.events, t) : undefined;
+  const reconnecting = back !== undefined && t < back + MAX_FLOOR * (BACKUP.floorStepMin ?? 0) * MIN;
+  const upsOk = !!outage && (t - outage.start) / MIN < BACKUP.upsMinutes;
+  const transfer: TransferPhase = outage
+    ? backup
+      ? gridBack
+        ? 'verificando_red'
+        : 'planta'
+      : starting
+        ? 'arranque_planta'
+        : upsOk
+          ? 'ups'
+          : 'sin_energia'
+    : reconnecting
+      ? 'reconexion_por_plantas'
+      : 'red';
+  const genState: GenState = starting
+    ? 'arrancando'
+    : backup
+      ? 'en_carga'
+      : coolingDown
+        ? 'enfriamiento'
+        : genFault
+          ? 'falla'
+          : 'apagada';
+  const upsKva = outage ? upsKw / (BACKUP.upsPf || 0.9) : 0;
   // medidor general en la acometida: mide la importación de la red (carga − paneles); sin red, cero
   const pMeter = outage ? 0 : pTotal - now.pPv;
   const qMeter = outage ? 0 : q;
   const s = Math.hypot(pMeter, qMeter);
-  const vll = outage ? 0 : BUILDING.vll * (1 - 0.0002 * Math.abs(pMeter)) + 1.5 * Math.sin(t / (7 * MIN));
+  const vll = outage && !gridBack ? 0 : BUILDING.vll * (1 - 0.0002 * Math.abs(pMeter)) + 1.5 * Math.sin(t / (7 * MIN));
   const lines = phaseLines(t, opts, now);
   const punta = c.weekday && c.h >= TARIFF.peakHours[0] && c.h < TARIFF.peakHours[1];
   const dayStart = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
@@ -1046,7 +1265,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
         }
       : {}),
     updatedAt: t,
-    gridOk: !outage,
+    gridOk: !outage || gridBack,
     powerMode: !outage
       ? 'red'
       : backup
@@ -1065,6 +1284,9 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
     pL3: lines.p[2],
     unbalancePct: lines.unbalancePct,
     upsKw: outage ? upsKw : undefined,
+    // potencia aparente que entrega el UPS (kVA, como se especifica) y su carga sobre la nominal
+    upsKva: outage ? upsKva : undefined,
+    upsLoadPct: outage && BACKUP.upsKva ? (100 * upsKva) / BACKUP.upsKva : undefined,
     upsMinutes: outage
       ? backup
         ? BACKUP.upsMinutes
@@ -1074,6 +1296,14 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
       ? {
           pGen,
           genLoadPct: (100 * pGen) / BACKUP.genKw,
+          sGenKva: backup ? Math.hypot(pGen, q) : 0,
+          genLoadKvaPct: backup ? (100 * Math.hypot(pGen, q)) / BACKUP.genPrimeKva : 0,
+          genPf: backup && pGen > 0 ? pGen / Math.hypot(pGen, q) : 1,
+          transfer,
+          transferCode: TRANSFER_CODES[transfer],
+          genState,
+          genStateCode: GEN_STATE_CODES[genState],
+          genStartLeftS: starting ? Math.round(BACKUP.startSeconds - (t - outage!.start) / 1000) : 0,
           genFuelL: fuelL,
           genFuelPct: (100 * fuelL) / BACKUP.tankL,
           genAutonomyH: lPerH > 0 ? fuelL / lPerH : 0,
@@ -1094,7 +1324,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
       .filter(([, z]) => z.sensorFault)
       .map(([id]) => id),
     latencyMs: 0.2 + 0.3 * hash('lat', Math.floor(t / MIN)),
-    events: act.length ? [...new Set(act.map((e) => e.kind))] : undefined,
+    events: declared.length ? [...new Set(declared.map((e) => e.kind))] : undefined,
     fireAlarm: !!fire,
   };
   return { time: t, zones, meter, ems, alarms, units: unitStatuses(t, now, opts) };
@@ -1102,7 +1332,7 @@ export function simulate(t: number, opts: SimOptions, lite = false): Snapshot {
 
 /** Estado de cada unidad VRF/PTAC (equivalente al tópico sim/controladores del gemelo). */
 export function unitStatuses(t: number, k: Core, opts: SimOptions): Record<string, UnitStatus> {
-  const act = activeEvents(opts.events, t);
+  const act = simActive(opts.events, t);
   const outage = act.some((e) => e.kind === 'corte_energia');
   const backup = backupOn(act, t);
   const out: Record<string, UnitStatus> = {};
@@ -1195,6 +1425,7 @@ function demoAlarms(
   const inc = incident(t, opts.demoIncidents !== false);
   out.push(...eventAlarms(t, zones, meter, opts));
   out.push(...controllerAlarms(t, zones, opts));
+  out.push(...occupancyAlarms(t, zones, opts, out));
   const c = clock(t);
   const startOf = (h: number) => t - (c.h - h) * HOUR;
   if (inc) {
@@ -1253,6 +1484,65 @@ function demoAlarms(
     });
   }
   return out.sort((a, b) => ({ crit: 0, warn: 1, info: 2 })[a.level] - { crit: 0, warn: 1, info: 2 }[b.level]);
+}
+
+const OCC_HOLD = [5, 10];
+
+/**
+ * Alertas de ocupación: personas contra el aforo de diseño de cada zona y del edificio. Por encima del aforo es una
+ * alerta (OCUPACION_ALTA); desde `occupancyCritPct` es crítica (OCUPACION_CRITICA: riesgo para la evacuación).
+ * Cuenta lo sostenido durante 15 min. Si
+ * la zona ya tiene la alarma del evento «Sobreocupación», la alerta normal no se repite (la crítica sí se añade).
+ */
+export function occupancyAlarms(
+  t: number,
+  zones: Record<string, ZoneState>,
+  opts: SimOptions,
+  prev: EmsAlarm[] = []
+): EmsAlarm[] {
+  const out: EmsAlarm[] = [];
+  const warnPct = EMS_RULES.occupancyWarnPct ?? 100;
+  const critPct = EMS_RULES.occupancyCritPct ?? 125;
+  const withEvent = new Set(prev.filter((a) => a.code === 'SOBREOCUPACION').map((a) => a.zone));
+  let people = 0;
+  let capacity = 0;
+  for (const zone of ZONES) {
+    const z = zones[zone.id];
+    if (!z || zone.occupants <= 0) {
+      continue;
+    }
+    people += z.occupants;
+    capacity += zone.occupants;
+    // sostenida 15 min (como el estándar de medición): lo menor de las últimas 3 muestras de 5 min, para que la
+    // variación normal de la gente alrededor del aforo no abra y cierre alertas
+    const held = Math.min(z.occupants, ...OCC_HOLD.map((dm) => zoneOccupants(zone, t - dm * MIN, opts)));
+    const pct = (100 * held) / zone.occupants;
+    const crit = pct >= critPct;
+    if (pct <= warnPct || (!crit && withEvent.has(zone.id))) {
+      continue;
+    }
+    out.push({
+      ts: t,
+      level: crit ? 'crit' : 'warn',
+      code: crit ? 'OCUPACION_CRITICA' : 'OCUPACION_ALTA',
+      zone: zone.id,
+      message: `${z.occupants} personas en ${zone.name} (aforo ${zone.occupants}, ${Math.round((100 * z.occupants) / zone.occupants)} %)`,
+      value: z.occupants,
+    });
+  }
+  if (capacity > 0 && (100 * people) / capacity > warnPct) {
+    // el edificio completo varía poco: basta la muestra actual
+    const pct = (100 * people) / capacity;
+    out.push({
+      ts: t,
+      level: pct >= critPct ? 'crit' : 'warn',
+      code: 'OCUPACION_EDIFICIO',
+      zone: 'EDIF',
+      message: `${people} personas en el edificio (aforo ${capacity}, ${Math.round(pct)} %)`,
+      value: people,
+    });
+  }
+  return out;
 }
 
 /** Alarmas que provocan los ajustes de controladores: el supervisor reacciona a lo que lee el sensor. */
@@ -1401,15 +1691,6 @@ function eventAlarms(t: number, zones: Record<string, ZoneState>, meter: MeterSt
           message: 'Terminal VRF sin enfriamiento',
         });
         break;
-      case 'puerta_abierta':
-        out.push({
-          ts: e.start + 2 * MIN,
-          level: 'warn',
-          code: 'PUERTA_ABIERTA',
-          zone: e.zone!,
-          message: `Puerta/ventana abierta con HVAC en marcha (${e.intensity ?? 50} %)`,
-        });
-        break;
       case 'sensor': {
         const z = zones[e.zone!];
         out.push({
@@ -1502,4 +1783,16 @@ export function simulateHistory(end: number, span: number, points: number, opts:
     }
   }
   return history;
+}
+
+/** Alarmas de cada muestra de 5 min del día (no cambian entre refrescos: se memorizan por opciones). */
+const alarmSamples = memoByOpts<EmsAlarm[]>(24 * 12 * 2);
+
+/**
+ * Histórico de incidencias del día simulado: desde las 00:00 hasta `t`, con las alarmas activas de `current`
+ * (la instantánea en pantalla). Ver `incidents.ts`.
+ */
+export function simulateIncidents(t: number, opts: SimOptions, current: EmsAlarm[]): Incident[] {
+  const from = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
+  return dayIncidents(from, t, (k) => alarmSamples(opts, k, () => simulate(k, opts, true).alarms), current);
 }

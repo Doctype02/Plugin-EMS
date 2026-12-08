@@ -80,7 +80,7 @@ const QUICK: Array<{ kind: QuickKind; glyph: GlyphName; title: string; detail: s
     kind: 'shed',
     glyph: 'bolt',
     title: 'Deslastre',
-    detail: 'Luces 60 %, enchufes 85 %, setpoint 25 °C',
+    detail: 'Luces 60 %, setpoint 25 °C',
     effect: 'Recorta el pico de demanda de inmediato',
   },
   {
@@ -143,8 +143,8 @@ export const BuildingControl: React.FC<Props> = ({
           : kind === 'eco'
             ? { zone: z.id, setpoint: 25, lights: 0.7, durationMin: duration }
             : kind === 'shed'
-              ? { zone: z.id, lights: 0.6, plugs: 0.85, setpoint: 25, durationMin: duration }
-              : { zone: z.id, hvac: 'off', lights: 0, plugs: 0.1, durationMin: duration },
+              ? { zone: z.id, lights: 0.6, setpoint: 25, durationMin: duration }
+              : { zone: z.id, hvac: 'off', lights: 0, durationMin: duration },
     }));
     confirm(cmds);
   };

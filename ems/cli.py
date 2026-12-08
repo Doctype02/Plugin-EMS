@@ -12,6 +12,7 @@ Comandos:
   todo           Ejecuta todo lo anterior y escribe resultados/RESUMEN.md
   live           Gemelo digital en vivo por MQTT (+ InfluxDB si INFLUX_URL)
   exportar       Sube escenarios offline a InfluxDB (comparación en Grafana)
+  anual          Año completo sin y con EMS por hora (gráficas por meses de Resultados)
   energyplus     Corre el puente Python–EnergyPlus (requiere EnergyPlus ≥ 23.1)
 """
 from __future__ import annotations
@@ -256,6 +257,17 @@ def cmd_live(args):
     Puente(_set(args), control=args.control, velocidad=args.velocidad, inicio=args.inicio, dias=args.dias_live).correr()
 
 
+def cmd_anual(args):
+    """Año completo sin y con EMS (gráficas por meses de Resultados); exporta a InfluxDB si está configurado."""
+    from . import anual
+    from .influx import Escritor
+
+    if getattr(args, "desde_csv", False):
+        anual.exportar_csv(Path(args.salida) / "anual_horario.csv", Escritor())
+    else:
+        anual.correr(_set(args), Path(args.salida), escritor=Escritor())
+
+
 def cmd_exportar(args):
     from .influx import Escritor, exportar_resultado
 
@@ -304,6 +316,8 @@ def main(argv=None):
     for n in ("auditoria", "validar", "calibrar", "pronostico", "escenarios", "pruebas", "sensibilidad", "paridad",
               "todo", "exportar"):
         sub.add_parser(n)
+    an = sub.add_parser("anual")
+    an.add_argument("--desde-csv", action="store_true", help="exporta resultados/anual_horario.csv sin volver a simular")
     lv = sub.add_parser("live")
     lv.add_argument("--control", choices=["externo", "interno", "baseline"], default=None)
     lv.add_argument("--velocidad", type=float, default=None)
@@ -316,7 +330,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     {"auditoria": cmd_auditoria, "validar": cmd_validar, "calibrar": cmd_calibrar, "pronostico": cmd_pronostico, "escenarios": cmd_escenarios, "pruebas": cmd_pruebas,
      "sensibilidad": cmd_sensibilidad, "paridad": cmd_paridad, "todo": cmd_todo, "live": cmd_live,
-     "exportar": cmd_exportar, "energyplus": cmd_energyplus}[args.cmd](args)
+     "exportar": cmd_exportar, "energyplus": cmd_energyplus, "anual": cmd_anual}[args.cmd](args)
 
 
 if __name__ == "__main__":

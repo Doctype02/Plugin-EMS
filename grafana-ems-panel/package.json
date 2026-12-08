@@ -1,6 +1,6 @@
 {
   "name": "ems-panel",
-  "version": "1.8.0",
+  "version": "1.19.3",
   "scripts": {
     "build": "webpack -c ./.config/webpack/webpack.config.ts --env production",
     "dev": "webpack -w -c ./.config/webpack/webpack.config.ts --env development",
@@ -11,7 +11,8 @@
     "lint:fix": "npm run lint -- --fix && prettier --write --list-different .",
     "e2e": "playwright test",
     "server": "docker compose up --build",
-    "sign": "sign-plugin"
+    "sign": "sign-plugin",
+    "build:server": "tsc -p tsconfig.server.json"
   },
   "author": "Doctype02",
   "license": "Apache-2.0",
