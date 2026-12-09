@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.20.1
+
+- Tiempo real: «Costo por hora», «Consumo por tipo», CO₂ e irradiación avanzan con la hora simulada: lo medido hasta
+  ahora y el pronóstico después (tenue y discontinuo). El eje sigue siendo el día completo y la línea base no cambia.
+
 ## 1.20.0
 
 - Tiempo real: botón «Descargar PDF» en la franja «Qué se está simulando». Descarga un reporte (A4 apaisado) del día
