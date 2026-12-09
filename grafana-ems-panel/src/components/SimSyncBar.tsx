@@ -14,7 +14,9 @@ import { css } from '@emotion/css';
 import { Button, useStyles2, useTheme2 } from '@grafana/ui';
 import { WEEKDAYS, atHour, atWeekday, localParts, setTime, simNow } from 'building/clock';
 import { DemoState, demoFromJson, demoToJson, demoUrl, fetchDemo, pushDemo } from 'building/demoSync';
-import { GRAFICAS, INDICADORES, capturarPaneles, descargarPdf, resumenDe } from './pdfReport';
+import { resumenDe } from './pdfReport';
+import { generarReporte } from './pdfDocumento';
+import { LienzoGrafica, Pedido } from './pdfGraficas';
 
 export const DEMO_CHANNEL = 'ems-demo';
 /** Hora del navegador (fuera del render). */
@@ -56,6 +58,8 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl, pdf }) => {
   const theme = useTheme2();
   const root = useRef<HTMLDivElement>(null);
   const [pdfEstado, setPdfEstado] = useState<'listo' | 'generando' | 'error'>('listo');
+  // gráfica que se está dibujando en tema claro para el PDF (una cada vez)
+  const [pedido, setPedido] = useState<Pedido | undefined>();
   const [state, setState] = useState<DemoState | undefined>();
   const [error, setError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -153,13 +157,28 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl, pdf }) => {
     setPdfEstado('generando');
     try {
       // hora simulada al pulsar (sin conexión con la simulación: la variable «ahora» del dashboard)
-      const tSim = t ?? (Date.parse(locationService.getSearchObject()['var-ahora'] as string) || Date.now());
+      const tSim = t ?? (Date.parse(locationService.getSearchObject()['var-ahora'] as string) || wallNow());
       // cifras al pulsar: al desplazar la página para capturar, Grafana puede renovar los datos de la franja
       const resumen = resumenDe(pdf);
-      const fondo = theme.colors.background.primary;
-      const indicadores = await capturarPaneles(INDICADORES, root.current, fondo);
-      const graficas = await capturarPaneles(GRAFICAS, root.current, fondo);
-      await descargarPdf({ tSim, resumen, indicadores, graficas });
+      await generarReporte({
+        tSim,
+        resumen,
+        origen: root.current,
+        fondo: theme.colors.background.primary,
+        dibujar: (datos, w, h, ahora) =>
+          new Promise((listo) =>
+            setPedido({
+              datos,
+              w,
+              h,
+              ahora,
+              listo: (img) => {
+                setPedido(undefined);
+                listo(img);
+              },
+            })
+          ),
+      });
       setPdfEstado('listo');
     } catch (e) {
       console.error('EMS: no se pudo generar el PDF', e);
@@ -169,6 +188,7 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl, pdf }) => {
 
   return (
     <div className={styles.bar} data-testid="ems-sim-sync" ref={root}>
+      {pedido && <LienzoGrafica pedido={pedido} />}
       <span className={styles.title}>Qué se está simulando</span>
       <span className={styles.value}>
         {t !== undefined
@@ -187,7 +207,7 @@ export const SimSyncBar: React.FC<Props> = ({ controlUrl, pdf }) => {
           icon={pdfEstado === 'generando' ? 'spinner' : 'file-alt'}
           disabled={pdfEstado === 'generando'}
           onClick={generarPdf}
-          tooltip="Descarga en PDF el resumen del día que se está simulando: cifras de energía y costo, producción de los paneles, indicadores y gráficas"
+          tooltip="Descarga el reporte del día que se está simulando en PDF: energía, costo, producción de los paneles y las gráficas del Resumen"
           data-testid="ems-sync-pdf"
         >
           {pdfEstado === 'generando' ? 'Generando PDF…' : pdfEstado === 'error' ? 'Reintentar PDF' : 'Descargar PDF'}

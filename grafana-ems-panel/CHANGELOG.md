@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.20.2
+
+- Reporte PDF de Tiempo real con diseño nuevo (A4 apaisado, 2 páginas):
+  - Página 1: cabecera con el edificio y el día simulado, datos del reporte (día, hora de corte, fecha de
+    generación, fuente), cinco indicadores clave (energía comprada, producción solar, costo neto, consumo ahora y
+    estado de la red), balance económico (compra, crédito solar, costo neto, precio medio USD/kWh), energía del
+    día, notas de cálculo y la gráfica «Consumo del día».
+  - Página 2: Consumo por tipo y hora, Costo de operación por hora, CO₂ del día e Irradiación solar del día.
+  - Pie en todas las páginas con el sistema, el edificio, la fecha de generación y «Página n de N».
+- Las gráficas ya no son capturas de la pantalla: se vuelven a dibujar con los mismos datos del panel, en tema
+  claro y al tamaño del hueco del PDF, así que se leen bien aunque Grafana esté en tema oscuro. Si la versión de
+  Grafana no deja leer esos datos, se usa la captura como antes.
+- Las gráficas que están fuera de pantalla se cargan antes de dibujarlas (la página vuelve a su sitio al terminar).
+
 ## 1.20.1
 
 - Tiempo real: «Costo por hora», «Consumo por tipo», CO₂ e irradiación avanzan con la hora simulada: lo medido hasta
