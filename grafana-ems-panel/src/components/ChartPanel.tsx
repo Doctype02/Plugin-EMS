@@ -9,7 +9,9 @@
  *  - «Demanda máx…» es una línea de referencia discontinua (en barras, un escalón que pasa por cada grupo); en
  *    líneas, las series con «pronóstico» o «base» van discontinuas y «Consumo real», «Paneles» e «Irradiación»
  *    llevan relleno suave.
- * Con `now` (hora simulada) se marca el instante y se sombrea lo que aún es pronóstico.
+ * Con `now` (hora simulada) se marca el instante y se sombrea lo que aún es pronóstico. En barras, las franjas
+ * posteriores a la hora simulada de los grupos que no son la línea base se dibujan tenues (pronóstico) y la de la
+ * hora en curso crece con la simulación.
  */
 import React, { useMemo, useState } from 'react';
 import { DataFrame, FieldType, GrafanaTheme2 } from '@grafana/data';
@@ -72,13 +74,13 @@ const COLORS: Array<[RegExp, string]> = [
   [/demanda/i, '#F2495C'],
   [/evitad/i, '#73BF69'],
   [/base/i, '#9AA0A6'],
+  [/irrad/i, '#FF9830'], // también su pronóstico (discontinuo)
   [/pron/i, '#8AB8FF'],
   [/paneles|solar|fv/i, '#E8B10C'],
   [/red/i, '#B877D9'],
   [/hvac|climat/i, '#36A2B5'],
   [/ilumin|luces/i, '#F2CC0C'],
   [/equipo|enchuf|carga/i, '#8E9AAF'],
-  [/irrad/i, '#FF9830'],
   [/ems|real|consumo/i, '#5794F2'],
 ];
 const colorFor = (name: string, i: number) =>
@@ -376,7 +378,23 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
   const ink = theme.colors.text.primary;
   const ink2 = theme.colors.text.secondary;
   const grid = theme.colors.border.weak;
-  const nowX = now !== undefined && time && !bars && now > tMin && now < tMax ? sxT(now) : undefined;
+  // paso de las franjas de barras (una hora, un día…) y posición de la hora simulada dentro de su franja
+  const stepT = time && n > 1 ? span / (n - 1) : 0;
+  const nowX =
+    now === undefined || !time
+      ? undefined
+      : !bars
+        ? now > tMin && now < tMax
+          ? sxT(now)
+          : undefined
+        : stepT > 0 && now > tMin && now < tMax + stepT
+          ? pad.l + ((now - tMin) / (stepT * n)) * iw
+          : undefined;
+  /** Barras: la franja i empieza después de la hora simulada (aún es pronóstico). */
+  const futura = (i: number) => bars && nowX !== undefined && Number(xs[i]) > now!;
+  /** Barras: la franja i contiene la hora simulada (lo medido hasta ahora). */
+  const enCurso = (i: number) => bars && nowX !== undefined && Number(xs[i]) <= now! && now! < Number(xs[i]) + stepT;
+  const esBase = (name: string) => groups.length > 1 && /base/i.test(name);
   const toggle = (name: string) =>
     setHidden((h) => {
       const s = new Set(h);
@@ -395,7 +413,8 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
     if (bars) {
       for (const g of groups) {
         const total = g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0);
-        tipRows.push({ name: g.name, color: stacked ? 'transparent' : colorFor(g.name, 0), value: total });
+        const nota = esBase(g.name) ? '' : futura(hover.i) ? ' (pronóstico)' : enCurso(hover.i) ? ' (hasta ahora)' : '';
+        tipRows.push({ name: g.name + nota, color: stacked ? 'transparent' : colorFor(g.name, 0), value: total });
         if (g.parts.length > 1) {
           g.parts.forEach((p, pi) =>
             tipRows.push({ name: `   ${p.name}`, color: colorFor(p.name, pi), value: p.points.get(x) ?? 0 })
@@ -484,7 +503,9 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                 const total = g.parts.reduce((a, p) => a + (p.points.get(x) ?? 0), 0);
                 const lbl = labels.get(g.name)?.points.get(x);
                 // la línea base va rayada para distinguirla del EMS
-                const base = groups.length > 1 && /base/i.test(g.name);
+                const base = esBase(g.name);
+                // después de la hora simulada el EMS aún es pronóstico: barra tenue con contorno discontinuo
+                const pron = !base && futura(i);
                 return (
                   <g key={`${i}-${gi}`} opacity={hover && !active ? 0.7 : 1}>
                     {g.parts.map((p, pi) => {
@@ -497,19 +518,32 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
                       const w = Math.max(1, gw - 1.5);
                       return (
                         <g key={pi}>
-                          <rect x={x0} y={y1} width={w} height={h} fill={c} />
+                          <rect x={x0} y={y1} width={w} height={h} fill={c} fillOpacity={pron ? 0.32 : 1} />
                           {base && <rect x={x0} y={y1} width={w} height={h} fill="url(#ems-rayado)" />}
                         </g>
                       );
                     })}
+                    {pron && total > 0 && (
+                      <rect
+                        x={x0}
+                        y={sy(total)}
+                        width={Math.max(1, gw - 1.5)}
+                        height={Math.max(0, sy(0) - sy(total))}
+                        fill="none"
+                        stroke={ink2}
+                        strokeWidth={1}
+                        strokeDasharray="3 2"
+                        data-testid="ems-barra-pronostico"
+                      />
+                    )}
                     {lbl !== undefined && gw >= 10 && sy(0) - sy(total) > 34 && (
                       <text
                         x={x0 + gw / 2}
                         y={sy(total) + 5}
                         transform={`rotate(90 ${x0 + gw / 2} ${sy(total) + 5})`}
                         fontSize={Math.min(10.5, gw - 3)}
-                        fill="#fff"
-                        fillOpacity={0.95}
+                        fill={pron ? ink : '#fff'}
+                        fillOpacity={pron ? 0.75 : 0.95}
                         dominantBaseline="middle"
                       >
                         {fmt(lbl)} {options.labelUnit ?? 'kWh'}
@@ -749,6 +783,11 @@ export const ChartPanel: React.FC<Props> = ({ frames, width, height, options, no
         )}
       </div>
       <div className={styles.legend}>
+        {bars && nowX !== undefined && xs.some((_, i) => futura(i)) && (
+          <span className={styles.legendGroup} data-testid="ems-leyenda-pronostico">
+            <i className={styles.swatchPronostico} /> pronóstico (después de ahora)
+          </span>
+        )}
         {bars && stacked && groupNames.length > 1 && (
           <span className={styles.legendGroup}>
             <i className={styles.swatchRayado} /> {groupNames[0]}
@@ -915,6 +954,15 @@ const getStyles = (theme: GrafanaTheme2) => ({
     border-radius: 2px;
     margin-left: 6px;
     background: #9aa0a6;
+  `,
+  swatchPronostico: css`
+    display: inline-block;
+    width: 12px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 2px;
+    background: rgba(87, 148, 242, 0.32);
+    border: 1px dashed ${theme.colors.text.secondary};
   `,
   empty: css`
     display: flex;
