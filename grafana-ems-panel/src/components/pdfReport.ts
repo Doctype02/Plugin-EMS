@@ -27,7 +27,12 @@ export const INFO_GRAFICA: Record<number, { titulo: string; sub: string }> = {
 };
 
 export interface Resumen {
+  /** «Energía hoy» del dashboard: carga menos paneles (incluye lo que cubre la planta durante un corte). */
   energiaKwh?: number;
+  /** Energía comprada a la red, medida en el contador de la red. */
+  redKwh?: number;
+  /** Tarifa aplicada (USD/kWh), ponderada por la energía comprada. */
+  tarifa?: number;
   solarKwh?: number;
   compraUsd?: number;
   creditoUsd?: number;
@@ -63,6 +68,8 @@ export function valorDe(series: DataFrame[], refId: string): number | undefined 
 export function resumenDe(series: DataFrame[]): Resumen {
   return {
     energiaKwh: valorDe(series, 'ENERGIA'),
+    redKwh: valorDe(series, 'RED_KWH'),
+    tarifa: valorDe(series, 'TARIFA'),
     solarKwh: valorDe(series, 'SOLAR_KWH'),
     compraUsd: valorDe(series, 'COMPRA'),
     creditoUsd: valorDe(series, 'CREDITO'),
@@ -93,14 +100,15 @@ export const usd = (v: number | undefined) => (v === undefined ? 'Sin datos' : `
 export const con = (v: number | undefined, dec: number, unidad: string) =>
   v === undefined || !Number.isFinite(v) ? 'Sin datos' : `${num(v, dec)} ${unidad}`;
 
-/** Costo neto (compra − crédito) y precio medio de lo comprado a la red (USD/kWh). */
-export function derivados(r: Resumen): { netoUsd?: number; precioMedio?: number } {
+/**
+ * Costo neto (compra − crédito) y energía que no se compró a la red aunque el edificio la consumió: la que cubren la
+ * planta de respaldo o la UPS durante un corte (carga − paneles − red). Por eso el costo de la compra se divide entre
+ * la energía de la red, no entre «Energía hoy».
+ */
+export function derivados(r: Resumen): { netoUsd?: number; respaldoKwh?: number } {
   const netoUsd = r.compraUsd !== undefined ? r.compraUsd - (r.creditoUsd ?? 0) : undefined;
-  const precioMedio =
-    r.compraUsd !== undefined && r.energiaKwh !== undefined && r.energiaKwh > 0.5
-      ? r.compraUsd / r.energiaKwh
-      : undefined;
-  return { netoUsd, precioMedio };
+  const dif = r.energiaKwh !== undefined && r.redKwh !== undefined ? r.energiaKwh - r.redKwh : undefined;
+  return { netoUsd, respaldoKwh: dif !== undefined && dif >= 1 ? dif : undefined };
 }
 
 export function estadoRed(v: number | undefined): string {

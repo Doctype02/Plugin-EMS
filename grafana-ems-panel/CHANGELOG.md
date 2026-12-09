@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.20.3
+
+- Reporte PDF: el «precio medio» salía por debajo de la tarifa (p. ej. 0,144 con tarifa de 0,157 USD/kWh) los días
+  con corte de red. Dividía la compra a la red entre «Energía hoy» (carga menos paneles), que también cuenta lo que
+  cubre la planta de respaldo durante el corte y no se paga. Ahora el PDF muestra la **tarifa aplicada** (ponderada
+  por la energía comprada) y la **energía comprada a la red medida en el contador**; aparte, «Energía hoy» del
+  dashboard y, si hubo corte, la energía que cubrieron la planta o la UPS.
+- Dos consultas nuevas en la franja de Tiempo real (RED_KWH y TARIFA), con el estándar de 15 min.
+
 ## 1.20.2
 
 - Reporte PDF de Tiempo real con diseño nuevo (A4 apaisado, 2 páginas):

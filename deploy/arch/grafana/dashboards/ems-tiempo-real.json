@@ -2358,6 +2358,42 @@
                     "refId": "RED",
                     "hidden": false
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Botón «Descargar PDF»: energía comprada a la red hoy (kWh), medida en el contador de la red (p_red_kw).\n// No incluye lo que cubre la planta de respaldo o la UPS durante un corte. Estándar de 15 min: promedio × 15/60 h.\ndia0 = time(v: \"${dia0}\")\nahora = time(v: \"${ahora}\")\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and r._field == \"p_red_kw\")\n  |> aggregateWindow(every: 15m, fn: mean, createEmpty: false)\n  |> map(fn: (r) => ({r with _value: if r._value > 0.0 then r._value * 0.25 else 0.0}))\n  |> group()\n  |> sum()\n  |> keep(columns: [\"_value\"])"
+                      }
+                    },
+                    "refId": "RED_KWH",
+                    "hidden": false
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "query": {
+                      "kind": "DataQuery",
+                      "group": "influxdb",
+                      "version": "v0",
+                      "datasource": {
+                        "name": "ems-influx"
+                      },
+                      "spec": {
+                        "query": "import \"date\"\nimport \"timezone\"\n\noption location = timezone.location(name: \"America/Panama\")\n\n// Botón «Descargar PDF»: tarifa aplicada hoy (USD/kWh), promedio de la tarifa de cada intervalo de 15 min\n// ponderado por la energía comprada a la red; sin compras, el promedio simple de la tarifa.\ndia0 = time(v: \"${dia0}\")\nahora = time(v: \"${ahora}\")\n\nfrom(bucket: \"ems\")\n  |> range(start: dia0, stop: ahora)\n  |> filter(fn: (r) => r._measurement == \"medidor\" and r.escenario == \"sim\" and (r._field == \"p_red_kw\" or r._field == \"precio_usd_kwh\"))\n  |> aggregateWindow(every: 15m, fn: mean, createEmpty: false)\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.p_red_kw and exists r.precio_usd_kwh)\n  |> map(fn: (r) => ({_time: r._time, e: if r.p_red_kw > 0.0 then r.p_red_kw * 0.25 else 0.0, p: r.precio_usd_kwh}))\n  |> group()\n  |> reduce(identity: {e: 0.0, c: 0.0, p: 0.0, n: 0.0}, fn: (r, accumulator) => ({e: accumulator.e + r.e, c: accumulator.c + r.e * r.p, p: accumulator.p + r.p, n: accumulator.n + 1.0}))\n  |> map(fn: (r) => ({_value: if r.e > 0.0 then r.c / r.e else if r.n > 0.0 then r.p / r.n else 0.0}))"
+                      }
+                    },
+                    "refId": "TARIFA",
+                    "hidden": false
+                  }
                 }
               ],
               "transformations": [],

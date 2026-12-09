@@ -136,7 +136,7 @@ export function armar(doc: JsPdf, rep: Reporte): void {
   const f = fechaSim(rep.tSim);
   const gen = generado(rep.ahora ?? new Date());
   const r = rep.resumen;
-  const { netoUsd, precioMedio } = derivados(r);
+  const { netoUsd, respaldoKwh } = derivados(r);
 
   const color = (c: Rgb) => doc.setTextColor(c[0], c[1], c[2]);
   const relleno = (c: Rgb) => doc.setFillColor(c[0], c[1], c[2]);
@@ -233,9 +233,9 @@ export function armar(doc: JsPdf, rep: Reporte): void {
   const kpis: Array<{ et: string; valor: string; unidad?: string; nota: string; c: Rgb; punto?: boolean }> = [
     {
       et: 'Energía comprada hoy',
-      valor: num(r.energiaKwh, 0),
+      valor: num(r.redKwh ?? r.energiaKwh, 0),
       unidad: 'kWh',
-      nota: 'Consumo pagado: carga menos paneles',
+      nota: r.redKwh !== undefined ? 'Medida en el contador de la red' : 'Consumo pagado: carga menos paneles',
       c: C.azul,
     },
     {
@@ -321,14 +321,17 @@ export function armar(doc: JsPdf, rep: Reporte): void {
     ['Compra a la red', usd(r.compraUsd)],
     ['Crédito solar (excedente a 0.10 USD/kWh)', r.creditoUsd === undefined ? 'Sin datos' : `- ${usd(r.creditoUsd)}`],
     ['Costo neto', usd(netoUsd), true],
-    ['Precio medio de la energía comprada', precioMedio === undefined ? 'Sin datos' : `${num(precioMedio, 3)} USD/kWh`],
+    ['Tarifa aplicada a la compra', r.tarifa === undefined ? 'Sin datos' : `${num(r.tarifa, 3)} USD/kWh`],
   ]);
-  tabla('Energía del día', [
-    ['Energía comprada a la red', con(r.energiaKwh, 0, 'kWh')],
+  const energia: Array<[string, string]> = [
+    ['Energía comprada a la red (contador)', con(r.redKwh, 0, 'kWh')],
+    ['Energía hoy en el dashboard (carga menos paneles)', con(r.energiaKwh, 0, 'kWh')],
     ['Producción de los paneles solares', con(r.solarKwh, 1, 'kWh')],
-    ['Solar en este momento', con(r.solarKw, 1, 'kW')],
-    ['Consumo en este momento', con(r.consumoKw, 1, 'kW')],
-  ]);
+  ];
+  if (respaldoKwh !== undefined) {
+    energia.push(['Cubierta por la planta de respaldo o la UPS', con(respaldoKwh, 0, 'kWh')]);
+  }
+  tabla('Energía del día', energia);
   // notas de cálculo
   fuente('bold', 7.5, C.gris);
   doc.text('Notas', M, y);
@@ -337,7 +340,8 @@ export function armar(doc: JsPdf, rep: Reporte): void {
   const notas = [
     'Cifras del día simulado, desde las 00:00 hasta la hora indicada; las mismas que muestra el dashboard.',
     'Energía, costo y producción solar se calculan por intervalos de 15 minutos.',
-    'El costo sólo cobra la energía comprada a la red; el excedente solar se acredita a 0.10 USD/kWh.',
+    'El costo sólo cobra la energía comprada a la red, a la tarifa de cada intervalo; el excedente solar se acredita a 0.10 USD/kWh.',
+    'Durante un corte de red la planta de respaldo o la UPS cubren la carga: esa energía cuenta en «Energía hoy» pero no se compra a la red ni se paga a la tarifa.',
   ];
   notas.forEach((n) => {
     const lineas = doc.splitTextToSize(`• ${n}`, wIzq) as string[];
