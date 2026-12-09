@@ -52,20 +52,14 @@ describe('simulador del edificio', () => {
     expect(Math.min(...niveles)).toBeGreaterThanOrEqual(0.1);
   });
 
-  it('las luces de un baño no se apagan hasta el retardo de vacancia (15 min)', () => {
+  it('las luces se apagan en cuanto la zona queda vacía', () => {
     let apagados = 0;
-    let prev = simulate(at(8), opts).zones.Z21.lights;
-    let encendidoDesde = 0;
-    for (let m = 8 * 60 + 1; m < 17 * 60; m++) {
-      const l = simulate(at(0, m), opts).zones.Z21.lights;
-      if (prev === 0 && l > 0) {
-        encendidoDesde = m;
-      }
-      if (prev > 0 && l === 0) {
+    for (let m = 8 * 60; m < 17 * 60; m++) {
+      const z = simulate(at(0, m), opts).zones.Z21;
+      if (!z.occupied) {
+        expect(z.lights).toBe(0);
         apagados++;
-        expect(m - encendidoDesde).toBeGreaterThanOrEqual(15);
       }
-      prev = l;
     }
     expect(apagados).toBeGreaterThan(0);
   });

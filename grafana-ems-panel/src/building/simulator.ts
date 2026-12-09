@@ -679,21 +679,6 @@ function daylightLevel(z: Zone, glass: number, t: number, events: SimEvent[] | u
   return Math.round((prev + (lv[k] - prev) * f) * 1000) / 1000;
 }
 
-/** Retardo de vacancia del detector de presencia (ems.retardo_vacancia_min, igual que el EMS en Python/Node-RED). */
-const VACANCY = (EMS_RULES.vacancyDelayMin ?? 0) * MIN;
-/** ¿Hubo gente en la zona en los últimos VACANCY minutos? (muestras cada 5 min, el paso del ruido de ocupación) */
-function recentlyOccupied(z: Zone, t: number, opts: SimOptions): boolean {
-  if (z.occupants <= 0) {
-    return false;
-  }
-  for (let dt = 5 * MIN; dt <= VACANCY; dt += 5 * MIN) {
-    if (zoneOccupants(z, t - dt, opts) > 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
   const c = clock(t);
   const w = weather(t, opts.events);
@@ -795,11 +780,10 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
   const glass = th.glass;
   const luxDay = daylightLux(glass, w.irr, z.area);
   // el EMS no persigue cada nube: recalcula cada LIGHT_STEP, con histéresis y fundido (ver daylightLevel)
-  // las luces se apagan sólo tras el retardo de vacancia del detector (15 min), no cada vez que sale alguien
-  const lightsOccupied = occupied || (!sensor && !ev.fireAnywhere && recentlyOccupied(z, t, opts));
+  // las luces se apagan en cuanto la zona queda vacía (sin retardo de vacancia)
   const autoLights = baseline
     ? scheduleValue(z.schedules.lights, c.dow, c.h)
-    : lightsOccupied
+    : occupied
       ? daylightLevel(z, glass, t, opts.events)
       : 0;
   let lights = ov?.lights ?? autoLights;

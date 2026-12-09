@@ -6,8 +6,8 @@
   decide el nivel cada **10 min**, sube enseguida si falta luz pero sólo atenúa si sobra al menos un **10 %**
   (histéresis) y pasa de un nivel a otro con un **fundido de 3 min**. Parámetros en `config/edificio.yaml`
   (`luces_recalculo_min`, `luces_banda_bajar`, `luces_fundido_min`); la misma regla en el gemelo Python y en Node-RED.
-- Las luces de una zona se apagan sólo tras el retardo de vacancia del detector (15 min, `retardo_vacancia_min`,
-  como ya hacía el EMS en Python y Node-RED): los baños dejan de encenderse y apagarse cada vez que entra alguien.
+- Las luces se apagan **en cuanto la zona queda vacía**, sin retardo de vacancia (también en Python y Node-RED, que
+  antes las dejaban encendidas 15 min; el retardo de 15 min sigue sólo para el aire acondicionado).
 - El cuarto de servidores sigue con su mínimo del 25 % de luces.
 
 ## 1.20.3

@@ -988,7 +988,6 @@ export const EMS_RULES = {
   lightRecalcMin: 10,
   lightDimBand: 0.1,
   lightFadeMin: 3,
-  vacancyDelayMin: 15,
   comfortMax: 26,
   comfortMin: 21,
   serverAlarm: 27,

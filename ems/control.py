@@ -443,7 +443,7 @@ class Reglas(Controlador):
             # ventana de encendido escalonado: sin reglas de temperatura, sólo el turno de la planta
             en, sp = ap
             r["ocupadas" if z["ocupado"] else "arranque_planta" if en else "apagadas"] += 1
-            if ocup:
+            if z["ocupado"]:   # las luces se apagan en cuanto la zona queda vacía (sin retardo de vacancia)
                 luces, equipos = self.luz_natural(t, z), 1.0
             else:
                 self._luz.pop(z["zona"], None)   # al volver la gente se recalcula al momento
@@ -477,7 +477,7 @@ class Reglas(Controlador):
             sp = t_ret
             en = z["temp_c"] > t_max or (z["hvac_enable"] and z["temp_c"] > t_ret)
             r["proteccion_alta" if en else "apagadas"] += 1
-        if ocup:
+        if z["ocupado"]:   # las luces se apagan en cuanto la zona queda vacía (sin retardo de vacancia)
             luces = self.luz_natural(t, z)
             equipos = 1.0
             if luces < 1.0:

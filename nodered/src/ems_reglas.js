@@ -173,7 +173,8 @@ for (const zid of Object.keys(zonas)) {
         // ventana de encendido escalonado: sin reglas de temperatura, sólo el turno de la planta
         if (z.ocupado) R.ocupadas++; else if (ap[0]) R.arranque_planta++; else R.apagadas++;
         let lz, ez;
-        if (ocup) { lz = luzNatural(zid, z, tMs); ez = 1.0; }
+        // las luces se apagan en cuanto la zona queda vacía (sin retardo de vacancia)
+        if (z.ocupado) { lz = luzNatural(zid, z, tMs); ez = 1.0; }
         else { delete st.luz[zid]; lz = P.luces_desocupado; ez = 1.0; R.standby++; }   // los enchufes no se regulan
         cmds[zid] = { hvac_enable: ap[0], setpoint_c: ap[1], ventilacion: "dcv", luces_nivel: lz, equipos_nivel: ez, hvac_mod: null };
         continue;
@@ -197,7 +198,7 @@ for (const zid of Object.keys(zonas)) {
         if (en) R.proteccion_alta++; else R.apagadas++;
     }
     let luces, equipos;
-    if (ocup) {
+    if (z.ocupado) {   // las luces se apagan en cuanto la zona queda vacía (sin retardo de vacancia)
         luces = luzNatural(zid, z, tMs);
         equipos = 1.0;
         if (luces < 1.0) R.luz_natural++;
