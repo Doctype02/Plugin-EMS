@@ -156,6 +156,7 @@ class Controlador:
         self._dr_cont = 0
         self.alarmas: list[dict] = []
         self.ultimo_ocupado: dict[str, pd.Timestamp] = {}
+        self._luz: dict[str, tuple[pd.Timestamp, float]] = {}   # último recálculo de luz natural por zona
         self.modo_seguro: set[str] = set()
         self.reglas: dict[str, int] = {}
         self.emergencia = False   # edificio alimentado por la planta de respaldo (sin red)
@@ -169,6 +170,23 @@ class Controlador:
             return True
         u = self.ultimo_ocupado.get(z["zona"])
         return u is not None and (t - u) <= pd.Timedelta(minutes=self.e["retardo_vacancia_min"])
+
+    def luz_natural(self, t, z: dict) -> float:
+        """Nivel de luces con aprovechamiento de luz natural, sin parpadeos: se recalcula cada
+        `luces_recalculo_min` (no en cada paso); si falta luz sube enseguida, pero sólo atenúa si sobra al menos
+        `luces_banda_bajar` (histéresis). Entre recálculos mantiene el último nivel."""
+        lux_dia = max(z["lux"] - LUX_ARTIFICIAL * z["luces_nivel"], 0.0)
+        pedido = float(np.clip((self.e["lux_objetivo"] - lux_dia) / LUX_ARTIFICIAL, 0.1, 1.0))
+        pedido = round(round(pedido / 0.05) * 0.05, 2)
+        previo = self._luz.get(z["zona"])
+        if previo is not None:
+            t0, nivel = previo
+            if t - t0 < pd.Timedelta(minutes=self.e.get("luces_recalculo_min", 0)):
+                return nivel
+            if pedido < nivel and nivel - pedido < self.e.get("luces_banda_bajar", 0.0) - 1e-9:
+                pedido = nivel
+        self._luz[z["zona"]] = (t, pedido)
+        return pedido
 
     def horario_laboral(self, t) -> bool:
         o = self.cfg["ocupacion"]
@@ -426,10 +444,9 @@ class Reglas(Controlador):
             en, sp = ap
             r["ocupadas" if z["ocupado"] else "arranque_planta" if en else "apagadas"] += 1
             if ocup:
-                lux_dia = max(z["lux"] - LUX_ARTIFICIAL * z["luces_nivel"], 0.0)
-                luces = float(np.clip((self.e["lux_objetivo"] - lux_dia) / LUX_ARTIFICIAL, 0.1, 1.0))
-                luces, equipos = round(round(luces / 0.05) * 0.05, 2), 1.0
+                luces, equipos = self.luz_natural(t, z), 1.0
             else:
+                self._luz.pop(z["zona"], None)   # al volver la gente se recalcula al momento
                 luces, equipos = self.e["luces_desocupado_ems"], 1.0   # los enchufes no se regulan
                 r["standby"] += 1
             return {"hvac_enable": en, "setpoint_c": sp, "ventilacion": "dcv", "luces_nivel": luces, "equipos_nivel": equipos}
@@ -461,13 +478,12 @@ class Reglas(Controlador):
             en = z["temp_c"] > t_max or (z["hvac_enable"] and z["temp_c"] > t_ret)
             r["proteccion_alta" if en else "apagadas"] += 1
         if ocup:
-            lux_dia = max(z["lux"] - LUX_ARTIFICIAL * z["luces_nivel"], 0.0)
-            luces = float(np.clip((self.e["lux_objetivo"] - lux_dia) / LUX_ARTIFICIAL, 0.1, 1.0))
-            luces = round(round(luces / 0.05) * 0.05, 2)
+            luces = self.luz_natural(t, z)
             equipos = 1.0
             if luces < 1.0:
                 r["luz_natural"] += 1
         else:
+            self._luz.pop(z["zona"], None)   # al volver la gente se recalcula al momento
             luces = self.e["luces_desocupado_ems"]
             equipos = 1.0   # los enchufes no se regulan (sólo se apagan las luces)
             r["standby"] += 1

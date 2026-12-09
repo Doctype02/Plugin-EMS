@@ -194,3 +194,20 @@ def test_falla_vrf_se_informa_en_el_estado_de_la_unidad(cfg):
     g.avanzar()
     u = g.unidad("VRF-P1")
     assert u["falla"] and not u["forzado"] and u["q_frio_kw"] == 0.0
+
+
+def test_luz_natural_se_recalcula_cada_10_min_con_histeresis(cfg):
+    """El balance luz natural / artificial no persigue cada lectura: mantiene el nivel 10 min, sube enseguida
+    si falta luz y sólo atenúa si sobra al menos un 10 %."""
+    c = crear("reglas_dr", cfg)
+    t0 = pd.Timestamp("2026-11-03 10:00", tz=cfg["edificio"]["zona_horaria"])
+    z = {"zona": "Z07", "lux": 600.0, "luces_nivel": 0.5}   # 350 lx naturales → pide 0.3
+    assert c.luz_natural(t0, z) == 0.3
+    # 5 min después, aunque la nube cambie la lectura, mantiene el nivel
+    assert c.luz_natural(t0 + pd.Timedelta(minutes=5), {**z, "lux": 400.0}) == 0.3
+    # a los 10 min: sobra un 5 % (pide 0.25) → no atenúa por la histéresis
+    assert c.luz_natural(t0 + pd.Timedelta(minutes=10), {**z, "lux": 525.0, "luces_nivel": 0.3}) == 0.3
+    # falta luz (pide 0.6) → sube en el siguiente recálculo
+    assert c.luz_natural(t0 + pd.Timedelta(minutes=20), {**z, "lux": 350.0, "luces_nivel": 0.3}) == 0.6
+    # sobra un 20 % (pide 0.4) → atenúa
+    assert c.luz_natural(t0 + pd.Timedelta(minutes=30), {**z, "lux": 600.0, "luces_nivel": 0.6}) == 0.4

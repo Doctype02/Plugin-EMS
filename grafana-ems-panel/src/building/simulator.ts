@@ -622,6 +622,78 @@ function zoneOccupants(z: Zone, t: number, opts: SimOptions): number {
   return occupants;
 }
 
+// ---------------------------------------------------------------------------- luz natural sin parpadeos
+/** Lux de luz natural en el plano de trabajo de una zona (área de vidrio, transmitancia visible e irradiancia). */
+const daylightLux = (glass: number, irr: number, area: number) =>
+  (110 * ENVELOPE.vt * 0.25 * glass * irr * 0.4) / Math.max(area, 1);
+/** Cada cuánto recalcula el EMS el balance luz natural / artificial (10 min). */
+const LIGHT_STEP = Math.max(EMS_RULES.lightRecalcMin ?? 0, 1) * MIN;
+/** Sólo atenúa si sobra al menos esta fracción de luz (histéresis); si falta luz sube enseguida. */
+const LIGHT_DIM_BAND = EMS_RULES.lightDimBand ?? 0;
+/** Fundido de un nivel al siguiente (las luminarias DALI cambian poco a poco, nunca de golpe). */
+const LIGHT_FADE = Math.min((EMS_RULES.lightFadeMin ?? 0) * MIN, LIGHT_STEP);
+const LIGHT_SLOTS = Math.round(DAY / LIGHT_STEP);
+/** Nivel de luces que pide la luz natural de un instante: lo que falta hasta el objetivo, en pasos de 5 %. */
+function daylightRaw(z: Zone, glass: number, t: number, events: SimEvent[] | undefined): number {
+  const target = EMS_RULES.luxTarget;
+  const lux = daylightLux(glass, weather(t, events).irr, z.area);
+  return Math.round(Math.min(1, Math.max(0.1, (target - lux) / target)) * 20) / 20;
+}
+const daylightMemo = new Map<string, Float64Array>();
+/**
+ * Niveles que decide el EMS en cada recálculo de un día (desde la medianoche local): en cada intervalo mide la luz
+ * natural y sube si falta luz, pero sólo baja si sobra al menos `LIGHT_DIM_BAND`. Es una cadena determinista por día,
+ * así el 3D, el histórico y InfluxDB ven siempre el mismo nivel para el mismo instante.
+ */
+function daylightDay(z: Zone, glass: number, day0: number, events: SimEvent[] | undefined): Float64Array {
+  const heat = (events ?? [])
+    .filter((e) => e.kind === 'ola_calor')
+    .map((e) => `${e.start}:${e.end}:${e.intensity ?? ''}`)
+    .join(',');
+  const key = `${z.id}|${day0}|${heat}`;
+  let lv = daylightMemo.get(key);
+  if (!lv) {
+    lv = new Float64Array(LIGHT_SLOTS);
+    let cur = daylightRaw(z, glass, day0, events);
+    for (let k = 0; k < LIGHT_SLOTS; k++) {
+      const raw = daylightRaw(z, glass, day0 + k * LIGHT_STEP, events);
+      if (raw > cur || cur - raw >= LIGHT_DIM_BAND - 1e-9) {
+        cur = raw;
+      }
+      lv[k] = cur;
+    }
+    if (daylightMemo.size > 4000) {
+      daylightMemo.clear();
+    }
+    daylightMemo.set(key, lv);
+  }
+  return lv;
+}
+/** Nivel de las luces en `t` con el aprovechamiento de luz natural: el del último recálculo, con fundido. */
+function daylightLevel(z: Zone, glass: number, t: number, events: SimEvent[] | undefined): number {
+  const day0 = Math.floor((t + TZ_OFFSET) / DAY) * DAY - TZ_OFFSET;
+  const k = Math.min(Math.floor((t - day0) / LIGHT_STEP), LIGHT_SLOTS - 1);
+  const lv = daylightDay(z, glass, day0, events);
+  const prev = k > 0 ? lv[k - 1] : lv[0];
+  const f = LIGHT_FADE > 0 ? Math.min(1, (t - day0 - k * LIGHT_STEP) / LIGHT_FADE) : 1;
+  return Math.round((prev + (lv[k] - prev) * f) * 1000) / 1000;
+}
+
+/** Retardo de vacancia del detector de presencia (ems.retardo_vacancia_min, igual que el EMS en Python/Node-RED). */
+const VACANCY = (EMS_RULES.vacancyDelayMin ?? 0) * MIN;
+/** ¿Hubo gente en la zona en los últimos VACANCY minutos? (muestras cada 5 min, el paso del ruido de ocupación) */
+function recentlyOccupied(z: Zone, t: number, opts: SimOptions): boolean {
+  if (z.occupants <= 0) {
+    return false;
+  }
+  for (let dt = 5 * MIN; dt <= VACANCY; dt += 5 * MIN) {
+    if (zoneOccupants(z, t - dt, opts) > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolean): ZoneCore {
   const c = clock(t);
   const w = weather(t, opts.events);
@@ -721,12 +793,14 @@ function zoneCore(z: Zone, t: number, opts: SimOptions, buildingOccupied: boolea
 
   // ---- iluminación, enchufes y ganancia solar
   const glass = th.glass;
-  const luxDay = (110 * ENVELOPE.vt * 0.25 * glass * w.irr * 0.4) / Math.max(z.area, 1);
-  const target = EMS_RULES.luxTarget;
+  const luxDay = daylightLux(glass, w.irr, z.area);
+  // el EMS no persigue cada nube: recalcula cada LIGHT_STEP, con histéresis y fundido (ver daylightLevel)
+  // las luces se apagan sólo tras el retardo de vacancia del detector (15 min), no cada vez que sale alguien
+  const lightsOccupied = occupied || (!sensor && !ev.fireAnywhere && recentlyOccupied(z, t, opts));
   const autoLights = baseline
     ? scheduleValue(z.schedules.lights, c.dow, c.h)
-    : occupied
-      ? Math.round(Math.min(1, Math.max(0.1, (target - luxDay) / target)) * 20) / 20
+    : lightsOccupied
+      ? daylightLevel(z, glass, t, opts.events)
       : 0;
   let lights = ov?.lights ?? autoLights;
   if (ev.fireAnywhere && !ev.outage) {

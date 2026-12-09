@@ -257,7 +257,10 @@ def generar(cfg: dict) -> tuple[str, dict]:
                         "afterRest": ({"startH": num(td["inicio_h"]), "intervalMin": num(td["intervalo_min"])}
                                       if (td := ap.get("tras_descanso")) else None)}
                        if (ap := m.get("arranque_por_planta")) else None), "entry": num(o["hora_entrada"]), "exit": num(o["hora_salida"]),
-        "luxTarget": num(m["lux_objetivo"]), "comfortMax": num(m["confort_max_c"]), "comfortMin": num(m["confort_min_c"]),
+        "luxTarget": num(m["lux_objetivo"]), "lightRecalcMin": num(m.get("luces_recalculo_min", 0)),
+        "lightDimBand": num(m.get("luces_banda_bajar", 0), 3), "lightFadeMin": num(m.get("luces_fundido_min", 0)),
+        "vacancyDelayMin": num(m.get("retardo_vacancia_min", 0)),
+        "comfortMax": num(m["confort_max_c"]), "comfortMin": num(m["confort_min_c"]),
         "serverAlarm": num(m["alarma_servidor_c"]), "drMarginC": num(m["dr_margen_confort_c"]),
         "drHysteresisKw": num(m["dr_histeresis_kw"]),
         "occupancyWarnPct": num(m.get("aforo_alerta_pct", 100)), "occupancyCritPct": num(m.get("aforo_critico_pct", 125)),

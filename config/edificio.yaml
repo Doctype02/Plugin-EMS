@@ -176,6 +176,12 @@ ems:
   t_proteccion_max_c: 32.0         # fuera de horario el aire está apagado salvo que la zona pase de 32 °C…
   t_proteccion_retorno_c: 30.0     # …y entonces enfría sólo hasta 30 °C
   lux_objetivo: 500
+  # aprovechamiento de luz natural sin parpadeos: el nivel de las luces se recalcula cada 10 min (no en cada
+  # paso), sube enseguida si falta luz pero sólo baja si sobra al menos un 10 % (histéresis) y el cambio se hace
+  # con un fundido de 3 min; así las nubes que pasan no hacen subir y bajar las luminarias
+  luces_recalculo_min: 10
+  luces_banda_bajar: 0.10
+  luces_fundido_min: 3
   # los enchufes NO se regulan (ni por vacancia ni por demanda): siguen su horario de uso con y sin EMS; sólo
   # se cortan en contingencia (con la planta de respaldo los tomacorrientes de oficina quedan fuera del tablero)
   retardo_vacancia_min: 15

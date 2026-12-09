@@ -27,6 +27,49 @@ describe('simulador del edificio', () => {
     expect(dia.meter!.pTotal).toBeGreaterThan(noche.meter!.pTotal * 1.8);
   });
 
+  it('la luz natural se recalcula cada 10 min, con fundido y sin parpadeos', () => {
+    // oficina Z07 de 9:00 a 17:00, minuto a minuto
+    const niveles: number[] = [];
+    for (let m = 9 * 60; m < 17 * 60; m++) {
+      niveles.push(simulate(at(0, m), opts).zones.Z07.lights);
+    }
+    let inversiones = 0;
+    let dir = 0;
+    for (let i = 1; i < niveles.length; i++) {
+      const d = niveles[i] - niveles[i - 1];
+      // el fundido reparte cada cambio en 3 min: ningún salto brusco de un minuto al siguiente
+      expect(Math.abs(d)).toBeLessThanOrEqual(0.051);
+      if (Math.abs(d) > 1e-6) {
+        // los cambios empiezan sólo en el recálculo (cada 10 min) y duran como mucho el fundido
+        expect((9 * 60 + i) % 10).toBeLessThanOrEqual(3);
+        if (dir && Math.sign(d) !== dir) {
+          inversiones++;
+        }
+        dir = Math.sign(d);
+      }
+    }
+    expect(inversiones).toBeLessThanOrEqual(2); // baja por la mañana y sube por la tarde, sin ir y venir
+    expect(Math.min(...niveles)).toBeGreaterThanOrEqual(0.1);
+  });
+
+  it('las luces de un baño no se apagan hasta el retardo de vacancia (15 min)', () => {
+    let apagados = 0;
+    let prev = simulate(at(8), opts).zones.Z21.lights;
+    let encendidoDesde = 0;
+    for (let m = 8 * 60 + 1; m < 17 * 60; m++) {
+      const l = simulate(at(0, m), opts).zones.Z21.lights;
+      if (prev === 0 && l > 0) {
+        encendidoDesde = m;
+      }
+      if (prev > 0 && l === 0) {
+        apagados++;
+        expect(m - encendidoDesde).toBeGreaterThanOrEqual(15);
+      }
+      prev = l;
+    }
+    expect(apagados).toBeGreaterThan(0);
+  });
+
   it('respeta el límite de demanda salvo zonas que ya están al borde del confort', () => {
     for (let m = 0; m < 24 * 60; m += 20) {
       const s = simulate(at(0, m), opts);

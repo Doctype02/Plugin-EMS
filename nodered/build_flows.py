@@ -36,6 +36,7 @@ def _desde_config(codigo: str) -> str:
         "banda": e["banda_histeresis_c"], "sp_ocupado": e["setpoint_ocupado_c"], "sp_desocupado": e["setpoint_desocupado_c"],
         "precool_min": e["precool_min"], "entrada": o["hora_entrada"], "salida": o["hora_salida"],
         "lux_objetivo": e["lux_objetivo"], "luces_desocupado": e["luces_desocupado_ems"],
+        "luces_recalculo_min": e.get("luces_recalculo_min", 0), "luces_banda_bajar": e.get("luces_banda_bajar", 0.0),
         "retardo_vacancia_min": e["retardo_vacancia_min"],
         "limite_kw": e["limite_demanda_kw"], "dr_hist_kw": e["dr_histeresis_kw"], "dr_luces": e["dr_luces_nivel"],
         "dr_margen_confort": e["dr_margen_confort_c"],

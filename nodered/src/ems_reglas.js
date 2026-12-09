@@ -12,6 +12,8 @@ const P = Object.assign({
     // arranque óptimo (cada zona empieza antes cuanto más caliente está) y tope de potencia antes de abrir
     precool_margen: 1.5, precool_min_grado: 70, precool_max_min: 420, limite_precool_kw: 90,
     lux_objetivo: 500, lux_artificial: 500,
+    // luz natural sin parpadeos: recálculo cada 10 min y sólo atenúa si sobra ≥ 10 % (sube enseguida)
+    luces_recalculo_min: 10, luces_banda_bajar: 0.10,
     luces_desocupado: 0.0, retardo_vacancia_min: 15,
     limite_kw: 30, dr_hist_kw: 3, dr_luces: 0.7, dr_margen_confort: 0.75,
     confort_max: 26.0, confort_min: 21.0, alarma_servidor: 27.0,
@@ -40,6 +42,21 @@ const med = msg.payload;
 const zonas = flow.get("zonas") || {};
 const st = flow.get("st") || { ultimoOcup: {}, hist: {}, cont: {}, activas: {}, drEtapa: 0, drCont: 0, cmdId: 0 };
 const base = "ems/" + P.edificio;
+st.luz = st.luz || {};
+// nivel de luces con luz natural (igual que Controlador.luz_natural): recalcula cada luces_recalculo_min, sube
+// enseguida si falta luz y sólo atenúa si sobra al menos luces_banda_bajar; entre recálculos mantiene el nivel
+function luzNatural(zid, z, tMs) {
+    const luxDia = Math.max(z.lux - P.lux_artificial * z.luces_nivel, 0);
+    let pedido = Math.min(Math.max((P.lux_objetivo - luxDia) / P.lux_artificial, 0.1), 1.0);
+    pedido = Math.round(Math.round(pedido / 0.05) * 0.05 * 100) / 100;
+    const previo = st.luz[zid];
+    if (previo) {
+        if (tMs - previo[0] < P.luces_recalculo_min * 60000) return previo[1];
+        if (pedido < previo[1] && previo[1] - pedido < P.luces_banda_bajar - 1e-9) pedido = previo[1];
+    }
+    st.luz[zid] = [tMs, pedido];
+    return pedido;
+}
 
 // ---------------------------------------------------------------- tiempo local (Panamá, UTC-5)
 // día simulado elegido en el panel (ts_sim): horarios y fines de semana de esa fecha; si no viene, la hora real
@@ -156,11 +173,8 @@ for (const zid of Object.keys(zonas)) {
         // ventana de encendido escalonado: sin reglas de temperatura, sólo el turno de la planta
         if (z.ocupado) R.ocupadas++; else if (ap[0]) R.arranque_planta++; else R.apagadas++;
         let lz, ez;
-        if (ocup) {
-            const luxDia = Math.max(z.lux - P.lux_artificial * z.luces_nivel, 0);
-            lz = Math.min(Math.max((P.lux_objetivo - luxDia) / P.lux_artificial, 0.1), 1.0);
-            lz = Math.round(Math.round(lz / 0.05) * 0.05 * 100) / 100; ez = 1.0;
-        } else { lz = P.luces_desocupado; ez = 1.0; R.standby++; }   // los enchufes no se regulan
+        if (ocup) { lz = luzNatural(zid, z, tMs); ez = 1.0; }
+        else { delete st.luz[zid]; lz = P.luces_desocupado; ez = 1.0; R.standby++; }   // los enchufes no se regulan
         cmds[zid] = { hvac_enable: ap[0], setpoint_c: ap[1], ventilacion: "dcv", luces_nivel: lz, equipos_nivel: ez, hvac_mod: null };
         continue;
     }
@@ -184,12 +198,10 @@ for (const zid of Object.keys(zonas)) {
     }
     let luces, equipos;
     if (ocup) {
-        const luxDia = Math.max(z.lux - P.lux_artificial * z.luces_nivel, 0);
-        luces = Math.min(Math.max((P.lux_objetivo - luxDia) / P.lux_artificial, 0.1), 1.0);
-        luces = Math.round(Math.round(luces / 0.05) * 0.05 * 100) / 100;
+        luces = luzNatural(zid, z, tMs);
         equipos = 1.0;
         if (luces < 1.0) R.luz_natural++;
-    } else { luces = P.luces_desocupado; equipos = 1.0; R.standby++; }   // los enchufes no se regulan
+    } else { delete st.luz[zid]; luces = P.luces_desocupado; equipos = 1.0; R.standby++; }   // los enchufes no se regulan
     let vent = "dcv";
     // protección por baja temperatura (losa al terreno a 18 °C en el modelo E+): ventilador con aire exterior
     if (z.temp_c < P.confort_min + 1.0) { en = true; vent = "fija"; R.proteccion_baja++; }
